@@ -64,6 +64,7 @@ build:
 	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS)
 
 vectors:
+	cd gen && go run ./bits ../so/bits/testdata
 	cd gen && go run ./utf8 ../so/utf8/testdata
 
 fmt:

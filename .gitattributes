@@ -1,0 +1,2 @@
+# Generated test vectors (make vectors): hide from diffs and language stats.
+*.inc linguist-generated -diff

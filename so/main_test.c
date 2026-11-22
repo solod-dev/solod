@@ -3,12 +3,14 @@
 
 extern const testing_suite builtin_tests;
 extern const testing_suite mem_tests;
+extern const testing_suite bits_tests;
 extern const testing_suite utf8_tests;
 
 int main(int argc, char** argv) {
     const testing_suite suites[] = {
         builtin_tests,
         mem_tests,
+        bits_tests,
         utf8_tests,
     };
     return testing_main(argc, argv, suites, so_countof(suites));
