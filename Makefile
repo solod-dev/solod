@@ -65,16 +65,18 @@ build:
 
 vectors:
 	cd gen && go run ./bits ../so/bits/testdata
+	cd gen && go run ./unicode ../so/unicode
 	cd gen && go run ./utf8 ../so/utf8/testdata
 
 fmt:
 	clang-format -i $(wildcard so/*.c so/*/*.[ch] so/*/*/*.[ch])
 
-# dist packs the library sources (no tests, test data, or test harnesses)
+# dist packs the library sources and generated tables
+# (without tests, test data, or test harnesses)
 # into build/solod-$(version).tar.gz.
 version ?= dev
 DIST := solod-$(version)
-DIST_FILES := $(filter-out %_test.c,$(wildcard so/*/*.[ch])) LICENSE README.md
+DIST_FILES := $(filter-out %_test.c,$(wildcard so/*/*.[ch] so/*/*.inc)) LICENSE README.md
 
 dist:
 	rm -rf build/$(DIST) build/$(DIST).tar.gz
