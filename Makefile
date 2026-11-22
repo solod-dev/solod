@@ -1,0 +1,87 @@
+# Usage: make test [mode=default|fast|gcc|bare|i386|riscv64|windows] [run=Filter] [v=1]
+#        make dist [version=X.Y.Z] | vectors | fmt
+
+mode ?= default
+heap ?= 4194304
+
+SRC := $(filter-out %_test.c,$(wildcard so/*/*.c))
+TESTS := $(wildcard so/*/*_test.c) so/main_test.c
+OUT := build/$(mode)
+
+CFLAGS_CORE := -O2 -g -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -I.
+SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+ARGS := $(if $(v),-v) $(run)
+
+DOCKER_ALPINE = docker run --rm -v $(CURDIR):/src -w /src --platform $(1) alpine:edge
+
+ifeq ($(mode),default)
+  CC := clang
+  CFLAGS := $(CFLAGS_CORE) $(SANITIZE)
+  BIN := $(OUT)/test
+  RUN := $(BIN) $(ARGS)
+else ifeq ($(mode),fast)
+  CC := clang
+  CFLAGS := $(CFLAGS_CORE) -DSO_NO_ASSERT
+  BIN := $(OUT)/test
+  RUN := $(BIN) $(ARGS)
+else ifeq ($(mode),gcc)
+  CC := docker run --rm -v $(CURDIR):/src -w /src gcc:15.2.0 gcc
+  CFLAGS := $(CFLAGS_CORE) $(SANITIZE)
+  BIN := $(OUT)/test
+  RUN := docker run --rm -v $(CURDIR):/src -w /src gcc:15.2.0 $(BIN) $(ARGS)
+else ifeq ($(mode),bare)
+  CC := zig cc --target=wasm32-freestanding
+  CFLAGS := $(CFLAGS_CORE) -nostdlib -Wl,--no-entry -Wl,--export=main -DSO_HEAP_SIZE=$(heap)
+  SRC += so/testing/bare/harness.c
+  BIN := $(OUT)/test.wasm
+  RUN := wasmtime --invoke main $(BIN) 0 0 2>/dev/null | tee /dev/stderr | tail -1 | grep -qx 0
+else ifeq ($(mode),i386)
+  CC := zig cc --target=x86-linux-musl
+  CFLAGS := $(CFLAGS_CORE) -static
+  BIN := $(OUT)/test
+  RUN := $(call DOCKER_ALPINE,linux/386) $(BIN) $(ARGS)
+else ifeq ($(mode),riscv64)
+  CC := zig cc --target=riscv64-linux-musl
+  CFLAGS := $(CFLAGS_CORE) -static
+  BIN := $(OUT)/test
+  RUN := $(call DOCKER_ALPINE,linux/riscv64) $(BIN) $(ARGS)
+else ifeq ($(mode),windows)
+  CC := zig cc --target=x86_64-windows-gnu
+  CFLAGS := $(CFLAGS_CORE)
+  BIN := $(OUT)/test.exe
+  RUN := wine $(BIN) $(ARGS)
+else
+  $(error unknown mode: $(mode))
+endif
+
+.PHONY: test build vectors fmt dist clean
+
+test: build
+	$(RUN)
+
+build:
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS)
+
+vectors:
+	cd gen && go run ./utf8 ../so/utf8/testdata
+
+fmt:
+	clang-format -i $(wildcard so/*.c so/*/*.[ch] so/*/*/*.[ch])
+
+# dist packs the library sources (no tests, test data, or test harnesses)
+# into build/solod-$(version).tar.gz.
+version ?= dev
+DIST := solod-$(version)
+DIST_FILES := $(filter-out %_test.c,$(wildcard so/*/*.[ch])) LICENSE README.md
+
+dist:
+	rm -rf build/$(DIST) build/$(DIST).tar.gz
+	@mkdir -p build/$(DIST)
+	@for f in $(DIST_FILES); do mkdir -p build/$(DIST)/$$(dirname $$f) && cp $$f build/$(DIST)/$$f; done
+	tar -czf build/$(DIST).tar.gz -C build $(DIST)
+	@rm -rf build/$(DIST)
+	@echo build/$(DIST).tar.gz
+
+clean:
+	rm -rf build
