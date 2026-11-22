@@ -6,6 +6,7 @@ extern const testing_suite mem_tests;
 extern const testing_suite bits_tests;
 extern const testing_suite unicode_tests;
 extern const testing_suite strings_tests;
+extern const testing_suite strings_builder_tests;
 extern const testing_suite utf8_tests;
 
 int main(int argc, char** argv) {
@@ -14,6 +15,7 @@ int main(int argc, char** argv) {
         builtin_tests,
         mem_tests,
         strings_tests,
+        strings_builder_tests,
         unicode_tests,
         utf8_tests,
     };

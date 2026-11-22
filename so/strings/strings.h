@@ -207,6 +207,73 @@ strings_seq strings_fields_func_seq(so_string s, bool (*f)(so_rune));
 // in a newline.
 strings_seq strings_lines(so_string s);
 
+// --- Builder ---
+
+// strings_builder builds a string using the strings_builder_write
+// functions, with as little copying as possible. Get the result with
+// strings_builder_string (a view) or strings_builder_take (an owned
+// string). Its fields are private. Do not copy a builder that has a buffer.
+//
+// The zero value is a fixed builder with no buffer, so its first write
+// panics. Use strings_new_builder or strings_fixed_builder instead.
+typedef struct strings_builder {
+    mem_allocator* a;
+    so_bytes buf;
+} strings_builder;
+
+// strings_new_builder returns an empty builder that allocates its buffer
+// with a. Free the buffer with strings_builder_free, or take it with
+// strings_builder_take.
+strings_builder strings_new_builder(mem_allocator* a);
+
+// strings_fixed_builder returns a builder that writes into buf, starting at
+// its beginning and using its full capacity. The builder never allocates,
+// so a write that doesn't fit panics. It doesn't own buf: freeing the
+// builder only resets it, and strings_builder_take panics.
+strings_builder strings_fixed_builder(so_bytes buf);
+
+// strings_builder_string returns a view of the accumulated string. It is
+// valid until the next write, grow, reset, free or take.
+so_string strings_builder_string(const strings_builder* b);
+
+// strings_builder_len returns the number of accumulated bytes;
+// strings_builder_len(b) == strings_builder_string(b).len.
+so_int strings_builder_len(const strings_builder* b);
+
+// strings_builder_cap returns the capacity of the builder's buffer. It is
+// the total space allocated for the string being built and includes any
+// bytes already written.
+so_int strings_builder_cap(const strings_builder* b);
+
+// strings_builder_reset resets the builder to be empty without freeing the
+// buffer.
+void strings_builder_reset(strings_builder* b);
+
+// strings_builder_free frees the buffer and resets the builder. After free,
+// the builder can be reused with new writes.
+void strings_builder_free(strings_builder* b);
+
+// strings_builder_grow grows the builder's capacity, if necessary, to
+// guarantee space for another n bytes. After strings_builder_grow(b, n), at
+// least n bytes can be written to b without another allocation. It panics
+// if n is negative.
+void strings_builder_grow(strings_builder* b, so_int n);
+
+// strings_builder_write appends the contents of s to the builder's buffer.
+void strings_builder_write(strings_builder* b, so_string s);
+
+// strings_builder_write_byte appends the byte c to the builder's buffer.
+void strings_builder_write_byte(strings_builder* b, so_byte c);
+
+// strings_builder_write_rune appends the UTF-8 encoding of Unicode code
+// point r to the builder's buffer.
+void strings_builder_write_rune(strings_builder* b, so_rune r);
+
+// strings_builder_take returns the accumulated string and leaves the
+// builder empty, without a buffer. The returned string is allocated; the
+// caller owns it. It panics on a fixed builder.
+so_string strings_builder_take(strings_builder* b);
+
 // --- Building ---
 
 // strings_clone returns a fresh copy of s. The returned string is allocated;
