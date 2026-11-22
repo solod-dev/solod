@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // pairs are {s, sep} inputs for index, last_index and count.
@@ -80,7 +82,115 @@ var compares = [][2]string{
 	{"日本", "日本語"}, {"日本語", "日本"}, {"a\x00b", "a\x00c"},
 }
 
-// cstr returns s as a C string literal.
+// dots is a long ASCII string from Go's tests.
+const dots = "1....2....3....4"
+
+// space has every kind of white space from Go's tests.
+const space = "\t\v\r\f\n\u0085\u00a0\u2000\u3000"
+
+// runeTests are {s, r} inputs for index_rune (Go's TestIndexRune).
+var runeTests = []struct {
+	s string
+	r rune
+}{
+	{"", 'a'}, {"", '☺'}, {"foo", '☹'}, {"foo", 'o'}, {"foo☺bar", '☺'}, {"foo☺☻☹bar", '☹'},
+	{"a A x", 'A'}, {"some_text=some_value", '='}, {"☺a", 'a'}, {"a☻☺b", '☺'},
+	// RuneError matches any invalid UTF-8 byte sequence.
+	{"�", '�'}, {"\xff", '�'}, {"☻x�", '�'}, {"☻x\xe2\x98", '�'}, {"☻x\xe2\x98�", '�'},
+	{"☻x\xe2\x98x", '�'},
+	// Invalid rune values never match.
+	{"a☺b☻c☹d\xe2\x98�\xff�\xed\xa0\x80", -1},
+	{"a☺b☻c☹d\xe2\x98�\xff�\xed\xa0\x80", 0xD800},
+	{"a☺b☻c☹d\xe2\x98�\xff�\xed\xa0\x80", utf8.MaxRune + 1},
+	// 2 bytes
+	{"ӆ", 'ӆ'}, {"a", 'ӆ'}, {"  ӆ", 'ӆ'}, {"  a", 'ӆ'},
+	{strings.Repeat("ц", 64) + "ӆ", 'ӆ'}, {strings.Repeat("Ꙁ", 64) + "Ꚁ", '䚀'},
+	// 3 bytes
+	{"Ꚁ", 'Ꚁ'}, {"a", 'Ꚁ'}, {"  Ꚁ", 'Ꚁ'}, {"  a", 'Ꚁ'},
+	{strings.Repeat("Ꙁ", 64) + "Ꚁ", 'Ꚁ'}, {strings.Repeat("𡋀", 64) + "𡌀", '𣌀'},
+	// 4 bytes
+	{"𡌀", '𡌀'}, {"a", '𡌀'}, {"  𡌀", '𡌀'}, {"  a", '𡌀'},
+	{strings.Repeat("𡋀", 64) + "𡌀", '𡌀'}, {strings.Repeat("𡋀", 64), '𡌀'},
+	// Cutover in the middle of a rune with runs of equal bytes.
+	{"aaaaaKKKK\U000bc104", '\U000bc104'}, {"aaaaaKKKK鄄", '鄄'},
+	{"aaKKKKKa\U000bc104", '\U000bc104'}, {"aaKKKKKa鄄", '鄄'},
+	// Matches that need the slow loop after the cutover.
+	{strings.Repeat("ц", 200) + "ӆ", 'ӆ'}, {strings.Repeat("ц", 200), 'ӆ'},
+	{strings.Repeat("\xd1", 100) + "ӆ" + strings.Repeat("\x86", 100), 'ӆ'},
+	{strings.Repeat("Ꙁ", 100) + "Ꚁ", '䚀'}, {strings.Repeat("Ꙁ", 100) + "Ꚁ" + "䚀", '䚀'},
+}
+
+// anyTests are {s, chars} inputs for index_any and last_index_any (Go's
+// indexAnyTests and lastIndexAnyTests, plus long strings for the ASCII set).
+var anyTests = [][2]string{
+	{"", ""}, {"", "a"}, {"", "abc"}, {"a", ""}, {"a", "a"}, {"\x80", "\xffb"}, {"aaa", "a"},
+	{"abc", "xyz"}, {"abc", "xcz"}, {"abc", "ab"}, {"ab☺c", "x☺yz"}, {"a☺b☻c☹d", "cx"},
+	{"a☺b☻c☹d", "uvw☻xyz"}, {"aRegExp*", ".(|)*+?^$[]"}, {"a.RegExp*", ".(|)*+?^$[]"},
+	{dots + dots + dots, " "}, {"012abcba210", "\xffb"}, {"012\x80bcb\x80210", "\xffb"},
+	{"0123456\xcf\x80abc", "\xcfb\x80"},
+	{"0123456789abcdef", "fa"}, {"0123456789abcdef", "xy"}, {"0123456789abcdef", "☺"},
+	{"0123456789☺abcdef", "☺x"}, {"0123456789☺abcdef☺", "☺"}, {"0123456789\xffabc", "\xff"},
+	{"0123456789\xffabc", "\x80"}, {"☺", "\xe2"}, {"☺", "☺"}, {"☺☻", "☻"}, {"\xe2\x98", "\xffa"},
+}
+
+// trimTests are {s, cutset} inputs for trim, trim_left and trim_right (Go's
+// trimTests plus Unicode cutsets).
+var trimTests = [][2]string{
+	{"abba", "a"}, {"abba", "ab"}, {"abba", "b"}, {"<tag>", "<>"}, {"* listitem", " *"},
+	{`"quote"`, `"`}, {"\u2C6F\u2C6F\u0250\u0250\u2C6F\u2C6F", "\u2C6F"},
+	{"\x80test\xff", "\xff"}, {" Ġ ", " "}, {" Ġİ0", "0 "}, {"abba", ""}, {"", "123"},
+	{"", ""}, {"☺\xc0", "☺"}, {"aaa", "a"}, {"aaa", "ab"}, {"☺☻a☺☻", "☺☻"}, {"☺☻a☺☻", "☻"},
+	{"\xc0a\xc0", "\xc0"}, {"\xc0a\xc0", "�"}, {"日本語日本", "日本"}, {"x日本語本日x", "日本x"},
+}
+
+// prefixTests are {s, affix} inputs for the prefix and suffix functions
+// (Go's trimTests, cutPrefixTests and cutSuffixTests).
+var prefixTests = [][2]string{
+	{"aabb", "a"}, {"aabb", "b"}, {"abc", "a"}, {"abc", "bc"}, {"abc", "abc"}, {"abc", ""},
+	{"abc", "d"}, {"", "d"}, {"", ""}, {"abc", "abcd"}, {"abc", "xabc"}, {"日本語", "日"},
+	{"日本語", "語"}, {"日本語", "\xe6"}, {"日本語", "\x9e"},
+}
+
+// cutTests are {s, sep} inputs for cut (Go's cutTests).
+var cutTests = [][2]string{
+	{"abc", "b"}, {"abc", "a"}, {"abc", "c"}, {"abc", "abc"}, {"abc", ""}, {"abc", "d"},
+	{"", "d"}, {"", ""}, {"a,b,c", ","}, {"日本語", "本"}, {"oxoxoxoxoxoxoxoxoxoxoxoy", "oxoy"},
+}
+
+// trimSpaceTests are inputs for trim_space (Go's trimSpaceTests).
+var trimSpaceTests = []string{
+	"", "abc", space + "abc" + space, " ", " \t\r\n \t\t\r\r\n\n ", " \t\r\n x\t\t\r\r\n\n ",
+	" \u2000\t\r\n x\t\t\r\r\ny\n \u3000", "1 \t\r\n2", " x\x80", " x\xc0", "x \xc0\xc0 ",
+	"x \xc0", "x \xc0 ", "x ☺\xc0\xc0 ", "x ☺ ", space, "\u3000x\u3000", "x\u0085",
+}
+
+// predicates are the named predicates of Go's trimFuncTests. The test file
+// defines C functions with the same names.
+var predicates = map[string]func(rune) bool{
+	"is_space":       unicode.IsSpace,
+	"is_digit":       unicode.IsDigit,
+	"is_upper":       unicode.IsUpper,
+	"not_space":      func(r rune) bool { return !unicode.IsSpace(r) },
+	"not_digit":      func(r rune) bool { return !unicode.IsDigit(r) },
+	"is_valid_rune":  func(r rune) bool { return r != utf8.RuneError },
+	"not_valid_rune": func(r rune) bool { return r == utf8.RuneError },
+}
+
+// funcTests are {predicate, s} inputs for the _func functions (Go's
+// trimFuncTests and indexFuncTests).
+var funcTests = [][2]string{
+	{"is_space", space + " hello " + space},
+	{"is_digit", "\u0e50\u0e5212hello34\u0e50\u0e51"},
+	{"is_upper", "\u2C6F\u2C6F\u2C6F\u2C6FABCDhelloEF\u2C6F\u2C6FGH\u2C6F\u2C6F"},
+	{"not_space", "hello" + space + "hello"},
+	{"not_digit", "hello\u0e50\u0e521234\u0e50\u0e51helo"},
+	{"is_valid_rune", "ab\xc0a\xc0cd"}, {"not_valid_rune", "\xc0a\xc0"},
+	{"is_space", ""}, {"is_space", " "}, {"is_valid_rune", "\x80"}, {"not_valid_rune", "\x80"},
+	{"is_space", "abc"}, {"is_digit", "0123"}, {"is_upper", "abc"}, {"is_upper", "ABC"},
+	{"is_valid_rune", "\xe2\x98"}, {"is_digit", "\xff1\xff"}, {"not_valid_rune", "a\xe2\x98"},
+}
+
+// cstr returns s as a so_string literal.
 func cstr(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
@@ -151,4 +261,64 @@ func main() {
 		cmp = append(cmp, fmt.Sprintf("{%s, %s, %d},", cstr(p[0]), cstr(p[1]), strings.Compare(p[0], p[1])))
 	}
 	write(dir, "compare.inc", cmp)
+
+	// Index rune: {s, r, index_rune}.
+	var ir []string
+	for _, tt := range runeTests {
+		ir = append(ir, fmt.Sprintf("{%s, %#x, %d},", cstr(tt.s), tt.r, strings.IndexRune(tt.s, tt.r)))
+	}
+	write(dir, "index_rune.inc", ir)
+
+	// Index any: {s, chars, index_any, last_index_any}.
+	var ia []string
+	for _, p := range anyTests {
+		ia = append(ia, fmt.Sprintf("{%s, %s, %d, %d},", cstr(p[0]), cstr(p[1]),
+			strings.IndexAny(p[0], p[1]), strings.LastIndexAny(p[0], p[1])))
+	}
+	write(dir, "index_any.inc", ia)
+
+	// Trim: {s, cutset, trim, trim_left, trim_right}.
+	var tr []string
+	for _, p := range trimTests {
+		tr = append(tr, fmt.Sprintf("{%s, %s, %s, %s, %s},", cstr(p[0]), cstr(p[1]),
+			cstr(strings.Trim(p[0], p[1])), cstr(strings.TrimLeft(p[0], p[1])),
+			cstr(strings.TrimRight(p[0], p[1]))))
+	}
+	write(dir, "trim.inc", tr)
+
+	// Trim space: {s, trim_space}.
+	var ts []string
+	for _, s := range trimSpaceTests {
+		ts = append(ts, fmt.Sprintf("{%s, %s},", cstr(s), cstr(strings.TrimSpace(s))))
+	}
+	write(dir, "trim_space.inc", ts)
+
+	// Prefix and suffix: {s, affix, has_prefix, has_suffix, trim_prefix, trim_suffix}.
+	var px []string
+	for _, p := range prefixTests {
+		px = append(px, fmt.Sprintf("{%s, %s, %t, %t, %s, %s},", cstr(p[0]), cstr(p[1]),
+			strings.HasPrefix(p[0], p[1]), strings.HasSuffix(p[0], p[1]),
+			cstr(strings.TrimPrefix(p[0], p[1])), cstr(strings.TrimSuffix(p[0], p[1]))))
+	}
+	write(dir, "prefix.inc", px)
+
+	// Cut: {s, sep, before, after, found}.
+	var ct []string
+	for _, p := range cutTests {
+		before, after, found := strings.Cut(p[0], p[1])
+		ct = append(ct, fmt.Sprintf("{%s, %s, %s, %s, %t},", cstr(p[0]), cstr(p[1]),
+			cstr(before), cstr(after), found))
+	}
+	write(dir, "cut.inc", ct)
+
+	// Func: {f, s, trim, trim_left, trim_right, index, last_index}.
+	var fn []string
+	for _, p := range funcTests {
+		f := predicates[p[0]]
+		fn = append(fn, fmt.Sprintf("{%s, %s, %s, %s, %s, %d, %d},", p[0], cstr(p[1]),
+			cstr(strings.TrimFunc(p[1], f)), cstr(strings.TrimLeftFunc(p[1], f)),
+			cstr(strings.TrimRightFunc(p[1], f)), strings.IndexFunc(p[1], f),
+			strings.LastIndexFunc(p[1], f)))
+	}
+	write(dir, "func.inc", fn)
 }

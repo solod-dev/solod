@@ -4,7 +4,11 @@
 
 #include "so/strings/strings.h"
 
+#include "so/unicode/unicode.h"
 #include "so/utf8/utf8.h"
+
+// empty is the "" result of functions that find nothing.
+#define empty so_str("")
 
 // --- Byte search ---
 
@@ -29,6 +33,16 @@ so_int strings_index_byte(so_string s, so_byte c) {
     }
     return -1;
 #endif
+}
+
+// --- Comparison ---
+
+bool strings_has_prefix(so_string s, so_string prefix) {
+    return s.len >= prefix.len && so_string_eq(so_string_slice(s, 0, prefix.len), prefix);
+}
+
+bool strings_has_suffix(so_string s, so_string suffix) {
+    return s.len >= suffix.len && so_string_eq(so_string_slice(s, s.len - suffix.len, s.len), suffix);
 }
 
 so_int strings_last_index_byte(so_string s, so_byte c) {
@@ -182,4 +196,356 @@ so_int strings_count(so_string s, so_string substr) {
         n++;
         s = so_string_slice(s, i + substr.len, s.len);
     }
+}
+
+bool strings_contains(so_string s, so_string substr) {
+    return strings_index(s, substr) >= 0;
+}
+
+// --- Rune search ---
+
+// decode_rune decodes the rune at the start of s like Go's range loop:
+// ASCII directly, and utf8_rune_error with size 1 for invalid encodings.
+static inline so_rune decode_rune(so_string s, so_int* size) {
+    if (s.ptr[0] < utf8_rune_self) {
+        *size = 1;
+        return s.ptr[0];
+    }
+    return utf8_decode_rune(s, size);
+}
+
+// decode_last_rune is like decode_rune for the end of s.
+static inline so_rune decode_last_rune(so_string s, so_int* size) {
+    if (s.ptr[s.len - 1] < utf8_rune_self) {
+        *size = 1;
+        return s.ptr[s.len - 1];
+    }
+    return utf8_decode_last_rune(s, size);
+}
+
+so_int strings_index_rune(so_string s, so_rune r) {
+    if (0 <= r && r < utf8_rune_self) return strings_index_byte(s, (so_byte)r);
+    if (r == utf8_rune_error) {
+        for (so_int i = 0, n; i < s.len; i += n) {
+            if (decode_rune(so_string_slice(s, i, s.len), &n) == utf8_rune_error) return i;
+        }
+        return -1;
+    }
+    if (!utf8_valid_rune(r)) return -1;
+
+    // Search for the last byte of the encoding, then check the bytes
+    // before it.
+    so_byte buf[utf8_utf_max];
+    so_int n = utf8_encode_rune((so_bytes){buf, utf8_utf_max, utf8_utf_max}, r);
+    so_int last = n - 1;
+    so_int i = last;
+    so_int fails = 0;
+    while (i < s.len) {
+        if (s.ptr[i] != buf[last]) {
+            so_int o = strings_index_byte(so_string_slice(s, i + 1, s.len), buf[last]);
+            if (o < 0) return -1;
+            i += o + 1;
+        }
+        bool match = true;
+        for (so_int j = 1; j < n; j++) {
+            if (s.ptr[i - j] != buf[last - j]) {
+                match = false;
+                break;
+            }
+        }
+        if (match) return i - last;
+        fails++;
+        i++;
+        if (fails >= 4 + (i >> 4) && i < s.len) break;
+    }
+    if (i >= s.len) return -1;
+
+    // The byte search keeps failing. Switch to a plain scan that checks
+    // the last two bytes first.
+    so_byte c0 = buf[last];
+    so_byte c1 = buf[last - 1];
+    for (; i < s.len; i++) {
+        if (s.ptr[i] != c0 || s.ptr[i - 1] != c1) continue;
+        bool match = true;
+        for (so_int k = 2; k < n; k++) {
+            if (s.ptr[i - k] != buf[last - k]) {
+                match = false;
+                break;
+            }
+        }
+        if (match) return i - last;
+    }
+    return -1;
+}
+
+bool strings_contains_rune(so_string s, so_rune r) {
+    return strings_index_rune(s, r) >= 0;
+}
+
+// ascii_set is a set of ASCII bytes, indexed by byte.
+typedef struct {
+    bool has[256];
+} ascii_set;
+
+// make_ascii_set fills as with the bytes of chars and reports whether all
+// of them are ASCII.
+static bool make_ascii_set(ascii_set* as, so_string chars) {
+    *as = (ascii_set){0};
+    for (so_int i = 0; i < chars.len; i++) {
+        so_byte c = chars.ptr[i];
+        if (c >= utf8_rune_self) return false;
+        as->has[c] = true;
+    }
+    return true;
+}
+
+// should_use_ascii_set reports whether an ascii_set pays off for a string of
+// the given length.
+static inline bool should_use_ascii_set(so_int len) {
+    return len > 8;
+}
+
+so_int strings_index_any(so_string s, so_string chars) {
+    if (chars.len == 0) return -1;
+    if (chars.len == 1) {
+        so_rune r = chars.ptr[0];
+        if (r >= utf8_rune_self) r = utf8_rune_error;
+        return strings_index_rune(s, r);
+    }
+    ascii_set as;
+    if (should_use_ascii_set(s.len) && make_ascii_set(&as, chars)) {
+        for (so_int i = 0; i < s.len; i++) {
+            if (as.has[s.ptr[i]]) return i;
+        }
+        return -1;
+    }
+    for (so_int i = 0, n; i < s.len; i += n) {
+        so_rune r = decode_rune(so_string_slice(s, i, s.len), &n);
+        if (strings_index_rune(chars, r) >= 0) return i;
+    }
+    return -1;
+}
+
+so_int strings_last_index_any(so_string s, so_string chars) {
+    if (chars.len == 0) return -1;
+    if (s.len == 1) {
+        so_rune rc = s.ptr[0];
+        if (rc >= utf8_rune_self) rc = utf8_rune_error;
+        return strings_index_rune(chars, rc) >= 0 ? 0 : -1;
+    }
+    ascii_set as;
+    if (should_use_ascii_set(s.len) && make_ascii_set(&as, chars)) {
+        for (so_int i = s.len - 1; i >= 0; i--) {
+            if (as.has[s.ptr[i]]) return i;
+        }
+        return -1;
+    }
+    if (chars.len == 1) {
+        so_rune rc = chars.ptr[0];
+        if (rc >= utf8_rune_self) rc = utf8_rune_error;
+        for (so_int i = s.len, n; i > 0;) {
+            so_rune r = decode_last_rune(so_string_slice(s, 0, i), &n);
+            i -= n;
+            if (r == rc) return i;
+        }
+        return -1;
+    }
+    for (so_int i = s.len, n; i > 0;) {
+        so_rune r = decode_last_rune(so_string_slice(s, 0, i), &n);
+        i -= n;
+        if (strings_index_rune(chars, r) >= 0) return i;
+    }
+    return -1;
+}
+
+bool strings_contains_any(so_string s, so_string chars) {
+    return strings_index_any(s, chars) >= 0;
+}
+
+// index_func is like strings_index_func, but finds the first rune for which
+// f(r) == truth.
+static so_int index_func(so_string s, bool (*f)(so_rune), bool truth) {
+    for (so_int i = 0, n; i < s.len; i += n) {
+        if (f(decode_rune(so_string_slice(s, i, s.len), &n)) == truth) return i;
+    }
+    return -1;
+}
+
+// last_index_func is like strings_last_index_func, but finds the last rune
+// for which f(r) == truth.
+static so_int last_index_func(so_string s, bool (*f)(so_rune), bool truth) {
+    for (so_int i = s.len, n; i > 0;) {
+        so_rune r = decode_last_rune(so_string_slice(s, 0, i), &n);
+        i -= n;
+        if (f(r) == truth) return i;
+    }
+    return -1;
+}
+
+so_int strings_index_func(so_string s, bool (*f)(so_rune)) {
+    return index_func(s, f, true);
+}
+
+so_int strings_last_index_func(so_string s, bool (*f)(so_rune)) {
+    return last_index_func(s, f, true);
+}
+
+bool strings_contains_func(so_string s, bool (*f)(so_rune)) {
+    return strings_index_func(s, f) >= 0;
+}
+
+// --- Trim ---
+
+static so_string trim_left_byte(so_string s, so_byte c) {
+    while (s.len > 0 && s.ptr[0] == c) s = so_string_slice(s, 1, s.len);
+    return s;
+}
+
+static so_string trim_right_byte(so_string s, so_byte c) {
+    while (s.len > 0 && s.ptr[s.len - 1] == c) s = so_string_slice(s, 0, s.len - 1);
+    return s;
+}
+
+static so_string trim_left_ascii(so_string s, const ascii_set* as) {
+    while (s.len > 0 && as->has[s.ptr[0]]) s = so_string_slice(s, 1, s.len);
+    return s;
+}
+
+static so_string trim_right_ascii(so_string s, const ascii_set* as) {
+    while (s.len > 0 && as->has[s.ptr[s.len - 1]]) s = so_string_slice(s, 0, s.len - 1);
+    return s;
+}
+
+static so_string trim_left_unicode(so_string s, so_string cutset) {
+    while (s.len > 0) {
+        so_int n;
+        so_rune r = decode_rune(s, &n);
+        if (!strings_contains_rune(cutset, r)) break;
+        s = so_string_slice(s, n, s.len);
+    }
+    return s;
+}
+
+static so_string trim_right_unicode(so_string s, so_string cutset) {
+    while (s.len > 0) {
+        so_int n;
+        so_rune r = decode_last_rune(s, &n);
+        if (!strings_contains_rune(cutset, r)) break;
+        s = so_string_slice(s, 0, s.len - n);
+    }
+    return s;
+}
+
+so_string strings_trim(so_string s, so_string cutset) {
+    if (s.len == 0 || cutset.len == 0) return s;
+    if (cutset.len == 1 && cutset.ptr[0] < utf8_rune_self) {
+        return trim_left_byte(trim_right_byte(s, cutset.ptr[0]), cutset.ptr[0]);
+    }
+    ascii_set as;
+    if (make_ascii_set(&as, cutset)) return trim_left_ascii(trim_right_ascii(s, &as), &as);
+    return trim_left_unicode(trim_right_unicode(s, cutset), cutset);
+}
+
+so_string strings_trim_left(so_string s, so_string cutset) {
+    if (s.len == 0 || cutset.len == 0) return s;
+    if (cutset.len == 1 && cutset.ptr[0] < utf8_rune_self) return trim_left_byte(s, cutset.ptr[0]);
+    ascii_set as;
+    if (make_ascii_set(&as, cutset)) return trim_left_ascii(s, &as);
+    return trim_left_unicode(s, cutset);
+}
+
+so_string strings_trim_right(so_string s, so_string cutset) {
+    if (s.len == 0 || cutset.len == 0) return s;
+    if (cutset.len == 1 && cutset.ptr[0] < utf8_rune_self) return trim_right_byte(s, cutset.ptr[0]);
+    ascii_set as;
+    if (make_ascii_set(&as, cutset)) return trim_right_ascii(s, &as);
+    return trim_right_unicode(s, cutset);
+}
+
+so_string strings_trim_left_func(so_string s, bool (*f)(so_rune)) {
+    so_int i = index_func(s, f, false);
+    if (i == -1) return empty;
+    return so_string_slice(s, i, s.len);
+}
+
+so_string strings_trim_right_func(so_string s, bool (*f)(so_rune)) {
+    so_int i = last_index_func(s, f, false);
+    if (i >= 0) {
+        so_int n;
+        decode_rune(so_string_slice(s, i, s.len), &n);
+        i += n;
+    } else {
+        i++;
+    }
+    return so_string_slice(s, 0, i);
+}
+
+so_string strings_trim_func(so_string s, bool (*f)(so_rune)) {
+    return strings_trim_right_func(strings_trim_left_func(s, f), f);
+}
+
+// is_ascii_space reports whether c is an ASCII space character.
+static inline bool is_ascii_space(so_byte c) {
+    return c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r' || c == ' ';
+}
+
+so_string strings_trim_space(so_string s) {
+    // Fast path for ASCII: look for the first ASCII non-space byte.
+    for (so_int lo = 0; lo < s.len; lo++) {
+        so_byte c = s.ptr[lo];
+        if (c >= utf8_rune_self) {
+            // If we run into a non-ASCII byte, fall back to the slower
+            // Unicode-aware method on the remaining bytes.
+            return strings_trim_func(so_string_slice(s, lo, s.len), unicode_is_space);
+        }
+        if (is_ascii_space(c)) continue;
+        s = so_string_slice(s, lo, s.len);
+        // Now look for the first ASCII non-space byte from the end.
+        for (so_int hi = s.len - 1; hi >= 0; hi--) {
+            c = s.ptr[hi];
+            if (c >= utf8_rune_self) {
+                return strings_trim_right_func(so_string_slice(s, 0, hi + 1), unicode_is_space);
+            }
+            if (!is_ascii_space(c)) return so_string_slice(s, 0, hi + 1);
+        }
+    }
+    // At this point s is either empty or all ASCII spaces.
+    return empty;
+}
+
+so_string strings_trim_prefix(so_string s, so_string prefix) {
+    if (strings_has_prefix(s, prefix)) return so_string_slice(s, prefix.len, s.len);
+    return s;
+}
+
+so_string strings_trim_suffix(so_string s, so_string suffix) {
+    if (strings_has_suffix(s, suffix)) return so_string_slice(s, 0, s.len - suffix.len);
+    return s;
+}
+
+// --- Cut ---
+
+bool strings_cut(so_string s, so_string sep, so_string* before, so_string* after) {
+    so_int i = strings_index(s, sep);
+    // Compute both views before storing: before or after may alias s.
+    so_string b = s, a = empty;
+    if (i >= 0) {
+        b = so_string_slice(s, 0, i);
+        a = so_string_slice(s, i + sep.len, s.len);
+    }
+    if (before != NULL) *before = b;
+    if (after != NULL) *after = a;
+    return i >= 0;
+}
+
+bool strings_cut_prefix(so_string s, so_string prefix, so_string* after) {
+    bool found = strings_has_prefix(s, prefix);
+    if (after != NULL) *after = found ? so_string_slice(s, prefix.len, s.len) : s;
+    return found;
+}
+
+bool strings_cut_suffix(so_string s, so_string suffix, so_string* before) {
+    bool found = strings_has_suffix(s, suffix);
+    if (before != NULL) *before = found ? so_string_slice(s, 0, s.len - suffix.len) : s;
+    return found;
 }

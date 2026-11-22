@@ -1,16 +1,44 @@
 // Package strings implements simple functions to manipulate UTF-8 encoded
 // strings. Ported from Go's strings.
 //
-// Functions that only read use so_string. To pass so_bytes, use
-// so_string_from_bytes for a zero-copy view. To check for equality, use
-// so_string_eq in builtin.
+// Functions that only read (contains, index, etc.) take so_string.
+// To pass so_bytes, use so_string_from_bytes for a zero-copy view.
+// To check for equality, use so_string_eq in builtin.
+//
+// Trim and cut functions return a view of the input. They never allocate.
+//
+// The _func functions take a plain function pointer, such as unicode_is_space.
 #pragma once
 
 #include "so/builtin/builtin.h"
 
+// --- Comparison ---
+
 // strings_compare returns an integer comparing two strings lexicographically.
 // The result will be 0 if a == b, -1 if a < b, and +1 if a > b.
 so_int strings_compare(so_string a, so_string b);
+
+// strings_has_prefix reports whether the string s begins with prefix.
+bool strings_has_prefix(so_string s, so_string prefix);
+
+// strings_has_suffix reports whether the string s ends with suffix.
+bool strings_has_suffix(so_string s, so_string suffix);
+
+// --- Search ---
+
+// strings_contains reports whether substr is within s.
+bool strings_contains(so_string s, so_string substr);
+
+// strings_contains_any reports whether any Unicode code points in chars are
+// within s.
+bool strings_contains_any(so_string s, so_string chars);
+
+// strings_contains_rune reports whether the Unicode code point r is within s.
+bool strings_contains_rune(so_string s, so_rune r);
+
+// strings_contains_func reports whether any Unicode code points r within s
+// satisfy f(r).
+bool strings_contains_func(so_string s, bool (*f)(so_rune));
 
 // strings_count counts the number of non-overlapping instances of substr in s.
 // If substr is an empty string, it returns 1 + the number of Unicode code
@@ -32,3 +60,87 @@ so_int strings_index_byte(so_string s, so_byte c);
 // strings_last_index_byte returns the index of the last instance of c in s,
 // or -1 if c is not present in s.
 so_int strings_last_index_byte(so_string s, so_byte c);
+
+// strings_index_rune returns the index of the first instance of the Unicode
+// code point r, or -1 if rune is not present in s. If r is utf8_rune_error,
+// it returns the first instance of any invalid UTF-8 byte sequence.
+so_int strings_index_rune(so_string s, so_rune r);
+
+// strings_index_any returns the index of the first instance of any Unicode
+// code point from chars in s, or -1 if no Unicode code point from chars is
+// present in s.
+so_int strings_index_any(so_string s, so_string chars);
+
+// strings_last_index_any returns the index of the last instance of any
+// Unicode code point from chars in s, or -1 if no Unicode code point from
+// chars is present in s.
+so_int strings_last_index_any(so_string s, so_string chars);
+
+// strings_index_func returns the index into s of the first Unicode code point
+// satisfying f(c), or -1 if none do.
+so_int strings_index_func(so_string s, bool (*f)(so_rune));
+
+// strings_last_index_func returns the index into s of the last Unicode code
+// point satisfying f(c), or -1 if none do.
+so_int strings_last_index_func(so_string s, bool (*f)(so_rune));
+
+// --- Trim ---
+
+// strings_trim returns a view of s with all leading and trailing Unicode
+// code points contained in cutset removed.
+so_string strings_trim(so_string s, so_string cutset);
+
+// strings_trim_left returns a view of s with all leading Unicode code points
+// contained in cutset removed. To remove a prefix, use strings_trim_prefix.
+so_string strings_trim_left(so_string s, so_string cutset);
+
+// strings_trim_right returns a view of s with all trailing Unicode code
+// points contained in cutset removed. To remove a suffix, use
+// strings_trim_suffix.
+so_string strings_trim_right(so_string s, so_string cutset);
+
+// strings_trim_space returns a view of s with all leading and trailing white
+// space removed, as defined by Unicode.
+so_string strings_trim_space(so_string s);
+
+// strings_trim_prefix returns a view of s without the provided leading prefix string.
+// If s doesn't start with prefix, s is returned unchanged.
+so_string strings_trim_prefix(so_string s, so_string prefix);
+
+// strings_trim_suffix returns a view of s without the provided trailing suffix string.
+// If s doesn't end with suffix, s is returned unchanged.
+so_string strings_trim_suffix(so_string s, so_string suffix);
+
+// strings_trim_func returns a view of s with all leading and trailing Unicode
+// code points c satisfying f(c) removed.
+so_string strings_trim_func(so_string s, bool (*f)(so_rune));
+
+// strings_trim_left_func returns a view of s with all leading Unicode code
+// points c satisfying f(c) removed.
+so_string strings_trim_left_func(so_string s, bool (*f)(so_rune));
+
+// strings_trim_right_func returns a view of s with all trailing Unicode code
+// points c satisfying f(c) removed.
+so_string strings_trim_right_func(so_string s, bool (*f)(so_rune));
+
+// --- Cut ---
+
+// strings_cut slices s around the first instance of sep, setting before and
+// after (if not NULL) to views of the text before and after sep. It reports
+// whether sep appears in s. If sep does not appear in s, before is s and
+// after is "".
+//
+// s is passed by value, so before or after may point to the variable passed as s.
+bool strings_cut(so_string s, so_string sep, so_string* before, so_string* after);
+
+// strings_cut_prefix sets after (if not NULL) to a view of s without the
+// provided leading prefix string and reports whether it found the prefix.
+// If s doesn't start with prefix, after is s and it returns false. If prefix
+// is the empty string, after is s and it returns true.
+bool strings_cut_prefix(so_string s, so_string prefix, so_string* after);
+
+// strings_cut_suffix sets before (if not NULL) to a view of s without the
+// provided ending suffix string and reports whether it found the suffix.
+// If s doesn't end with suffix, before is s and it returns false. If suffix
+// is the empty string, before is s and it returns true.
+bool strings_cut_suffix(so_string s, so_string suffix, so_string* before);
