@@ -96,6 +96,22 @@ static const func_case func_cases[] = {
 #include "so/strings/testdata/func.inc"
 };
 
+typedef struct {
+    so_string s, t;
+    bool want;
+} equal_fold_case;
+static const equal_fold_case equal_fold_cases[] = {
+#include "so/strings/testdata/equal_fold.inc"
+};
+
+static void test_equal_fold(testing_t* t) {
+    for (so_int i = 0; i < so_countof(equal_fold_cases); i++) {
+        testing_row(t, i);
+        const equal_fold_case* c = &equal_fold_cases[i];
+        testing_want_equal(t, strings_equal_fold(c->s, c->t), c->want);
+    }
+}
+
 static void test_index(testing_t* t) {
     for (so_int i = 0; i < so_countof(index_cases); i++) {
         testing_row(t, i);
@@ -253,6 +269,7 @@ static void test_bytes_view(testing_t* t) {
 
 static const testing_test tests[] = {
     {"compare", test_compare},
+    {"equal_fold", test_equal_fold},
     {"index_byte", test_index_byte},
     {"index", test_index},
     {"contains", test_contains},

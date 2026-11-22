@@ -49,3 +49,20 @@ so_rune unicode_to_lower(so_rune r);
 
 // unicode_to_title maps the rune to title case.
 so_rune unicode_to_title(so_rune r);
+
+// unicode_simple_fold iterates over Unicode code points equivalent under
+// the Unicode-defined simple case folding. Among the code points equivalent
+// to rune (including rune itself), it returns the smallest rune > r if one
+// exists, or else the smallest rune >= 0. If r is not a valid Unicode code
+// point, it returns r.
+//
+// For example:
+//
+//     unicode_simple_fold('A')      = 'a'
+//     unicode_simple_fold('a')      = 'A'
+//     unicode_simple_fold('K')      = 'k'
+//     unicode_simple_fold('k')      = 0x212A (Kelvin symbol, K)
+//     unicode_simple_fold(0x212A)   = 'K'
+//     unicode_simple_fold('1')      = '1'
+//     unicode_simple_fold(-2)       = -2
+so_rune unicode_simple_fold(so_rune r);

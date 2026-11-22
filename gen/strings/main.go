@@ -190,6 +190,26 @@ var funcTests = [][2]string{
 	{"is_valid_rune", "\xe2\x98"}, {"is_digit", "\xff1\xff"}, {"not_valid_rune", "a\xe2\x98"},
 }
 
+// foldTests are {s, t} inputs for equal_fold (Go's EqualFoldTests, plus
+// invalid UTF-8 and runs that switch from ASCII to Unicode).
+var foldTests = [][2]string{
+	{"abc", "abc"}, {"ABcd", "ABcd"}, {"123abc", "123ABC"}, {"αβδ", "ΑΒΔ"}, {"abc", "xyz"},
+	{"abc", "XYZ"}, {"abcdefghijk", "abcdefghijX"}, {"abcdefghijk", "abcdefghij\u212A"},
+	{"abcdefghijK", "abcdefghij\u212A"}, {"abcdefghijkz", "abcdefghij\u212Ay"},
+	{"abcdefghijKz", "abcdefghij\u212Ay"}, {"1", "2"}, {"utf-8", "US-ASCII"},
+	{"", ""}, {"a", ""}, {"abc", "ab"}, {"Straße", "STRASSE"}, {"straße", "STRAẞE"},
+	{"ΣΊΣΥΦΟΣ", "σίσυφος"}, {"ΣΊΣΥΦΟΣ", "ςίσυφοσ"}, {"İstanbul", "istanbul"},
+	{"ıi", "II"}, {"a\xffb", "A\xffB"}, {"a\xffb", "A\xfeB"}, {"\xff", "\uFFFD"},
+	{"é", "É"}, {"é", "e"}, {"é", "éa"}, {"éa", "é"}, {"@", "`"}, {"[", "{"},
+}
+
+// foldRunes are runes from simple folding's special cases. equal_fold is
+// tested on every pair of them.
+var foldRunes = []string{
+	"A", "a", "K", "k", "\u212A", "S", "s", "ſ", "ß", "ẞ", "İ", "I", "i", "ı", "ρ", "ϱ", "Ρ",
+	"Σ", "σ", "ς", "ͅ", "Ι", "ι", "ι", "\u13b0", "\uab80", "ǅ", "ǆ", "Ǆ", "\xff", "\uFFFD", "1",
+}
+
 // cstr returns s as a so_string literal.
 func cstr(s string) string {
 	var b strings.Builder
@@ -321,4 +341,21 @@ func main() {
 			strings.LastIndexFunc(p[1], f)))
 	}
 	write(dir, "func.inc", fn)
+
+	// Equal fold: {s, t, equal_fold}.
+	var ef []string
+	addFold := func(s, t string) {
+		ef = append(ef, fmt.Sprintf("{%s, %s, %t},", cstr(s), cstr(t), strings.EqualFold(s, t)))
+	}
+	for _, p := range foldTests {
+		addFold(p[0], p[1])
+		addFold(p[1], p[0])
+	}
+	for _, a := range foldRunes {
+		for _, b := range foldRunes {
+			addFold(a, b)
+			addFold("x"+a+"y", "X"+b+"Y")
+		}
+	}
+	write(dir, "equal_fold.inc", ef)
 }

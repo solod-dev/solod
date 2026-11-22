@@ -42,6 +42,11 @@ typedef struct {
 
 #define upper_lower (unicode_max_rune + 1)
 
+// fold_pair is an entry of case_orbit: simple folding maps from to to.
+typedef struct {
+    uint16_t from, to;
+} fold_pair;
+
 // Bit masks for each code point under U+0100, for fast lookup.
 enum {
     p_c = 1 << 0,        // a control character
@@ -225,4 +230,32 @@ so_rune unicode_to_title(so_rune r) {
     // Title case is upper case for ASCII.
     if (r <= unicode_max_ascii) return ('a' <= r && r <= 'z') ? r - ('a' - 'A') : r;
     return to(title_case, r);
+}
+
+so_rune unicode_simple_fold(so_rune r) {
+    if (r < 0 || r > unicode_max_rune) return r;
+    if (r <= unicode_max_ascii) return ascii_fold[r];
+
+    // Consult case_orbit for special cases.
+    so_int lo = 0, hi = so_countof(case_orbit);
+    while (lo < hi) {
+        so_int m = lo + (hi - lo) / 2;
+        if ((so_rune)case_orbit[m].from < r) {
+            lo = m + 1;
+        } else {
+            hi = m;
+        }
+    }
+    if (lo < so_countof(case_orbit) && (so_rune)case_orbit[lo].from == r) return case_orbit[lo].to;
+
+    // No folding specified. This is a one- or two-element equivalence
+    // class containing rune and to_lower(rune) and to_upper(rune) if they
+    // are different from rune.
+    const case_range* cr = lookup_case_range(r);
+    if (cr != NULL) {
+        so_rune l = convert_case(lower_case, r, cr);
+        if (l != r) return l;
+        return convert_case(upper_case, r, cr);
+    }
+    return r;
 }

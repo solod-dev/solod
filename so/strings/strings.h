@@ -24,6 +24,11 @@ bool strings_has_prefix(so_string s, so_string prefix);
 // strings_has_suffix reports whether the string s ends with suffix.
 bool strings_has_suffix(so_string s, so_string suffix);
 
+// strings_equal_fold reports whether s and t, interpreted as UTF-8 strings,
+// are equal under simple Unicode case-folding, which is a more general form
+// of case-insensitivity.
+bool strings_equal_fold(so_string s, so_string t);
+
 // --- Search ---
 
 // strings_contains reports whether substr is within s.

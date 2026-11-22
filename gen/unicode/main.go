@@ -88,6 +88,18 @@ func genTables() string {
 	}
 	b.WriteString("};\n")
 
+	b.WriteString("\nstatic const uint16_t ascii_fold[unicode_max_ascii + 1] = {\n")
+	for r := rune(0); r <= unicode.MaxASCII; r++ {
+		fmt.Fprintf(&b, "    %#04x,\n", unicode.SimpleFold(r))
+	}
+	b.WriteString("};\n")
+
+	b.WriteString("\nstatic const fold_pair case_orbit[] = {\n")
+	for _, r := range caseOrbit() {
+		fmt.Fprintf(&b, "    {%#04x, %#04x},\n", r, unicode.SimpleFold(r))
+	}
+	b.WriteString("};\n")
+
 	b.WriteString("\nstatic const uint8_t properties[unicode_max_latin1 + 1] = {\n")
 	for r := rune(0); r <= unicode.MaxLatin1; r++ {
 		var p []string
@@ -109,6 +121,33 @@ func genTables() string {
 	}
 	b.WriteString("};\n")
 	return b.String()
+}
+
+// caseOrbit returns the runes that SimpleFold cannot fold through the case
+// ranges alone: every rune of an orbit with more than two runes (k, K and
+// the Kelvin sign), or of an orbit where some rune folds to something other
+// than its lower or upper case (ß and ẞ, or İ, which folds to itself).
+// Go's unicode keeps these in its unexported caseOrbit table; this rebuilds
+// the same table.
+func caseOrbit() []rune {
+	special := func(r rune) bool {
+		def := unicode.ToLower(r)
+		if def == r {
+			def = unicode.ToUpper(r)
+		}
+		return unicode.SimpleFold(r) != def
+	}
+	var rs []rune
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		orbit := []rune{r}
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			orbit = append(orbit, f)
+		}
+		if len(orbit) > 2 || slices.ContainsFunc(orbit, special) {
+			rs = append(rs, r)
+		}
+	}
+	return rs
 }
 
 // corpus returns every Latin-1 rune, the runes around every range and case
@@ -141,6 +180,9 @@ func corpus() []rune {
 	for _, cr := range unicode.CaseRanges {
 		edges(cr.Lo, cr.Hi, 1)
 	}
+	for _, r := range caseOrbit() {
+		add(r-1, r, r+1)
+	}
 	add(-1, -2, -0x80, -0x10000, -math.MaxInt32,
 		unicode.MaxRune, unicode.MaxRune+1, 0x7fffffff)
 
@@ -153,7 +195,8 @@ func corpus() []rune {
 }
 
 // genRunes writes rows of
-// {r, letter, upper, lower, title, digit, space, control, to_upper, to_lower, to_title}.
+// {r, letter, upper, lower, title, digit, space, control, to_upper, to_lower, to_title,
+// simple_fold}.
 func genRunes() string {
 	b01 := func(v bool) int {
 		if v {
@@ -163,11 +206,11 @@ func genRunes() string {
 	}
 	var b strings.Builder
 	for _, r := range corpus() {
-		fmt.Fprintf(&b, "{%#x, %d, %d, %d, %d, %d, %d, %d, %#x, %#x, %#x},\n", r,
+		fmt.Fprintf(&b, "{%#x, %d, %d, %d, %d, %d, %d, %d, %#x, %#x, %#x, %#x},\n", r,
 			b01(unicode.IsLetter(r)), b01(unicode.IsUpper(r)), b01(unicode.IsLower(r)),
 			b01(unicode.IsTitle(r)), b01(unicode.IsDigit(r)), b01(unicode.IsSpace(r)),
 			b01(unicode.IsControl(r)),
-			unicode.ToUpper(r), unicode.ToLower(r), unicode.ToTitle(r))
+			unicode.ToUpper(r), unicode.ToLower(r), unicode.ToTitle(r), unicode.SimpleFold(r))
 	}
 	return b.String()
 }

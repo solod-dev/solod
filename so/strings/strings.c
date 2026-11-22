@@ -10,7 +10,28 @@
 // empty is the "" result of functions that find nothing.
 #define empty so_str("")
 
-// --- Byte search ---
+// --- Runes ---
+
+// decode_rune decodes the rune at the start of s like Go's range loop:
+// ASCII directly, otherwise the regular UTF-8 decoding.
+static inline so_rune decode_rune(so_string s, so_int* size) {
+    if (s.ptr[0] < utf8_rune_self) {
+        *size = 1;
+        return s.ptr[0];
+    }
+    return utf8_decode_rune(s, size);
+}
+
+// decode_last_rune is like decode_rune for the end of s.
+static inline so_rune decode_last_rune(so_string s, so_int* size) {
+    if (s.ptr[s.len - 1] < utf8_rune_self) {
+        *size = 1;
+        return s.ptr[s.len - 1];
+    }
+    return utf8_decode_last_rune(s, size);
+}
+
+// --- Comparison ---
 
 so_int strings_compare(so_string a, so_string b) {
     so_int n = a.len < b.len ? a.len : b.len;
@@ -20,6 +41,77 @@ so_int strings_compare(so_string a, so_string b) {
     if (a.len > b.len) return +1;
     return 0;
 }
+
+bool strings_has_prefix(so_string s, so_string prefix) {
+    return s.len >= prefix.len && so_string_eq(so_string_slice(s, 0, prefix.len), prefix);
+}
+
+bool strings_has_suffix(so_string s, so_string suffix) {
+    return s.len >= suffix.len && so_string_eq(so_string_slice(s, s.len - suffix.len, s.len), suffix);
+}
+
+bool strings_equal_fold(so_string s, so_string t) {
+    // ASCII fast path.
+    so_int i = 0;
+    so_int n = s.len < t.len ? s.len : t.len;
+    for (; i < n; i++) {
+        so_byte sr = s.ptr[i];
+        so_byte tr = t.ptr[i];
+        if ((sr | tr) >= utf8_rune_self) break;
+        // Easy case.
+        if (tr == sr) continue;
+        // Make sr < tr to simplify what follows.
+        if (tr < sr) {
+            so_byte tmp = tr;
+            tr = sr;
+            sr = tmp;
+        }
+        // ASCII only, sr/tr must be upper/lower case.
+        if ('A' <= sr && sr <= 'Z' && tr == sr + 'a' - 'A') continue;
+        return false;
+    }
+    // Check if we've exhausted both strings.
+    if (i == n) return s.len == t.len;
+
+    s = so_string_slice(s, i, s.len);
+    t = so_string_slice(t, i, t.len);
+    for (so_int j = 0, sn; j < s.len; j += sn) {
+        so_rune sr = decode_rune(so_string_slice(s, j, s.len), &sn);
+        // If t is exhausted the strings are not equal.
+        if (t.len == 0) return false;
+        // Extract first rune from second string.
+        so_int tn;
+        so_rune tr = decode_rune(t, &tn);
+        t = so_string_slice(t, tn, t.len);
+
+        // If they match, keep going; if not, return false.
+
+        // Easy case.
+        if (tr == sr) continue;
+        // Make sr < tr to simplify what follows.
+        if (tr < sr) {
+            so_rune tmp = tr;
+            tr = sr;
+            sr = tmp;
+        }
+        // Fast check for ASCII.
+        if (tr < utf8_rune_self) {
+            // ASCII only, sr/tr must be upper/lower case.
+            if ('A' <= sr && sr <= 'Z' && tr == sr + 'a' - 'A') continue;
+            return false;
+        }
+        // General case. unicode_simple_fold(x) returns the next equivalent
+        // rune > x or wraps around to smaller values.
+        so_rune r = unicode_simple_fold(sr);
+        while (r != sr && r < tr) r = unicode_simple_fold(r);
+        if (r == tr) continue;
+        return false;
+    }
+    // First string is empty, so check if the second one is also empty.
+    return t.len == 0;
+}
+
+// --- Byte search ---
 
 so_int strings_index_byte(so_string s, so_byte c) {
     if (s.len == 0) return -1;
@@ -33,16 +125,6 @@ so_int strings_index_byte(so_string s, so_byte c) {
     }
     return -1;
 #endif
-}
-
-// --- Comparison ---
-
-bool strings_has_prefix(so_string s, so_string prefix) {
-    return s.len >= prefix.len && so_string_eq(so_string_slice(s, 0, prefix.len), prefix);
-}
-
-bool strings_has_suffix(so_string s, so_string suffix) {
-    return s.len >= suffix.len && so_string_eq(so_string_slice(s, s.len - suffix.len, s.len), suffix);
 }
 
 so_int strings_last_index_byte(so_string s, so_byte c) {
@@ -203,25 +285,6 @@ bool strings_contains(so_string s, so_string substr) {
 }
 
 // --- Rune search ---
-
-// decode_rune decodes the rune at the start of s like Go's range loop:
-// ASCII directly, and utf8_rune_error with size 1 for invalid encodings.
-static inline so_rune decode_rune(so_string s, so_int* size) {
-    if (s.ptr[0] < utf8_rune_self) {
-        *size = 1;
-        return s.ptr[0];
-    }
-    return utf8_decode_rune(s, size);
-}
-
-// decode_last_rune is like decode_rune for the end of s.
-static inline so_rune decode_last_rune(so_string s, so_int* size) {
-    if (s.ptr[s.len - 1] < utf8_rune_self) {
-        *size = 1;
-        return s.ptr[s.len - 1];
-    }
-    return utf8_decode_last_rune(s, size);
-}
 
 so_int strings_index_rune(so_string s, so_rune r) {
     if (0 <= r && r < utf8_rune_self) return strings_index_byte(s, (so_byte)r);
