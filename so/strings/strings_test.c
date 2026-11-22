@@ -138,6 +138,44 @@ static const join_case join_cases[] = {
 #include "so/strings/testdata/join.inc"
 };
 
+typedef struct {
+    so_string s, sep;
+    so_strings split, split_after;
+} split_case;
+static const split_case split_cases[] = {
+#include "so/strings/testdata/split.inc"
+};
+
+typedef struct {
+    bool (*f)(so_rune);
+    so_string s;
+    so_strings fields;
+} fields_case;
+static const fields_case fields_cases[] = {
+#include "so/strings/testdata/fields.inc"
+};
+
+typedef struct {
+    so_string s;
+    so_strings lines;
+} lines_case;
+static const lines_case lines_cases[] = {
+#include "so/strings/testdata/lines.inc"
+};
+
+// want_seq checks that it yields want, as views of s, and then stays done.
+static void want_seq(testing_t* t, strings_seq it, so_string s, so_strings want) {
+    so_string part;
+    so_int n = 0;
+    while (strings_seq_next(&it, &part)) {
+        if (n < want.len) testing_want_equal(t, part, want.ptr[n]);
+        testing_want_true(t, part.len == 0 || (part.ptr >= s.ptr && part.ptr + part.len <= s.ptr + s.len));
+        n++;
+    }
+    testing_want_equal(t, n, want.len);
+    testing_want_equal(t, strings_seq_next(&it, &part), false);
+}
+
 static void test_index(testing_t* t) {
     for (so_int i = 0; i < so_countof(index_cases); i++) {
         testing_row(t, i);
@@ -358,6 +396,40 @@ static void test_replace(testing_t* t) {
     }
 }
 
+static void test_split_seq(testing_t* t) {
+    for (so_int i = 0; i < so_countof(split_cases); i++) {
+        testing_row(t, i);
+        const split_case* c = &split_cases[i];
+        want_seq(t, strings_split_seq(c->s, c->sep), c->s, c->split);
+        want_seq(t, strings_split_after_seq(c->s, c->sep), c->s, c->split_after);
+    }
+}
+
+static void test_fields_seq(testing_t* t) {
+    for (so_int i = 0; i < so_countof(fields_cases); i++) {
+        testing_row(t, i);
+        const fields_case* c = &fields_cases[i];
+        strings_seq it = c->f ? strings_fields_func_seq(c->s, c->f) : strings_fields_seq(c->s);
+        want_seq(t, it, c->s, c->fields);
+    }
+}
+
+static void test_lines(testing_t* t) {
+    for (so_int i = 0; i < so_countof(lines_cases); i++) {
+        testing_row(t, i);
+        const lines_case* c = &lines_cases[i];
+        want_seq(t, strings_lines(c->s), c->s, c->lines);
+    }
+}
+
+static void test_seq_null_part(testing_t* t) {
+    // part may be NULL, for example to count the parts.
+    strings_seq it = strings_split_seq(so_str("a,b,c"), so_str(","));
+    so_int n = 0;
+    while (strings_seq_next(&it, NULL)) n++;
+    testing_want_equal(t, n, 3);
+}
+
 static void test_compare(testing_t* t) {
     for (so_int i = 0; i < so_countof(compare_cases); i++) {
         testing_row(t, i);
@@ -396,6 +468,10 @@ static const testing_test tests[] = {
     {"repeat_panics", test_repeat_panics},
     {"join", test_join},
     {"replace", test_replace},
+    {"split_seq", test_split_seq},
+    {"fields_seq", test_fields_seq},
+    {"lines", test_lines},
+    {"seq_null_part", test_seq_null_part},
     {"bytes_view", test_bytes_view},
 };
 

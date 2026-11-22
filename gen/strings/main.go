@@ -247,6 +247,41 @@ var joinTests = []struct {
 	{[]string{"日本", "語"}, "\xff"},
 }
 
+// splitTests are {s, sep} inputs for split_seq and split_after_seq (Go's
+// splittests and splitaftertests, plus edge cases).
+var splitTests = [][2]string{
+	{"abcd", ""}, {"☺☻☹", ""}, {"a,b,c,d", ","}, {"1 2 3 4", " "}, {"1 2", " "},
+	{"123", ""}, {"a,b,c", ","}, {"a,b", ","}, {"☺☻☹", "☹"}, {"☺☻☹", "~"},
+	{"1 2 3 4", ""}, {"", ""}, {"", ","}, {",", ","}, {",,", ","}, {"a,,b", ","},
+	{"a,b,", ","}, {",a,b", ","}, {"--ab--cd--", "--"}, {"a\xffb\xe2\x98c", ""},
+	{"aaa", "aa"}, {"abc", "abc"}, {"abc", "abcd"},
+}
+
+// fieldsTests are inputs for fields_seq (Go's fieldstests).
+var fieldsTests = []string{
+	"", " ", " \t ", "\u2000", "  abc  ", "1 2 3 4", "1  2  3  4", "1\t\t2\t\t3\t4",
+	"1\u20002\u20013\u20024", "\u2000\u2001\u2002", "\n™\t™\n", "\n\u20001™2\u2000 \u2001 ™",
+	"\n1\uFFFD \uFFFD2\u20003\uFFFD4", "1\xa0\xa02\xa0\xa03\xa04", "\x85", "\x85abc",
+	"a\xffb c", "\xc2\x85 x",
+}
+
+// linesTests are inputs for lines.
+var linesTests = []string{
+	"", "\n", "\n\n", "abc", "abc\n", "abc\ndef", "abc\ndef\n", "a\r\nb", "\nabc\n\n", "☺\n☻",
+}
+
+// cstrs returns parts as a so_strings literal.
+func cstrs(parts []string) string {
+	if len(parts) == 0 {
+		return "{NULL, 0, 0}"
+	}
+	var es []string
+	for _, e := range parts {
+		es = append(es, cstr(e))
+	}
+	return fmt.Sprintf("{(so_string[]){%s}, %d, %d}", strings.Join(es, ", "), len(es), len(es))
+}
+
 // cstr returns s as a so_string literal.
 func cstr(s string) string {
 	var b strings.Builder
@@ -414,15 +449,34 @@ func main() {
 	// Join: {elems, sep, join}, where elems is a so_strings literal.
 	var jn []string
 	for _, tt := range joinTests {
-		elems := "{NULL, 0, 0}"
-		if len(tt.elems) > 0 {
-			var es []string
-			for _, e := range tt.elems {
-				es = append(es, cstr(e))
-			}
-			elems = fmt.Sprintf("{(so_string[]){%s}, %d, %d}", strings.Join(es, ", "), len(es), len(es))
-		}
-		jn = append(jn, fmt.Sprintf("{%s, %s, %s},", elems, cstr(tt.sep), cstr(strings.Join(tt.elems, tt.sep))))
+		jn = append(jn, fmt.Sprintf("{%s, %s, %s},", cstrs(tt.elems), cstr(tt.sep), cstr(strings.Join(tt.elems, tt.sep))))
 	}
 	write(dir, "join.inc", jn)
+
+	// Split: {s, sep, split, split_after}.
+	var sp []string
+	for _, p := range splitTests {
+		s, sep := p[0], p[1]
+		sp = append(sp, fmt.Sprintf("{%s, %s, %s, %s},", cstr(s), cstr(sep),
+			cstrs(slices.Collect(strings.SplitSeq(s, sep))), cstrs(slices.Collect(strings.SplitAfterSeq(s, sep)))))
+	}
+	write(dir, "split.inc", sp)
+
+	// Fields: {f, s, fields}, with f = NULL for fields_seq.
+	var fl []string
+	for _, s := range fieldsTests {
+		fl = append(fl, fmt.Sprintf("{NULL, %s, %s},", cstr(s), cstrs(slices.Collect(strings.FieldsSeq(s)))))
+	}
+	for _, p := range funcTests {
+		f := predicates[p[0]]
+		fl = append(fl, fmt.Sprintf("{%s, %s, %s},", p[0], cstr(p[1]), cstrs(slices.Collect(strings.FieldsFuncSeq(p[1], f)))))
+	}
+	write(dir, "fields.inc", fl)
+
+	// Lines: {s, lines}.
+	var ln []string
+	for _, s := range linesTests {
+		ln = append(ln, fmt.Sprintf("{%s, %s},", cstr(s), cstrs(slices.Collect(strings.Lines(s)))))
+	}
+	write(dir, "lines.inc", ln)
 }

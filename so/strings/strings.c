@@ -613,6 +613,110 @@ bool strings_cut_suffix(so_string s, so_string suffix, so_string* before) {
     return found;
 }
 
+// --- Iterators ---
+
+enum { seq_split,
+       seq_split_after,
+       seq_fields,
+       seq_lines };
+
+strings_seq strings_split_seq(so_string s, so_string sep) {
+    return (strings_seq){.kind = seq_split, .rest = s, .sep = sep};
+}
+
+strings_seq strings_split_after_seq(so_string s, so_string sep) {
+    return (strings_seq){.kind = seq_split_after, .rest = s, .sep = sep};
+}
+
+strings_seq strings_fields_seq(so_string s) {
+    return (strings_seq){.kind = seq_fields, .rest = s, .f = unicode_is_space};
+}
+
+strings_seq strings_fields_func_seq(so_string s, bool (*f)(so_rune)) {
+    return (strings_seq){.kind = seq_fields, .rest = s, .f = f};
+}
+
+strings_seq strings_lines(so_string s) {
+    return (strings_seq){.kind = seq_lines, .rest = s};
+}
+
+// next_split yields the next part for split and split_after.
+static bool next_split(strings_seq* it, so_string* part) {
+    so_string s = it->rest;
+    if (it->sep.len == 0) {
+        // Split after each UTF-8 sequence.
+        if (s.len == 0) return false;
+        so_int size;
+        decode_rune(s, &size);
+        *part = so_string_slice(s, 0, size);
+        it->rest = so_string_slice(s, size, s.len);
+        return true;
+    }
+    so_int i = strings_index(s, it->sep);
+    if (i < 0) {
+        // The rest is the final part, even if it is empty.
+        *part = s;
+        it->rest = empty;
+        it->done = true;
+        return true;
+    }
+    so_int save = it->kind == seq_split_after ? it->sep.len : 0;
+    *part = so_string_slice(s, 0, i + save);
+    it->rest = so_string_slice(s, i + it->sep.len, s.len);
+    return true;
+}
+
+// next_field yields the next run of code points not satisfying it->f.
+static bool next_field(strings_seq* it, so_string* part) {
+    so_string s = it->rest;
+    so_int start = index_func(s, it->f, false);
+    if (start < 0) {
+        it->rest = empty;
+        return false;
+    }
+    s = so_string_slice(s, start, s.len);
+    so_int end = index_func(s, it->f, true);
+    if (end < 0) end = s.len;
+    *part = so_string_slice(s, 0, end);
+    it->rest = so_string_slice(s, end, s.len);
+    return true;
+}
+
+// next_line yields the next line, including its newline.
+static bool next_line(strings_seq* it, so_string* part) {
+    so_string s = it->rest;
+    if (s.len == 0) return false;
+    so_int i = strings_index_byte(s, '\n');
+    so_int n = i < 0 ? s.len : i + 1;
+    *part = so_string_slice(s, 0, n);
+    it->rest = so_string_slice(s, n, s.len);
+    return true;
+}
+
+bool strings_seq_next(strings_seq* it, so_string* part) {
+    if (it->done) return false;
+    so_string p;
+    bool ok;
+    switch (it->kind) {
+        case seq_split:
+        case seq_split_after:
+            ok = next_split(it, &p);
+            break;
+        case seq_fields:
+            ok = next_field(it, &p);
+            break;
+        default:
+            ok = next_line(it, &p);
+            break;
+    }
+    if (!ok) {
+        it->done = true;
+        return false;
+    }
+    if (part != NULL) *part = p;
+    return true;
+}
+
 // --- Building ---
 
 // builder writes into a buffer allocated with the exact size of the result.

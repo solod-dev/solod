@@ -5,10 +5,12 @@
 // To pass so_bytes, use so_string_from_bytes for a zero-copy view.
 // To check for equality, use so_string_eq in builtin.
 //
+// Trim, cut and the iterator (_seq) functions return views of the input.
+// They never allocate.
+//
 // Functions that take an allocator (clone, repeat, etc.) always return
 // a newly allocated string, even when it equals the input. The caller
-// owns it and frees it with mem_delete_string. Trim and cut functions
-// return a view of the input. They never allocate.
+// owns it and frees it with mem_delete_string.
 //
 // The _func functions take a plain function pointer, such as unicode_is_space.
 #pragma once
@@ -153,6 +155,57 @@ bool strings_cut_prefix(so_string s, so_string prefix, so_string* after);
 // If s doesn't end with suffix, before is s and it returns false. If suffix
 // is the empty string, before is s and it returns true.
 bool strings_cut_suffix(so_string s, so_string suffix, so_string* before);
+
+// --- Iterators ---
+
+// strings_seq is a single-use iterator over substrings of a string, created
+// by strings_split_seq and the functions below. strings_seq_next yields the
+// substrings in turn:
+//
+//	strings_seq it = strings_split_seq(s, so_str(","));
+//	so_string part;
+//	while (strings_seq_next(&it, &part)) { ... }
+//
+// The substrings are views of the input; the iterator never allocates.
+// Its fields are private.
+typedef struct strings_seq {
+    int kind;
+    so_string rest;
+    so_string sep;
+    bool (*f)(so_rune);
+    bool done;
+} strings_seq;
+
+// strings_seq_next sets part (if not NULL) to the next substring and reports
+// whether there was one. Once it returns false, it keeps returning false.
+bool strings_seq_next(strings_seq* it, so_string* part);
+
+// strings_split_seq returns an iterator over all substrings of s separated
+// by sep. If s does not contain sep and sep is not empty, it yields s alone.
+// If sep is empty, it splits after each UTF-8 sequence. If both s and sep
+// are empty, it yields nothing.
+strings_seq strings_split_seq(so_string s, so_string sep);
+
+// strings_split_after_seq returns an iterator over substrings of s split
+// after each instance of sep. The substrings include sep. Otherwise it is
+// like strings_split_seq.
+strings_seq strings_split_after_seq(so_string s, so_string sep);
+
+// strings_fields_seq returns an iterator over substrings of s split around
+// runs of whitespace characters, as defined by unicode_is_space. If s
+// contains only white space, it yields nothing.
+strings_seq strings_fields_seq(so_string s);
+
+// strings_fields_func_seq returns an iterator over substrings of s split
+// around runs of Unicode code points satisfying f(c). If all code points in
+// s satisfy f(c), or s is empty, it yields nothing.
+strings_seq strings_fields_func_seq(so_string s, bool (*f)(so_rune));
+
+// strings_lines returns an iterator over the newline-terminated lines in s.
+// The lines include their terminating newlines. If s is empty, it yields no
+// lines at all. If s does not end in a newline, the final line does not end
+// in a newline.
+strings_seq strings_lines(so_string s);
 
 // --- Building ---
 
