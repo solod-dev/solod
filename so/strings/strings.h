@@ -5,12 +5,16 @@
 // To pass so_bytes, use so_string_from_bytes for a zero-copy view.
 // To check for equality, use so_string_eq in builtin.
 //
-// Trim and cut functions return a view of the input. They never allocate.
+// Functions that take an allocator (clone, repeat, etc.) always return
+// a newly allocated string, even when it equals the input. The caller
+// owns it and frees it with mem_delete_string. Trim and cut functions
+// return a view of the input. They never allocate.
 //
 // The _func functions take a plain function pointer, such as unicode_is_space.
 #pragma once
 
 #include "so/builtin/builtin.h"
+#include "so/mem/mem.h"
 
 // --- Comparison ---
 
@@ -149,3 +153,36 @@ bool strings_cut_prefix(so_string s, so_string prefix, so_string* after);
 // If s doesn't end with suffix, before is s and it returns false. If suffix
 // is the empty string, before is s and it returns true.
 bool strings_cut_suffix(so_string s, so_string suffix, so_string* before);
+
+// --- Building ---
+
+// strings_clone returns a fresh copy of s. The returned string is allocated;
+// the caller owns it.
+so_string strings_clone(mem_allocator* a, so_string s);
+
+// strings_repeat returns a new string consisting of count copies of the
+// string s. The returned string is allocated; the caller owns it.
+//
+// It panics if count is negative or if the result of (s.len * count)
+// overflows.
+so_string strings_repeat(mem_allocator* a, so_string s, so_int count);
+
+// strings_join concatenates the elements of elems to create a single string.
+// The separator string sep is placed between elements in the resulting
+// string. The returned string is allocated; the caller owns it.
+so_string strings_join(mem_allocator* a, so_strings elems, so_string sep);
+
+// strings_replace returns a copy of the string s with the first n
+// non-overlapping instances of old replaced by new. If old is empty, it
+// matches at the beginning of the string and after each UTF-8 sequence,
+// yielding up to k+1 replacements for a k-rune string. If n < 0, there is no
+// limit on the number of replacements. The returned string is allocated; the
+// caller owns it.
+so_string strings_replace(mem_allocator* a, so_string s, so_string old, so_string new, so_int n);
+
+// strings_replace_all returns a copy of the string s with all
+// non-overlapping instances of old replaced by new. If old is empty, it
+// matches at the beginning of the string and after each UTF-8 sequence,
+// yielding up to k+1 replacements for a k-rune string. The returned string
+// is allocated; the caller owns it.
+so_string strings_replace_all(mem_allocator* a, so_string s, so_string old, so_string new);

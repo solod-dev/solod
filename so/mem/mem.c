@@ -155,6 +155,10 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align) {
     a->free(a->self, ptr, size, align);
 }
 
+void mem_delete_string(mem_allocator* a, so_string s) {
+    mem_free(a, (void*)s.ptr, s.len, 1);
+}
+
 so_int mem__grow_cap(so_int cap, so_int need) {
     so_int c = cap < 4 ? 4 : cap * 2;
     return c < need ? need : c;

@@ -112,6 +112,32 @@ static void test_equal_fold(testing_t* t) {
     }
 }
 
+typedef struct {
+    so_string s;
+    so_int count;
+    so_string want;
+} repeat_case;
+static const repeat_case repeat_cases[] = {
+#include "so/strings/testdata/repeat.inc"
+};
+
+typedef struct {
+    so_string s, old, new;
+    so_int n;
+    so_string want;
+} replace_case;
+static const replace_case replace_cases[] = {
+#include "so/strings/testdata/replace.inc"
+};
+
+typedef struct {
+    so_strings elems;
+    so_string sep, want;
+} join_case;
+static const join_case join_cases[] = {
+#include "so/strings/testdata/join.inc"
+};
+
 static void test_index(testing_t* t) {
     for (so_int i = 0; i < so_countof(index_cases); i++) {
         testing_row(t, i);
@@ -251,6 +277,87 @@ static void test_views(testing_t* t) {
     testing_want_equal(t, value, so_str("value"));
 }
 
+static void test_clone(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    so_string inputs[] = {so_str(""), so_str("a"), so_str("hello, 世界"), {NULL, 0}};
+    for (so_int i = 0; i < so_countof(inputs); i++) {
+        testing_row(t, i);
+        so_string got = strings_clone(a, inputs[i]);
+        testing_want_equal(t, got, inputs[i]);
+        // Always fresh memory, even for an empty string.
+        testing_want_true(t, got.ptr != NULL && got.ptr != inputs[i].ptr);
+        mem_delete_string(a, got);
+    }
+}
+
+static void test_repeat(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    for (so_int i = 0; i < so_countof(repeat_cases); i++) {
+        testing_row(t, i);
+        const repeat_case* c = &repeat_cases[i];
+        so_string got = strings_repeat(a, c->s, c->count);
+        testing_want_equal(t, got, c->want);
+        mem_delete_string(a, got);
+    }
+}
+
+static void test_repeat_long(testing_t* t) {
+    // Results over the 8KB chunk limit, including a length that doesn't
+    // divide it.
+    mem_allocator* a = testing_allocator(t);
+    struct {
+        so_string s;
+        so_int count;
+    } cases[] = {{so_str("\0"), 1 << 16}, {so_str("1234567"), 3000}, {so_str("1234567"), 10000}, {so_str("x"), 8 * 1024 + 1}};
+    for (so_int i = 0; i < so_countof(cases); i++) {
+        testing_row(t, i);
+        so_string s = cases[i].s;
+        so_string got = strings_repeat(a, s, cases[i].count);
+        testing_want_equal(t, got.len, s.len * cases[i].count);
+        so_int bad = -1;
+        for (so_int j = 0; j < got.len && bad < 0; j++) {
+            if (got.ptr[j] != s.ptr[j % s.len]) bad = j;
+        }
+        testing_want_equal(t, bad, -1);
+        mem_delete_string(a, got);
+    }
+}
+
+static void test_repeat_panics(testing_t* t) {
+    testing_want_panic(t, strings_repeat(&mem_system, so_str("-"), -1));
+    testing_want_panic(t, strings_repeat(&mem_system, so_str("--"), -102));
+    testing_want_panic(t, strings_repeat(&mem_system, so_str("ab"), PTRDIFF_MAX / 2 + 1));
+}
+
+static void test_join(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    for (so_int i = 0; i < so_countof(join_cases); i++) {
+        testing_row(t, i);
+        const join_case* c = &join_cases[i];
+        so_string got = strings_join(a, c->elems, c->sep);
+        testing_want_equal(t, got, c->want);
+        mem_delete_string(a, got);
+    }
+}
+
+static void test_replace(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    for (so_int i = 0; i < so_countof(replace_cases); i++) {
+        testing_row(t, i);
+        const replace_case* c = &replace_cases[i];
+        so_string got = strings_replace(a, c->s, c->old, c->new, c->n);
+        testing_want_equal(t, got, c->want);
+        // Always fresh memory, even with nothing replaced.
+        testing_want_true(t, got.ptr != c->s.ptr);
+        mem_delete_string(a, got);
+        if (c->n == -1) {
+            got = strings_replace_all(a, c->s, c->old, c->new);
+            testing_want_equal(t, got, c->want);
+            mem_delete_string(a, got);
+        }
+    }
+}
+
 static void test_compare(testing_t* t) {
     for (so_int i = 0; i < so_countof(compare_cases); i++) {
         testing_row(t, i);
@@ -283,6 +390,12 @@ static const testing_test tests[] = {
     {"cut", test_cut},
     {"cut_alias", test_cut_alias},
     {"views", test_views},
+    {"clone", test_clone},
+    {"repeat", test_repeat},
+    {"repeat_long", test_repeat_long},
+    {"repeat_panics", test_repeat_panics},
+    {"join", test_join},
+    {"replace", test_replace},
     {"bytes_view", test_bytes_view},
 };
 

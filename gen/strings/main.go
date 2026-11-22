@@ -210,6 +210,43 @@ var foldRunes = []string{
 	"Σ", "σ", "ς", "ͅ", "Ι", "ι", "ι", "\u13b0", "\uab80", "ǅ", "ǆ", "Ǆ", "\xff", "\uFFFD", "1",
 }
 
+// repeatTests are {s, count} inputs for repeat (Go's RepeatTests; the long
+// results are tested in C).
+var repeatTests = []struct {
+	s     string
+	count int
+}{
+	{"", 0}, {"", 1}, {"", 2}, {"-", 0}, {"-", 1}, {"-", 10}, {"abc ", 3}, {" ", 1}, {"--", 2},
+	{"===", 2}, {"000", 3}, {"\t\t\t\t", 4}, {" ", 100}, {"☺", 5}, {"\x00", 3},
+}
+
+// replaceTests are {s, old, new, n} inputs for replace (Go's ReplaceTests,
+// plus invalid UTF-8 and shrinking replacements).
+var replaceTests = []struct {
+	s, old, new string
+	n           int
+}{
+	{"hello", "l", "L", 0}, {"hello", "l", "L", -1}, {"hello", "x", "X", -1}, {"", "x", "X", -1},
+	{"radar", "r", "<r>", -1}, {"", "", "<>", -1}, {"banana", "a", "<>", -1},
+	{"banana", "a", "<>", 1}, {"banana", "a", "<>", 1000}, {"banana", "an", "<>", -1},
+	{"banana", "ana", "<>", -1}, {"banana", "", "<>", -1}, {"banana", "", "<>", 10},
+	{"banana", "", "<>", 6}, {"banana", "", "<>", 5}, {"banana", "", "<>", 1},
+	{"banana", "a", "a", -1}, {"banana", "a", "a", 1}, {"☺☻☹", "", "<>", -1},
+	{"banana", "an", "", -1}, {"banana", "banana", "", -1}, {"aaaa", "aa", "b", -1},
+	{"a\xffb\xe2\x98c", "", ".", -1}, {"☺☻☹", "☻", "x", -1}, {"☺☻☹", "", "", -1},
+}
+
+// joinTests are {elems, sep} inputs for join.
+var joinTests = []struct {
+	elems []string
+	sep   string
+}{
+	{nil, ""}, {nil, ", "}, {[]string{""}, ", "}, {[]string{"a"}, ", "},
+	{[]string{"a", "b", "c"}, ""}, {[]string{"a", "b", "c"}, ", "}, {[]string{"a", "b", "c"}, "☺"},
+	{[]string{"", ""}, ", "}, {[]string{"", "", ""}, ""}, {[]string{"", "", ""}, "-"},
+	{[]string{"日本", "語"}, "\xff"},
+}
+
 // cstr returns s as a so_string literal.
 func cstr(s string) string {
 	var b strings.Builder
@@ -358,4 +395,34 @@ func main() {
 		}
 	}
 	write(dir, "equal_fold.inc", ef)
+
+	// Repeat: {s, count, repeat}.
+	var rp []string
+	for _, tt := range repeatTests {
+		rp = append(rp, fmt.Sprintf("{%s, %d, %s},", cstr(tt.s), tt.count, cstr(strings.Repeat(tt.s, tt.count))))
+	}
+	write(dir, "repeat.inc", rp)
+
+	// Replace: {s, old, new, n, replace}.
+	var rl []string
+	for _, tt := range replaceTests {
+		rl = append(rl, fmt.Sprintf("{%s, %s, %s, %d, %s},", cstr(tt.s), cstr(tt.old), cstr(tt.new),
+			tt.n, cstr(strings.Replace(tt.s, tt.old, tt.new, tt.n))))
+	}
+	write(dir, "replace.inc", rl)
+
+	// Join: {elems, sep, join}, where elems is a so_strings literal.
+	var jn []string
+	for _, tt := range joinTests {
+		elems := "{NULL, 0, 0}"
+		if len(tt.elems) > 0 {
+			var es []string
+			for _, e := range tt.elems {
+				es = append(es, cstr(e))
+			}
+			elems = fmt.Sprintf("{(so_string[]){%s}, %d, %d}", strings.Join(es, ", "), len(es), len(es))
+		}
+		jn = append(jn, fmt.Sprintf("{%s, %s, %s},", elems, cstr(tt.sep), cstr(strings.Join(tt.elems, tt.sep))))
+	}
+	write(dir, "join.inc", jn)
 }

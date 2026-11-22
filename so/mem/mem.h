@@ -10,6 +10,10 @@
 //	raw bytes:     mem_alloc      mem_realloc     mem_free
 //	single value:  mem_new                        mem_delete
 //	slice:         mem_make_slice  mem_grow_slice   mem_delete_slice
+//	string:                                         mem_delete_string
+//
+// Strings are allocated by the functions that build them, such as
+// strings_clone, and freed with mem_delete_string.
 #pragma once
 
 #include "so/builtin/builtin.h"
@@ -91,6 +95,11 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align);
     mem_free((a), so__s.ptr, mem__slice_size(so__s.cap, sizeof(*so__s.ptr)), \
              __alignof__(*so__s.ptr));                                       \
 })
+
+// --- Strings ---
+
+// mem_delete_string frees a string allocated by a.
+void mem_delete_string(mem_allocator* a, so_string s);
 
 // --- Internals used by the macros ---
 
