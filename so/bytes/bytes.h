@@ -11,6 +11,7 @@
 #pragma once
 
 #include "so/builtin/builtin.h"
+#include "so/io/io.h"
 #include "so/mem/mem.h"
 
 // --- Comparison ---
@@ -133,3 +134,137 @@ so_bytes bytes_replace(mem_allocator* a, so_bytes s, so_bytes old, so_bytes new,
 // instances of old replaced by new. The returned slice is allocated; the
 // caller owns it.
 so_bytes bytes_replace_all(mem_allocator* a, so_bytes s, so_bytes old, so_bytes new);
+
+// --- Buffer ---
+
+// bytes_min_read is the minimum slice size passed to a read call by
+// bytes_buffer_read_from. As long as the buffer has at least
+// bytes_min_read bytes beyond what is required to hold the contents of r,
+// bytes_buffer_read_from will not grow the underlying buffer.
+enum { bytes_min_read = 512 };
+
+// bytes_buffer is a variable-sized buffer of bytes with read and write
+// functions. Its fields are private. Do not copy a buffer that has data.
+//
+// The zero value is a fixed buffer with no space: reads report io_eof and
+// the first write panics. Use bytes_new_buffer or bytes_fixed_buffer
+// instead.
+typedef struct bytes_buffer {
+    mem_allocator* a;  // NULL for a fixed buffer
+    so_bytes buf;      // contents are the bytes buf[off:len]
+    so_int off;        // read at buf.ptr + off, write at buf.ptr + len
+} bytes_buffer;
+
+// bytes_new_buffer returns an empty buffer that allocates its storage with
+// a. Free the storage with bytes_buffer_free.
+bytes_buffer bytes_new_buffer(mem_allocator* a);
+
+// bytes_fixed_buffer returns a buffer that uses buf as its storage, with
+// buf[:len] as its initial contents. Use it to read existing data, or pass
+// buf with len 0 to write into its capacity. The buffer never allocates, so
+// a write that doesn't fit panics. It doesn't own buf: freeing the buffer
+// only resets it.
+bytes_buffer bytes_fixed_buffer(so_bytes buf);
+
+// bytes_buffer_bytes returns a view of the unread portion of the buffer;
+// bytes_buffer_bytes(b).len == bytes_buffer_len(b). It is valid until the
+// next buffer modification (read, write, reset, truncate or free).
+so_bytes bytes_buffer_bytes(const bytes_buffer* b);
+
+// bytes_buffer_string returns a view of the unread portion of the buffer as
+// a string. It doesn't copy, so it is valid only until the next buffer modification.
+so_string bytes_buffer_string(const bytes_buffer* b);
+
+// bytes_buffer_len returns the number of bytes of the unread portion of the
+// buffer.
+so_int bytes_buffer_len(const bytes_buffer* b);
+
+// bytes_buffer_cap returns the capacity of the buffer's storage, that is,
+// the total space allocated for the buffer's data.
+so_int bytes_buffer_cap(const bytes_buffer* b);
+
+// bytes_buffer_available returns how many bytes are unused in the buffer.
+so_int bytes_buffer_available(const bytes_buffer* b);
+
+// bytes_buffer_truncate discards all but the first n unread bytes from the
+// buffer but continues to use the same storage. It panics if n is negative
+// or greater than the length of the buffer.
+void bytes_buffer_truncate(bytes_buffer* b, so_int n);
+
+// bytes_buffer_reset resets the buffer to be empty, but it retains the
+// storage for use by future writes. It is the same as
+// bytes_buffer_truncate(b, 0).
+void bytes_buffer_reset(bytes_buffer* b);
+
+// bytes_buffer_free frees the storage and resets the buffer. After free,
+// the buffer can be reused with new writes. A fixed buffer is only reset.
+void bytes_buffer_free(bytes_buffer* b);
+
+// bytes_buffer_grow grows the buffer's capacity, if necessary, to guarantee
+// space for another n bytes. After bytes_buffer_grow(b, n), at least n
+// bytes can be written to the buffer without another allocation. It panics
+// if n is negative, if the buffer becomes too large, or if a fixed buffer
+// doesn't have the space.
+void bytes_buffer_grow(bytes_buffer* b, so_int n);
+
+// bytes_buffer_write appends the contents of p to the buffer, growing the
+// buffer as needed.
+void bytes_buffer_write(bytes_buffer* b, so_bytes p);
+
+// bytes_buffer_write_string appends the contents of s to the buffer,
+// growing the buffer as needed.
+void bytes_buffer_write_string(bytes_buffer* b, so_string s);
+
+// bytes_buffer_write_byte appends the byte c to the buffer, growing the
+// buffer as needed.
+void bytes_buffer_write_byte(bytes_buffer* b, so_byte c);
+
+// bytes_buffer_write_rune appends the UTF-8 encoding of Unicode code point
+// r to the buffer, growing the buffer as needed. Invalid code points are
+// written as utf8_rune_error.
+void bytes_buffer_write_rune(bytes_buffer* b, so_rune r);
+
+// bytes_buffer_read reads the next p.len bytes from the buffer or until the
+// buffer is drained, and stores the number of bytes read in n (if not
+// NULL). If the buffer has no data to return, it returns io_eof (unless
+// p.len is zero); otherwise it returns NULL.
+so_error* bytes_buffer_read(bytes_buffer* b, so_bytes p, so_int* n);
+
+// bytes_buffer_next returns a view of the next n bytes from the buffer,
+// advancing the buffer as if the bytes had been returned by
+// bytes_buffer_read. If there are fewer than n bytes in the buffer, it
+// returns the entire buffer. The view is valid until the next buffer
+// modification. It panics if n is negative.
+so_bytes bytes_buffer_next(bytes_buffer* b, so_int n);
+
+// bytes_buffer_read_byte reads the next byte from the buffer into c (if not
+// NULL). If no byte is available, it returns io_eof.
+so_error* bytes_buffer_read_byte(bytes_buffer* b, so_byte* c);
+
+// bytes_buffer_read_rune reads the next UTF-8-encoded Unicode code point
+// from the buffer into r and its size in bytes into size (either may be
+// NULL). If no bytes are available, it returns io_eof. If the bytes are an
+// erroneous UTF-8 encoding, it consumes one byte and returns U+FFFD, 1.
+so_error* bytes_buffer_read_rune(bytes_buffer* b, so_rune* r, so_int* size);
+
+// bytes_buffer_read_from reads data from r until io_eof and appends it to
+// the buffer, growing the buffer as needed. It stores the number of bytes
+// read in n (if not NULL) and returns any error except io_eof encountered
+// during the read. It panics if the buffer becomes too large, if a fixed
+// buffer fills up before io_eof, or if r reports an invalid count.
+so_error* bytes_buffer_read_from(bytes_buffer* b, io_reader r, int64_t* n);
+
+// bytes_buffer_write_to writes data to w until the buffer is drained or an
+// error occurs. It stores the number of bytes written in n (if not NULL)
+// and returns any error encountered during the write. It returns
+// io_err_short_write if w accepted fewer bytes without an error, and panics
+// if w reports an invalid count.
+so_error* bytes_buffer_write_to(bytes_buffer* b, io_writer w, int64_t* n);
+
+// bytes_buffer_as_reader returns b as an io_reader that reads with
+// bytes_buffer_read. b must outlive the reader.
+io_reader bytes_buffer_as_reader(bytes_buffer* b);
+
+// bytes_buffer_as_writer returns b as an io_writer that appends p to the
+// buffer and never fails. b must outlive the writer.
+io_writer bytes_buffer_as_writer(bytes_buffer* b);
