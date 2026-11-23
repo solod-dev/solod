@@ -139,9 +139,9 @@ static inline so_string so_string_from_bytes(so_bytes b) {
 // The macros below work on any slice type (any struct with ptr, len, and cap
 // fields). None of them allocates.
 
-// so_from_array returns a slice of type T that views the whole array arr
+// so_slice_from_array returns a slice of type T that views the whole array arr
 // (len = cap = number of elements), like Go's arr[:].
-#define so_from_array(T, arr) ((T){.ptr = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
+#define so_slice_from_array(T, arr) ((T){.ptr = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
 
 // so_slice returns s[lo:hi]. The result keeps the capacity after lo.
 // It panics if the bounds are invalid.

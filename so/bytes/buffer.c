@@ -122,7 +122,7 @@ void bytes_buffer_write_rune(bytes_buffer* b, so_rune r) {
         return;
     }
     so_byte enc[utf8_utf_max];
-    so_int n = utf8_encode_rune(so_from_array(so_bytes, enc), r);
+    so_int n = utf8_encode_rune(so_slice_from_array(so_bytes, enc), r);
     bytes_buffer_write_string(b, (so_string){enc, n});
 }
 

@@ -23,7 +23,7 @@ static void test_countof(testing_t* t) {
 
 static void test_slice(testing_t* t) {
     so_byte buf[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'};
-    so_bytes s = so_from_array(so_bytes, buf);
+    so_bytes s = so_slice_from_array(so_bytes, buf);
     testing_want_equal(t, s.len, 8);
     testing_want_equal(t, s.cap, 8);
 
