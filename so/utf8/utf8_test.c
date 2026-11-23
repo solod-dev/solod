@@ -71,11 +71,11 @@ static void test_decode_rune(testing_t* t) {
         testing_row(t, i);
         const decode_case* c = &decode_cases[i];
         so_int size;
-        testing_want_equal(t, utf8_decode_rune(c->in, &size), c->r);
+        testing_want_equal(t, utf8_decode_rune_in_string(c->in, &size), c->r);
         testing_want_equal(t, size, c->size);
     }
     testing_row(t, -1);
-    testing_want_equal(t, utf8_decode_rune(so_str("ab"), NULL), 'a');
+    testing_want_equal(t, utf8_decode_rune_in_string(so_str("ab"), NULL), 'a');
 }
 
 static void test_decode_last_rune(testing_t* t) {
@@ -83,7 +83,7 @@ static void test_decode_last_rune(testing_t* t) {
         testing_row(t, i);
         const decode_case* c = &decode_last_cases[i];
         so_int size;
-        testing_want_equal(t, utf8_decode_last_rune(c->in, &size), c->r);
+        testing_want_equal(t, utf8_decode_last_rune_in_string(c->in, &size), c->r);
         testing_want_equal(t, size, c->size);
     }
 }
@@ -92,7 +92,7 @@ static void test_full_rune(testing_t* t) {
     for (so_int i = 0; i < so_countof(full_rune_cases); i++) {
         testing_row(t, i);
         const string_bool_case* c = &full_rune_cases[i];
-        testing_want_equal(t, utf8_full_rune(c->in), c->want);
+        testing_want_equal(t, utf8_full_rune_in_string(c->in), c->want);
     }
 }
 
@@ -100,7 +100,7 @@ static void test_valid(testing_t* t) {
     for (so_int i = 0; i < so_countof(valid_cases); i++) {
         testing_row(t, i);
         const string_bool_case* c = &valid_cases[i];
-        testing_want_equal(t, utf8_valid(c->in), c->want);
+        testing_want_equal(t, utf8_valid_string(c->in), c->want);
     }
 }
 
@@ -108,8 +108,24 @@ static void test_rune_count(testing_t* t) {
     for (so_int i = 0; i < so_countof(count_cases); i++) {
         testing_row(t, i);
         const count_case* c = &count_cases[i];
-        testing_want_equal(t, utf8_rune_count(c->in), c->want);
+        testing_want_equal(t, utf8_rune_count_in_string(c->in), c->want);
     }
+}
+
+// The []byte variants wrap the string ones, so a few cases suffice.
+static void test_bytes(testing_t* t) {
+    so_byte buf[] = {'a', 0xE4, 0xB8, 0x96, 0xFF};  // "a世\xff"
+    so_bytes p = so_from_array(so_bytes, buf);
+    so_int size;
+    testing_want_equal(t, utf8_decode_rune(so_slice(p, 1, 5), &size), 0x4E16);
+    testing_want_equal(t, size, 3);
+    testing_want_equal(t, utf8_decode_last_rune(so_slice(p, 0, 4), &size), 0x4E16);
+    testing_want_equal(t, size, 3);
+    testing_want_true(t, utf8_full_rune(so_slice(p, 1, 4)));
+    testing_want_true(t, !utf8_full_rune(so_slice(p, 1, 3)));
+    testing_want_equal(t, utf8_rune_count(p), 3);
+    testing_want_true(t, utf8_valid(so_slice(p, 0, 4)));
+    testing_want_true(t, !utf8_valid(p));
 }
 
 static void test_encode_rune(testing_t* t) {
@@ -177,7 +193,7 @@ static void test_round_trip(testing_t* t) {
         so_bytes p = so_from_array(so_bytes, buf);
         so_int n = utf8_encode_rune(p, r);
         so_int size;
-        so_rune got = utf8_decode_rune(so_string_from_bytes(so_slice(p, 0, n)), &size);
+        so_rune got = utf8_decode_rune_in_string(so_string_from_bytes(so_slice(p, 0, n)), &size);
         if (got != r || size != n || n != utf8_rune_len(r)) {
             testing_want_equal(t, got, r);
             testing_want_equal(t, size, n);
@@ -192,6 +208,7 @@ static const testing_test tests[] = {
     {"full_rune", test_full_rune},
     {"valid", test_valid},
     {"rune_count", test_rune_count},
+    {"bytes", test_bytes},
     {"encode_rune", test_encode_rune},
     {"encode_rune_short", test_encode_rune_short},
     {"append_rune", test_append_rune},

@@ -85,7 +85,7 @@ static inline so_rune result(so_rune r, so_int n, so_int* size) {
     return r;
 }
 
-bool utf8_full_rune(so_string s) {
+bool utf8_full_rune_in_string(so_string s) {
     so_int n = s.len;
     if (n == 0) {
         return false;
@@ -104,7 +104,7 @@ bool utf8_full_rune(so_string s) {
     return false;
 }
 
-so_rune utf8_decode_rune(so_string s, so_int* size) {
+so_rune utf8_decode_rune_in_string(so_string s, so_int* size) {
     so_int n = s.len;
     if (n < 1) {
         return result(utf8_rune_error, 0, size);
@@ -146,7 +146,7 @@ so_rune utf8_decode_rune(so_string s, so_int* size) {
     return result(r, 4, size);
 }
 
-so_rune utf8_decode_last_rune(so_string s, so_int* size) {
+so_rune utf8_decode_last_rune_in_string(so_string s, so_int* size) {
     so_int end = s.len;
     if (end == 0) {
         return result(utf8_rune_error, 0, size);
@@ -169,7 +169,7 @@ so_rune utf8_decode_last_rune(so_string s, so_int* size) {
         start = 0;
     }
     so_int n;
-    r = utf8_decode_rune(so_string_slice(s, start, end), &n);
+    r = utf8_decode_rune_in_string(so_string_slice(s, start, end), &n);
     if (start + n != end) {
         return result(utf8_rune_error, 1, size);
     }
@@ -240,7 +240,7 @@ so_bytes utf8_append_rune(so_bytes p, so_rune r) {
     return p;
 }
 
-so_int utf8_rune_count(so_string s) {
+so_int utf8_rune_count_in_string(so_string s) {
     so_int n = 0;
     for (so_int i = 0; i < s.len; n++) {
         if (s.ptr[i] < utf8_rune_self) {
@@ -248,7 +248,7 @@ so_int utf8_rune_count(so_string s) {
             continue;
         }
         so_int size;
-        utf8_decode_rune(so_string_slice(s, i, s.len), &size);
+        utf8_decode_rune_in_string(so_string_slice(s, i, s.len), &size);
         i += size;
     }
     return n;
@@ -264,7 +264,7 @@ static inline uint64_t word(const so_byte* p) {
     return w;
 }
 
-bool utf8_valid(so_string s) {
+bool utf8_valid_string(so_string s) {
     const so_byte* p = s.ptr;
     so_int n = s.len;
     while (n > 0) {
@@ -317,4 +317,28 @@ bool utf8_valid_rune(so_rune r) {
         return true;
     }
     return false;
+}
+
+// --- []byte variants ---
+// Wrapping bytes as a string is safe here
+// because the functions are read-only.
+
+bool utf8_full_rune(so_bytes p) {
+    return utf8_full_rune_in_string(so_string_from_bytes(p));
+}
+
+so_rune utf8_decode_rune(so_bytes p, so_int* size) {
+    return utf8_decode_rune_in_string(so_string_from_bytes(p), size);
+}
+
+so_rune utf8_decode_last_rune(so_bytes p, so_int* size) {
+    return utf8_decode_last_rune_in_string(so_string_from_bytes(p), size);
+}
+
+so_int utf8_rune_count(so_bytes p) {
+    return utf8_rune_count_in_string(so_string_from_bytes(p));
+}
+
+bool utf8_valid(so_bytes p) {
+    return utf8_valid_string(so_string_from_bytes(p));
 }
