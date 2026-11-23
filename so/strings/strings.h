@@ -389,3 +389,23 @@ so_string strings_replace(mem_allocator* a, so_string s, so_string old, so_strin
 // yielding up to k+1 replacements for a k-rune string. The returned string
 // is allocated; the caller owns it.
 so_string strings_replace_all(mem_allocator* a, so_string s, so_string old, so_string new);
+
+// strings_map returns a copy of the string s with all its characters
+// modified according to the mapping function. If mapping returns a negative
+// value, the character is dropped from the string with no replacement.
+// Invalid UTF-8 bytes are passed to mapping as utf8_rune_error, one at a
+// time. The returned string is allocated; the caller owns it.
+so_string strings_map(mem_allocator* a, so_rune (*mapping)(so_rune), so_string s);
+
+// strings_to_upper returns s with all Unicode letters mapped to their upper
+// case. The returned string is allocated; the caller owns it.
+so_string strings_to_upper(mem_allocator* a, so_string s);
+
+// strings_to_lower returns s with all Unicode letters mapped to their lower
+// case. The returned string is allocated; the caller owns it.
+so_string strings_to_lower(mem_allocator* a, so_string s);
+
+// strings_to_title returns a copy of the string s with all Unicode letters
+// mapped to their Unicode title case. The returned string is allocated; the
+// caller owns it.
+so_string strings_to_title(mem_allocator* a, so_string s);

@@ -270,6 +270,77 @@ var linesTests = []string{
 	"", "\n", "\n\n", "abc", "abc\n", "abc\ndef", "abc\ndef\n", "a\r\nb", "\nabc\n\n", "☺\n☻",
 }
 
+// caseTests are inputs for to_upper, to_lower and to_title (Go's
+// upperTests and lowerTests, plus special cases and invalid UTF-8).
+var caseTests = []string{
+	"", "ONLYUPPER", "abc", "AbC123", "azAZ09_", "@[`{", "longStrinGwitHmixofsmaLLandcAps",
+	"RENAN BASTOS 93 AOSDAJDJAIDJAIDAJIaidsjjaidijadsjiadjiOOKKO",
+	"long\u0250string\u0250with\u0250nonascii\u2C6Fchars",
+	"LONG\u2C6FSTRING\u2C6FWITH\u2C6FNONASCII\u2C6FCHARS",
+	"\u0250\u0250\u0250\u0250\u0250", "\u2C6D\u2C6D\u2C6D\u2C6D\u2C6D",
+	"a\u0080\U0010FFFF", "A\u0080\U0010FFFF", "Straße ẞ", "İstanbul ıi", "ǅǆǄ dž",
+	"ſ K \u212A", "ΣΊΣΥΦΟΣ σίσυφος", "Hello, 世界", "\xff", "a\xffb", "\xe2\x98", "abc\x80",
+	"\uFFFD", "\x00\x7f",
+}
+
+// mappings are the named mappings of Go's TestMap, plus a few more. The
+// test file defines C functions with the same names.
+var mappings = map[string]func(rune) rune{
+	"identity": func(r rune) rune { return r },
+	"rot13": func(r rune) rune {
+		if r >= 'a' && r <= 'z' {
+			return (r-'a'+13)%26 + 'a'
+		}
+		if r >= 'A' && r <= 'Z' {
+			return (r-'A'+13)%26 + 'A'
+		}
+		return r
+	},
+	"max_rune": func(rune) rune { return unicode.MaxRune },
+	"min_rune": func(rune) rune { return 'a' },
+	"drop_space": func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	},
+	"drop_non_ascii": func(r rune) rune {
+		if r >= utf8.RuneSelf {
+			return -1
+		}
+		return r
+	},
+	"swap_ends": func(r rune) rune {
+		switch r {
+		case utf8.RuneSelf:
+			return unicode.MaxRune
+		case unicode.MaxRune:
+			return utf8.RuneSelf
+		}
+		return r
+	},
+	"to_invalid": func(r rune) rune {
+		if r == 'x' {
+			return 0xD800 // a surrogate half encodes as utf8.RuneError
+		}
+		if r == 'y' {
+			return unicode.MaxRune + 1
+		}
+		return r
+	},
+}
+
+// mapTests are {mapping, s} inputs for map.
+var mapTests = [][2]string{
+	{"identity", ""}, {"identity", "Input string"}, {"identity", "Hello\255World"},
+	{"identity", "a\xe2\x98b\uFFFD"}, {"rot13", "a to zed"}, {"rot13", "n gb mrq"},
+	{"max_rune", "aaaaaaaaaa"}, {"max_rune", "\xff"},
+	{"min_rune", "\U0010FFFF\U0010FFFF\U0010FFFF\U0010FFFF\U0010FFFF\U0010FFFF"},
+	{"drop_space", "   abc    123   "}, {"drop_space", "   "}, {"drop_non_ascii", "Hello, 세계"},
+	{"drop_non_ascii", "a\xffb"}, {"swap_ends", "\u0080\U0010FFFF"},
+	{"swap_ends", "\U0010FFFF\u0080"}, {"to_invalid", "axbyc"},
+}
+
 // cstrs returns parts as a so_strings literal.
 func cstrs(parts []string) string {
 	if len(parts) == 0 {
@@ -479,4 +550,19 @@ func main() {
 		ln = append(ln, fmt.Sprintf("{%s, %s},", cstr(s), cstrs(slices.Collect(strings.Lines(s)))))
 	}
 	write(dir, "lines.inc", ln)
+
+	// Case: {s, to_upper, to_lower, to_title}.
+	var cs []string
+	for _, s := range caseTests {
+		cs = append(cs, fmt.Sprintf("{%s, %s, %s, %s},", cstr(s), cstr(strings.ToUpper(s)),
+			cstr(strings.ToLower(s)), cstr(strings.ToTitle(s))))
+	}
+	write(dir, "case.inc", cs)
+
+	// Map: {mapping, s, map}.
+	var mp []string
+	for _, p := range mapTests {
+		mp = append(mp, fmt.Sprintf("{%s, %s, %s},", p[0], cstr(p[1]), cstr(strings.Map(mappings[p[0]], p[1]))))
+	}
+	write(dir, "map.inc", mp)
 }

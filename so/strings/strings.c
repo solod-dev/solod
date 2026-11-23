@@ -821,3 +821,56 @@ so_string strings_replace(mem_allocator* a, so_string s, so_string old, so_strin
 so_string strings_replace_all(mem_allocator* a, so_string s, so_string old, so_string new) {
     return strings_replace(a, s, old, new, -1);
 }
+
+so_string strings_map(mem_allocator* a, so_rune (*mapping)(so_rune), so_string s) {
+    // Go first looks for the first changed rune so it can return s
+    // unchanged. The result here is always fresh, so map every rune. The
+    // output usually has the input's length; the builder grows if not.
+    strings_builder b = strings_new_builder(a);
+    strings_builder_grow(&b, s.len);
+    for (so_int i = 0; i < s.len;) {
+        so_rune c = s.ptr[i];
+        so_int width = 1;
+        if (c >= utf8_rune_self) {
+            c = utf8_decode_rune_in_string(so_string_slice(s, i, s.len), &width);
+        }
+        i += width;
+        so_rune r = mapping(c);
+        if (r >= 0) strings_builder_write_rune(&b, r);
+    }
+    return strings_builder_take(&b);
+}
+
+// is_ascii reports whether s contains only ASCII bytes.
+static bool is_ascii(so_string s) {
+    for (so_int i = 0; i < s.len; i++) {
+        if (s.ptr[i] >= utf8_rune_self) return false;
+    }
+    return true;
+}
+
+// map_ascii copies the ASCII string s,shifting the letters from..from+25 by delta.
+static so_string map_ascii(mem_allocator* a, so_string s, so_byte from, int delta) {
+    strings_builder b = strings_new_builder(a);
+    strings_builder_grow(&b, s.len);
+    for (so_int i = 0; i < s.len; i++) {
+        so_byte c = s.ptr[i];
+        if (from <= c && c <= from + 25) c = (so_byte)(c + delta);
+        strings_builder_write_byte(&b, c);
+    }
+    return strings_builder_take(&b);
+}
+
+so_string strings_to_upper(mem_allocator* a, so_string s) {
+    if (is_ascii(s)) return map_ascii(a, s, 'a', 'A' - 'a');
+    return strings_map(a, unicode_to_upper, s);
+}
+
+so_string strings_to_lower(mem_allocator* a, so_string s) {
+    if (is_ascii(s)) return map_ascii(a, s, 'A', 'a' - 'A');
+    return strings_map(a, unicode_to_lower, s);
+}
+
+so_string strings_to_title(mem_allocator* a, so_string s) {
+    return strings_map(a, unicode_to_title, s);
+}

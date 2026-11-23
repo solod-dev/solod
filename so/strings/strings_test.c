@@ -446,33 +446,99 @@ static void test_bytes_view(testing_t* t) {
     testing_want_equal(t, strings_index_byte(so_string_from_bytes(b), 'r'), 5);
 }
 
+typedef struct {
+    so_string s, upper, lower, title;
+} case_case;
+static const case_case case_cases[] = {
+#include "so/strings/testdata/case.inc"
+};
+
+// want_fresh checks that got equals want and is fresh memory, then frees it.
+static void want_fresh(testing_t* t, mem_allocator* a, so_string got, so_string want, so_string s) {
+    testing_want_equal(t, got, want);
+    testing_want_true(t, got.ptr != NULL && got.ptr != s.ptr);
+    mem_delete_string(a, got);
+}
+
+static void test_case(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    for (so_int i = 0; i < so_countof(case_cases); i++) {
+        testing_row(t, i);
+        const case_case* c = &case_cases[i];
+        want_fresh(t, a, strings_to_upper(a, c->s), c->upper, c->s);
+        want_fresh(t, a, strings_to_lower(a, c->s), c->lower, c->s);
+        want_fresh(t, a, strings_to_title(a, c->s), c->title, c->s);
+    }
+}
+
+// The mappings named in map.inc (Go's TestMap, plus a few more).
+static so_rune identity(so_rune r) { return r; }
+static so_rune rot13(so_rune r) {
+    if (r >= 'a' && r <= 'z') return (r - 'a' + 13) % 26 + 'a';
+    if (r >= 'A' && r <= 'Z') return (r - 'A' + 13) % 26 + 'A';
+    return r;
+}
+static so_rune max_rune(so_rune r) { return unicode_max_rune; }
+static so_rune min_rune(so_rune r) { return 'a'; }
+static so_rune drop_space(so_rune r) { return unicode_is_space(r) ? -1 : r; }
+static so_rune drop_non_ascii(so_rune r) { return r >= utf8_rune_self ? -1 : r; }
+static so_rune swap_ends(so_rune r) {
+    if (r == utf8_rune_self) return unicode_max_rune;
+    if (r == unicode_max_rune) return utf8_rune_self;
+    return r;
+}
+static so_rune to_invalid(so_rune r) {
+    if (r == 'x') return 0xD800;
+    if (r == 'y') return unicode_max_rune + 1;
+    return r;
+}
+
+typedef struct {
+    so_rune (*mapping)(so_rune);
+    so_string s, want;
+} map_case;
+static const map_case map_cases[] = {
+#include "so/strings/testdata/map.inc"
+};
+
+static void test_map(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    for (so_int i = 0; i < so_countof(map_cases); i++) {
+        testing_row(t, i);
+        const map_case* c = &map_cases[i];
+        want_fresh(t, a, strings_map(a, c->mapping, c->s), c->want, c->s);
+    }
+}
+
 static const testing_test tests[] = {
+    {"bytes_view", test_bytes_view},
+    {"case", test_case},
+    {"clone", test_clone},
     {"compare", test_compare},
-    {"equal_fold", test_equal_fold},
-    {"index_byte", test_index_byte},
-    {"index", test_index},
     {"contains", test_contains},
     {"count", test_count},
-    {"index_rune", test_index_rune},
-    {"index_any", test_index_any},
-    {"func", test_func},
-    {"prefix", test_prefix},
-    {"trim", test_trim},
-    {"trim_space", test_trim_space},
-    {"cut", test_cut},
     {"cut_alias", test_cut_alias},
-    {"views", test_views},
-    {"clone", test_clone},
-    {"repeat", test_repeat},
+    {"cut", test_cut},
+    {"equal_fold", test_equal_fold},
+    {"fields_seq", test_fields_seq},
+    {"func", test_func},
+    {"index_any", test_index_any},
+    {"index_byte", test_index_byte},
+    {"index_rune", test_index_rune},
+    {"index", test_index},
+    {"join", test_join},
+    {"lines", test_lines},
+    {"map", test_map},
+    {"prefix", test_prefix},
     {"repeat_long", test_repeat_long},
     {"repeat_panics", test_repeat_panics},
-    {"join", test_join},
+    {"repeat", test_repeat},
     {"replace", test_replace},
-    {"split_seq", test_split_seq},
-    {"fields_seq", test_fields_seq},
-    {"lines", test_lines},
     {"seq_null_part", test_seq_null_part},
-    {"bytes_view", test_bytes_view},
+    {"split_seq", test_split_seq},
+    {"trim_space", test_trim_space},
+    {"trim", test_trim},
+    {"views", test_views},
 };
 
 const testing_suite strings_tests = {"strings", tests, so_countof(tests)};
