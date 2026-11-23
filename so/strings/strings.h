@@ -259,8 +259,12 @@ void strings_builder_free(strings_builder* b);
 // if n is negative.
 void strings_builder_grow(strings_builder* b, so_int n);
 
-// strings_builder_write appends the contents of s to the builder's buffer.
-void strings_builder_write(strings_builder* b, so_string s);
+// strings_builder_write appends the contents of p to the builder's buffer.
+void strings_builder_write(strings_builder* b, so_bytes p);
+
+// strings_builder_write_string appends the contents of s to the builder's
+// buffer.
+void strings_builder_write_string(strings_builder* b, so_string s);
 
 // strings_builder_write_byte appends the byte c to the builder's buffer.
 void strings_builder_write_byte(strings_builder* b, so_byte c);

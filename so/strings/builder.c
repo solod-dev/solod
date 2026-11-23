@@ -60,7 +60,11 @@ void strings_builder_grow(strings_builder* b, so_int n) {
     grow(b, n);
 }
 
-void strings_builder_write(strings_builder* b, so_string s) {
+void strings_builder_write(strings_builder* b, so_bytes p) {
+    strings_builder_write_string(b, so_string_from_bytes(p));
+}
+
+void strings_builder_write_string(strings_builder* b, so_string s) {
     grow(b, s.len);
     if (s.len > 0) memcpy(b->buf.ptr + b->buf.len, s.ptr, (size_t)s.len);
     b->buf.len += s.len;
@@ -78,7 +82,7 @@ void strings_builder_write_rune(strings_builder* b, so_rune r) {
     }
     so_byte enc[utf8_utf_max];
     so_int n = utf8_encode_rune(so_from_array(so_bytes, enc), r);
-    strings_builder_write(b, (so_string){enc, n});
+    strings_builder_write_string(b, (so_string){enc, n});
 }
 
 so_string strings_builder_take(strings_builder* b) {

@@ -19,7 +19,7 @@ static inline so_rune decode_rune(so_string s, so_int* size) {
         *size = 1;
         return s.ptr[0];
     }
-    return utf8_decode_rune(s, size);
+    return utf8_decode_rune_in_string(s, size);
 }
 
 // decode_last_rune is like decode_rune for the end of s.
@@ -28,7 +28,7 @@ static inline so_rune decode_last_rune(so_string s, so_int* size) {
         *size = 1;
         return s.ptr[s.len - 1];
     }
-    return utf8_decode_last_rune(s, size);
+    return utf8_decode_last_rune_in_string(s, size);
 }
 
 // --- Comparison ---
@@ -269,7 +269,7 @@ so_int strings_last_index(so_string s, so_string substr) {
 }
 
 so_int strings_count(so_string s, so_string substr) {
-    if (substr.len == 0) return utf8_rune_count(s) + 1;
+    if (substr.len == 0) return utf8_rune_count_in_string(s) + 1;
     if (substr.len == 1) return count_byte(s, substr.ptr[0]);
     so_int n = 0;
     for (;;) {
@@ -722,7 +722,7 @@ bool strings_seq_next(strings_seq* it, so_string* part) {
 so_string strings_clone(mem_allocator* a, so_string s) {
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, s.len);
-    strings_builder_write(&b, s);
+    strings_builder_write_string(&b, s);
     return strings_builder_take(&b);
 }
 
@@ -750,13 +750,13 @@ so_string strings_repeat(mem_allocator* a, so_string s, so_int count) {
 
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, n);
-    strings_builder_write(&b, s);
+    strings_builder_write_string(&b, s);
     while (strings_builder_len(&b) < n) {
         so_int len = strings_builder_len(&b);
         so_int chunk = n - len;
         if (chunk > len) chunk = len;
         if (chunk > chunk_max) chunk = chunk_max;
-        strings_builder_write(&b, so_string_slice(strings_builder_string(&b), 0, chunk));
+        strings_builder_write_string(&b, so_string_slice(strings_builder_string(&b), 0, chunk));
     }
     return strings_builder_take(&b);
 }
@@ -775,10 +775,10 @@ so_string strings_join(mem_allocator* a, so_strings elems, so_string sep) {
 
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, n);
-    strings_builder_write(&b, elems.ptr[0]);
+    strings_builder_write_string(&b, elems.ptr[0]);
     for (so_int i = 1; i < elems.len; i++) {
-        strings_builder_write(&b, sep);
-        strings_builder_write(&b, elems.ptr[i]);
+        strings_builder_write_string(&b, sep);
+        strings_builder_write_string(&b, elems.ptr[i]);
     }
     return strings_builder_take(&b);
 }
@@ -800,22 +800,22 @@ so_string strings_replace(mem_allocator* a, so_string s, so_string old, so_strin
     if (old.len > 0) {
         for (so_int i = 0; i < n; i++) {
             so_int j = start + strings_index(so_string_slice(s, start, s.len), old);
-            strings_builder_write(&b, so_string_slice(s, start, j));
-            strings_builder_write(&b, new);
+            strings_builder_write_string(&b, so_string_slice(s, start, j));
+            strings_builder_write_string(&b, new);
             start = j + old.len;
         }
     } else {  // old.len == 0
-        strings_builder_write(&b, new);
+        strings_builder_write_string(&b, new);
         for (so_int i = 0; i < n - 1; i++) {
             so_int wid;
-            utf8_decode_rune(so_string_slice(s, start, s.len), &wid);
+            utf8_decode_rune_in_string(so_string_slice(s, start, s.len), &wid);
             so_int j = start + wid;
-            strings_builder_write(&b, so_string_slice(s, start, j));
-            strings_builder_write(&b, new);
+            strings_builder_write_string(&b, so_string_slice(s, start, j));
+            strings_builder_write_string(&b, new);
             start = j;
         }
     }
-    strings_builder_write(&b, so_string_slice(s, start, s.len));
+    strings_builder_write_string(&b, so_string_slice(s, start, s.len));
     return strings_builder_take(&b);
 }
 

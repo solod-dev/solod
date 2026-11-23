@@ -14,20 +14,23 @@ static void test_write(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     strings_builder b = strings_new_builder(a);
     want_builder(t, &b, so_str(""));
-    strings_builder_write(&b, so_str("hello"));
+    strings_builder_write_string(&b, so_str("hello"));
     want_builder(t, &b, so_str("hello"));
     strings_builder_write_byte(&b, ' ');
     want_builder(t, &b, so_str("hello "));
-    strings_builder_write(&b, so_str("world"));
+    strings_builder_write_string(&b, so_str("world"));
     want_builder(t, &b, so_str("hello world"));
-    strings_builder_write(&b, so_str(""));
+    strings_builder_write_string(&b, so_str(""));
     want_builder(t, &b, so_str("hello world"));
+    so_byte bang[] = {'!', '?'};
+    strings_builder_write(&b, so_slice(so_from_array(so_bytes, bang), 0, 1));
+    want_builder(t, &b, so_str("hello world!"));
     strings_builder_free(&b);
     want_builder(t, &b, so_str(""));
     testing_want_equal(t, strings_builder_cap(&b), 0);
 
     // A freed builder can be reused.
-    strings_builder_write(&b, so_str("again"));
+    strings_builder_write_string(&b, so_str("again"));
     want_builder(t, &b, so_str("again"));
     strings_builder_free(&b);
 }
@@ -35,12 +38,12 @@ static void test_write(testing_t* t) {
 static void test_reset(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     strings_builder b = strings_new_builder(a);
-    strings_builder_write(&b, so_str("aaa"));
+    strings_builder_write_string(&b, so_str("aaa"));
     so_int cap = strings_builder_cap(&b);
     strings_builder_reset(&b);
     want_builder(t, &b, so_str(""));
     testing_want_equal(t, strings_builder_cap(&b), cap);
-    strings_builder_write(&b, so_str("bbb"));
+    strings_builder_write_string(&b, so_str("bbb"));
     want_builder(t, &b, so_str("bbb"));
     strings_builder_free(&b);
 }
@@ -52,7 +55,7 @@ static void test_grow(testing_t* t) {
         testing_row(t, i);
         so_int n = sizes[i];
         strings_builder b = strings_new_builder(a);
-        strings_builder_write(&b, so_str("x"));
+        strings_builder_write_string(&b, so_str("x"));
         strings_builder_grow(&b, n);
         testing_want_true(t, strings_builder_cap(&b) >= 1 + n);
         // Writing n bytes after grow(n) doesn't reallocate.
@@ -97,7 +100,7 @@ static void test_take(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, 100);
-    strings_builder_write(&b, so_str("hello"));
+    strings_builder_write_string(&b, so_str("hello"));
     // take shrinks the buffer to the string, so mem_delete_string frees the
     // right size; the testing allocator checks it.
     so_string s = strings_builder_take(&b);
@@ -106,7 +109,7 @@ static void test_take(testing_t* t) {
     testing_want_equal(t, strings_builder_cap(&b), 0);
 
     // The builder can be reused, and doesn't share memory with s.
-    strings_builder_write(&b, so_str("world"));
+    strings_builder_write_string(&b, so_str("world"));
     so_string s2 = strings_builder_take(&b);
     testing_want_equal(t, s, so_str("hello"));
     testing_want_equal(t, s2, so_str("world"));
@@ -118,7 +121,7 @@ static void test_take(testing_t* t) {
     testing_want_equal(t, s, so_str(""));
     testing_want_true(t, s.ptr != NULL);
     mem_delete_string(a, s);
-    strings_builder_write(&b, so_str("x"));
+    strings_builder_write_string(&b, so_str("x"));
     strings_builder_reset(&b);
     s = strings_builder_take(&b);
     testing_want_equal(t, s, so_str(""));
@@ -130,7 +133,7 @@ static void test_fixed(testing_t* t) {
     strings_builder b = strings_fixed_builder(so_from_array(so_bytes, arr));
     want_builder(t, &b, so_str(""));
     testing_want_equal(t, strings_builder_cap(&b), 8);
-    strings_builder_write(&b, so_str("abc"));
+    strings_builder_write_string(&b, so_str("abc"));
     strings_builder_write_rune(&b, 0x263A);
     strings_builder_write_byte(&b, 'd');
     strings_builder_write_rune(&b, 'e');  // the last byte; ASCII needs only one
@@ -141,15 +144,15 @@ static void test_fixed(testing_t* t) {
     strings_builder_reset(&b);
     strings_builder_grow(&b, 8);
     testing_want_panic(t, strings_builder_grow(&b, 9));
-    testing_want_panic(t, strings_builder_write(&b, so_str("123456789")));
+    testing_want_panic(t, strings_builder_write_string(&b, so_str("123456789")));
     testing_want_panic(t, strings_builder_take(&b));
 
     // free only resets a fixed builder; the buffer stays usable.
-    strings_builder_write(&b, so_str("xy"));
+    strings_builder_write_string(&b, so_str("xy"));
     strings_builder_free(&b);
     want_builder(t, &b, so_str(""));
     testing_want_equal(t, strings_builder_cap(&b), 8);
-    strings_builder_write(&b, so_str("12345678"));
+    strings_builder_write_string(&b, so_str("12345678"));
     want_builder(t, &b, so_str("12345678"));
 
     // The zero value is a fixed builder with no buffer.
