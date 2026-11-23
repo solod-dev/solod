@@ -7,6 +7,7 @@ static void test_string(testing_t* t) {
     testing_want_equal(t, so_string_from_cstr("héllo"), s);
     testing_want_equal(t, so_string_slice(s, 3, 6), so_str("llo"));
     testing_want_equal(t, so_string_slice(s, 6, 6), so_str(""));
+    testing_want_true(t, so_string_slice((so_string){0}, 0, 0).ptr == NULL);
     testing_want_true(t, so_string_eq(so_str(""), so_string_from_cstr("")));
     testing_want_true(t, !so_string_eq(so_str("ab"), so_str("ac")));
     testing_want_panic(t, so_string_slice(s, 2, 7));
@@ -35,6 +36,10 @@ static void test_slice(testing_t* t) {
     testing_want_equal(t, so_string_from_bytes(so_slice(empty, 0, 8)), so_str("abcdefgh"));
     testing_want_panic(t, so_slice(s, 0, 9));
     testing_want_panic(t, so_slice(s, 5, 4));
+
+    // A nil slice reslices to nil, like in Go.
+    so_bytes nil = so_slice((so_bytes){0}, 0, 0);
+    testing_want_true(t, nil.ptr == NULL && nil.len == 0 && nil.cap == 0);
 }
 
 static void test_append(testing_t* t) {

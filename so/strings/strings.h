@@ -1,10 +1,6 @@
 // Package strings implements simple functions to manipulate UTF-8 encoded
 // strings. Ported from Go's strings.
 //
-// Functions that only read (contains, index, etc.) take so_string.
-// To pass so_bytes, use so_string_from_bytes for a zero-copy view.
-// To check for equality, use so_string_eq in builtin.
-//
 // Trim, cut and the iterator (_seq) functions return views of the input.
 // They never allocate.
 //

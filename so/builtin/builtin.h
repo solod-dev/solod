@@ -110,7 +110,8 @@ static inline bool so_string_eq(so_string a, so_string b) {
 // so_string_slice returns s[lo:hi]. It panics if the bounds are invalid.
 static inline so_string so_string_slice(so_string s, so_int lo, so_int hi) {
     so_assert(0 <= lo && lo <= hi && hi <= s.len, "so_string_slice: bounds out of range");
-    return (so_string){s.ptr + lo, hi - lo};
+    // A nil string has len 0, so lo is 0 there; NULL + 0 is undefined in C.
+    return (so_string){lo != 0 ? s.ptr + lo : s.ptr, hi - lo};
 }
 
 // --- Slices ---
@@ -150,7 +151,7 @@ static inline so_string so_string_from_bytes(so_bytes b) {
     so_int so__hi = (hi);                                             \
     so_assert(0 <= so__lo && so__lo <= so__hi && so__hi <= so__s.cap, \
               "so_slice: bounds out of range");                       \
-    so__s.ptr += so__lo;                                              \
+    if (so__lo != 0) so__s.ptr += so__lo; /* NULL + 0 is undefined */ \
     so__s.len = so__hi - so__lo;                                      \
     so__s.cap -= so__lo;                                              \
     so__s;                                                            \

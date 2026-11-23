@@ -2,6 +2,7 @@
 #include "so/testing/testing.h"
 
 extern const testing_suite builtin_tests;
+extern const testing_suite bytes_tests;
 extern const testing_suite io_tests;
 extern const testing_suite mem_tests;
 extern const testing_suite bits_tests;
@@ -15,6 +16,7 @@ int main(int argc, char** argv) {
     const testing_suite suites[] = {
         bits_tests,
         builtin_tests,
+        bytes_tests,
         io_tests,
         mem_tests,
         strings_tests,
