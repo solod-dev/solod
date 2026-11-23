@@ -162,6 +162,18 @@ static void test_fixed(testing_t* t) {
     strings_builder_free(&z);
 }
 
+static void test_as_writer(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    strings_builder b = strings_new_builder(a);
+    io_writer w = strings_builder_as_writer(&b);
+    so_int n = -1;
+    testing_want_equal(t, io_write_string(w, so_str("hello"), &n), NULL);
+    testing_want_equal(t, n, 5);
+    testing_want_equal(t, io_write_string(w, so_str(" world"), NULL), NULL);
+    want_builder(t, &b, so_str("hello world"));
+    strings_builder_free(&b);
+}
+
 static const testing_test tests[] = {
     {"write", test_write},
     {"reset", test_reset},
@@ -170,6 +182,7 @@ static const testing_test tests[] = {
     {"write_rune", test_write_rune},
     {"take", test_take},
     {"fixed", test_fixed},
+    {"as_writer", test_as_writer},
 };
 
 const testing_suite strings_builder_tests = {"strings_builder", tests, so_countof(tests)};

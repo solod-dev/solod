@@ -16,6 +16,7 @@
 #pragma once
 
 #include "so/builtin/builtin.h"
+#include "so/io/io.h"
 #include "so/mem/mem.h"
 
 // --- Comparison ---
@@ -277,6 +278,84 @@ void strings_builder_write_rune(strings_builder* b, so_rune r);
 // builder empty, without a buffer. The returned string is allocated; the
 // caller owns it. It panics on a fixed builder.
 so_string strings_builder_take(strings_builder* b);
+
+// strings_builder_as_writer returns b as an io_writer. Its write method
+// appends p to b's buffer and never fails. b must outlive the writer.
+io_writer strings_builder_as_writer(strings_builder* b);
+
+// --- Reader ---
+
+// strings_reader reads from a string. Its fields are private.
+//
+// The zero value operates like a reader of an empty string.
+typedef struct strings_reader {
+    so_string s;
+    int64_t i;         // current reading index
+    so_int prev_rune;  // index of previous rune; or < 0
+} strings_reader;
+
+// strings_new_reader returns a new reader reading from s.
+strings_reader strings_new_reader(so_string s);
+
+// strings_reader_reset resets the reader to be reading from s.
+void strings_reader_reset(strings_reader* r, so_string s);
+
+// strings_reader_len returns the number of bytes of the unread portion of
+// the string.
+so_int strings_reader_len(const strings_reader* r);
+
+// strings_reader_size returns the original length of the underlying string.
+// It is the number of bytes available for reading via strings_reader_read_at.
+// The returned value is always the same and is not affected by calls to any
+// other function.
+int64_t strings_reader_size(const strings_reader* r);
+
+// strings_reader_read reads up to b.len bytes into b and stores the number
+// of bytes read in n (if not NULL). At the end of the string it returns
+// io_eof.
+so_error* strings_reader_read(strings_reader* r, so_bytes b, so_int* n);
+
+// strings_reader_read_at reads up to b.len bytes into b, starting at offset
+// off in the string, and stores the number of bytes read in n (if not NULL).
+// It returns io_eof if fewer than b.len bytes were read, and io_err_offset
+// if off is negative. It does not change the reader's state.
+so_error* strings_reader_read_at(const strings_reader* r, so_bytes b, int64_t off, so_int* n);
+
+// strings_reader_read_byte reads the next byte into c (if not NULL). At the
+// end of the string it returns io_eof.
+so_error* strings_reader_read_byte(strings_reader* r, so_byte* c);
+
+// strings_reader_unread_byte steps back one byte. It returns io_err_unread
+// at the beginning of the string.
+so_error* strings_reader_unread_byte(strings_reader* r);
+
+// strings_reader_read_rune reads the next UTF-8 encoded code point into ch
+// and stores its size in bytes in size (both if not NULL). An invalid
+// encoding reads as utf8_rune_error with size 1. At the end of the string it
+// returns io_eof.
+so_error* strings_reader_read_rune(strings_reader* r, so_rune* ch, so_int* size);
+
+// strings_reader_unread_rune steps back one rune. It returns io_err_unread
+// unless the previous operation was a successful strings_reader_read_rune.
+so_error* strings_reader_unread_rune(strings_reader* r);
+
+// strings_reader_seek sets the offset for the next read to offset,
+// interpreted according to whence (io_seek_start, io_seek_current, or
+// io_seek_end), and stores the new offset in abs (if not NULL). It returns
+// io_err_whence for an unknown whence and io_err_offset if the new offset
+// would be negative. Seeking past the end is allowed: reads then return
+// io_eof.
+so_error* strings_reader_seek(strings_reader* r, int64_t offset, int whence, int64_t* abs);
+
+// strings_reader_write_to writes the unread portion of the string to w until
+// there's no more data or an error occurs, and stores the number of bytes
+// written in n (if not NULL). It returns io_err_short_write if w wrote fewer
+// bytes without an error.
+so_error* strings_reader_write_to(strings_reader* r, io_writer w, int64_t* n);
+
+// strings_reader_as_reader returns r as an io_reader. r must outlive the
+// reader.
+io_reader strings_reader_as_reader(strings_reader* r);
 
 // --- Building ---
 

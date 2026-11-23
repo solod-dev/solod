@@ -3,7 +3,6 @@
 // license that can be found in the LICENSE file.
 
 #include "so/strings/strings.h"
-
 #include "so/utf8/utf8.h"
 
 strings_builder strings_new_builder(mem_allocator* a) {
@@ -95,4 +94,14 @@ so_string strings_builder_take(strings_builder* b) {
     }
     b->buf = (so_bytes){0};
     return (so_string){buf.ptr, buf.len};
+}
+
+static so_error* builder_write(void* self, so_bytes p, so_int* n) {
+    strings_builder_write(self, p);
+    *n = p.len;
+    return NULL;
+}
+
+io_writer strings_builder_as_writer(strings_builder* b) {
+    return (io_writer){.write = builder_write, .self = b};
 }

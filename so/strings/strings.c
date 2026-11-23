@@ -3,7 +3,6 @@
 // license that can be found in the LICENSE file.
 
 #include "so/strings/strings.h"
-
 #include "so/unicode/unicode.h"
 #include "so/utf8/utf8.h"
 
