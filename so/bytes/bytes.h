@@ -13,6 +13,7 @@
 #include "so/builtin/builtin.h"
 #include "so/io/io.h"
 #include "so/mem/mem.h"
+#include "so/strings/strings.h"
 
 // --- Comparison ---
 
@@ -134,6 +135,80 @@ so_bytes bytes_replace(mem_allocator* a, so_bytes s, so_bytes old, so_bytes new,
 // instances of old replaced by new. The returned slice is allocated; the
 // caller owns it.
 so_bytes bytes_replace_all(mem_allocator* a, so_bytes s, so_bytes old, so_bytes new);
+
+// --- Reader ---
+
+// bytes_reader reads from a byte slice. It's a thin wrapper for strings_reader.
+// Unlike a bytes_buffer, a reader is read-only and supports seeking. It views
+// the slice without copying, so the slice must stay alive and unchanged while
+// the reader uses it. Its fields are private.
+//
+// The zero value operates like a reader of an empty slice.
+typedef struct bytes_reader {
+    strings_reader r;
+} bytes_reader;
+
+// bytes_new_reader returns a new reader reading from b.
+bytes_reader bytes_new_reader(so_bytes b);
+
+// bytes_reader_reset resets the reader to be reading from b.
+void bytes_reader_reset(bytes_reader* r, so_bytes b);
+
+// bytes_reader_len returns the number of bytes of the unread portion of the
+// slice.
+so_int bytes_reader_len(const bytes_reader* r);
+
+// bytes_reader_size returns the original length of the underlying slice.
+// It is the number of bytes available for reading via bytes_reader_read_at.
+// The result is unaffected by any calls except bytes_reader_reset.
+int64_t bytes_reader_size(const bytes_reader* r);
+
+// bytes_reader_read reads up to b.len bytes into b and stores the number
+// of bytes read in n (if not NULL). At the end of the slice it returns
+// io_eof.
+so_error* bytes_reader_read(bytes_reader* r, so_bytes b, so_int* n);
+
+// bytes_reader_read_at reads up to b.len bytes into b, starting at offset
+// off in the slice, and stores the number of bytes read in n (if not NULL).
+// It returns io_eof if fewer than b.len bytes were read, and io_err_offset
+// if off is negative. It does not change the reader's state.
+so_error* bytes_reader_read_at(const bytes_reader* r, so_bytes b, int64_t off, so_int* n);
+
+// bytes_reader_read_byte reads the next byte into c (if not NULL). At the
+// end of the slice it returns io_eof.
+so_error* bytes_reader_read_byte(bytes_reader* r, so_byte* c);
+
+// bytes_reader_unread_byte steps back one byte. It returns io_err_unread
+// at the beginning of the slice.
+so_error* bytes_reader_unread_byte(bytes_reader* r);
+
+// bytes_reader_read_rune reads the next UTF-8 encoded code point into ch
+// and stores its size in bytes in size (both if not NULL). An invalid
+// encoding reads as utf8_rune_error with size 1. At the end of the slice it
+// returns io_eof.
+so_error* bytes_reader_read_rune(bytes_reader* r, so_rune* ch, so_int* size);
+
+// bytes_reader_unread_rune steps back one rune. It returns io_err_unread
+// unless the previous operation was a successful bytes_reader_read_rune.
+so_error* bytes_reader_unread_rune(bytes_reader* r);
+
+// bytes_reader_seek sets the offset for the next read to offset,
+// interpreted according to whence (io_seek_start, io_seek_current, or
+// io_seek_end), and stores the new offset in abs (if not NULL). It returns
+// io_err_whence for an unknown whence and io_err_offset if the new offset
+// would be negative. Seeking past the end is allowed: reads then return
+// io_eof.
+so_error* bytes_reader_seek(bytes_reader* r, int64_t offset, int whence, int64_t* abs);
+
+// bytes_reader_write_to writes the unread portion of the slice to w until
+// there's no more data or an error occurs, and stores the number of bytes
+// written in n (if not NULL). It returns io_err_short_write if w wrote fewer
+// bytes without an error.
+so_error* bytes_reader_write_to(bytes_reader* r, io_writer w, int64_t* n);
+
+// bytes_reader_as_reader returns r as an io_reader. r must outlive the
+// reader.
+io_reader bytes_reader_as_reader(bytes_reader* r);
 
 // --- Buffer ---
 

@@ -3,7 +3,6 @@
 // license that can be found in the LICENSE file.
 
 #include "so/bytes/bytes.h"
-#include "so/strings/strings.h"
 
 // str views b as a string.
 static inline so_string str(so_bytes b) {

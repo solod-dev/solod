@@ -4,6 +4,7 @@
 extern const testing_suite builtin_tests;
 extern const testing_suite bytes_tests;
 extern const testing_suite bytes_buffer_tests;
+extern const testing_suite bytes_reader_tests;
 extern const testing_suite io_tests;
 extern const testing_suite mem_tests;
 extern const testing_suite bits_tests;
@@ -19,6 +20,7 @@ int main(int argc, char** argv) {
         builtin_tests,
         bytes_tests,
         bytes_buffer_tests,
+        bytes_reader_tests,
         io_tests,
         mem_tests,
         strings_tests,
