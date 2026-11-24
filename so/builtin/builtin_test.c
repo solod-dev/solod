@@ -42,6 +42,33 @@ static void test_slice(testing_t* t) {
     testing_want_true(t, nil.data == NULL && nil.len == 0 && nil.cap == 0);
 }
 
+static void test_at(testing_t* t) {
+    so_byte buf[] = {'a', 'b', 'c'};
+    so_bytes s = so_slice_from_array(so_bytes, buf);
+    testing_want_equal(t, so_at(s, 0), 'a');
+    testing_want_equal(t, so_at(s, 2), 'c');
+    so_at(s, 1) = 'x';
+    testing_want_equal(t, buf[1], 'x');
+    so_at(s, 2) += 1;
+    testing_want_equal(t, buf[2], 'd');
+    testing_want_panic(t, so_at(s, 3));
+    testing_want_panic(t, so_at(s, -1));
+
+    // Checks against len, not cap.
+    testing_want_panic(t, so_at(so_slice(s, 0, 1), 1));
+
+    so_string str = so_str("héllo");
+    testing_want_equal(t, so_at(str, 1), 0xc3);
+    testing_want_equal(t, so_at(str, 5), 'o');
+    testing_want_panic(t, so_at(str, 6));
+    testing_want_panic(t, so_at((so_string){0}, 0));
+
+    // Generic over any slice type.
+    so_string strs[] = {so_str("x"), so_str("y")};
+    so_strings ss = so_slice_from_array(so_strings, strs);
+    testing_want_equal(t, so_at(ss, 1), so_str("y"));
+}
+
 static void test_append(testing_t* t) {
     so_byte buf[5];
     so_bytes s = {buf, 0, so_countof(buf)};
@@ -73,6 +100,10 @@ static void test_append_once(testing_t* t) {
     so_int lo = 0;
     s = so_slice(s, lo++, 1);
     testing_want_equal(t, lo, 1);
+    so_int i = 0;
+    so_at(s, i++) = 7;
+    testing_want_equal(t, i, 1);
+    testing_want_equal(t, buf[0], 7);
 }
 
 static so_error err_test = errors_new("test error");
@@ -96,6 +127,7 @@ static const testing_test tests[] = {
     {"string", test_string},
     {"countof", test_countof},
     {"slice", test_slice},
+    {"at", test_at},
     {"append", test_append},
     {"append_once", test_append_once},
     {"error", test_error},

@@ -143,6 +143,16 @@ static inline so_string so_string_from_bytes(so_bytes b) {
 // (len = cap = number of elements), like Go's arr[:].
 #define so_slice_from_array(T, arr) ((T){.data = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
 
+// so_at returns the element s[i] of a slice or string. It panics if i is out
+// of range (SO_NO_ASSERT removes the check). The result is an lvalue, so
+// so_at(s, i) = v works for slices.
+#define so_at(s, i) (*({                                                     \
+    __auto_type so__s = (s);                                                 \
+    so_int so__i = (i);                                                      \
+    so_assert(0 <= so__i && so__i < so__s.len, "so_at: index out of range"); \
+    so__s.data + so__i;                                                      \
+}))
+
 // so_slice returns s[lo:hi]. The result keeps the capacity after lo.
 // It panics if the bounds are invalid.
 #define so_slice(s, lo, hi) ({                                         \
