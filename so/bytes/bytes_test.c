@@ -8,7 +8,7 @@
 // b views the string s as bytes. The functions under test never write to
 // their input, so viewing a literal is safe.
 static so_bytes b(so_string s) {
-    return (so_bytes){(so_byte*)s.ptr, s.len, s.len};
+    return (so_bytes){(so_byte*)s.data, s.len, s.len};
 }
 
 // want_bytes checks that got holds the same bytes as want.
@@ -233,14 +233,14 @@ static void test_views(testing_t* t) {
         so_byte buf[32] = {0};
         so_bytes s = {0};
         if (!c->s_nil) {
-            memcpy(buf, c->s.ptr, (size_t)c->s.len);
+            memcpy(buf, c->s.data, (size_t)c->s.len);
             s = (so_bytes){buf, c->s.len, c->s.len + spare};
         }
         so_bytes got = c->op(s, c->arg);
         testing_want_equal(t, got.len, c->len);
-        // An empty result has unspecified ptr and cap.
+        // An empty result has unspecified data and cap.
         if (c->len > 0) {
-            testing_want_equal(t, got.ptr - buf, c->off);
+            testing_want_equal(t, got.data - buf, c->off);
             testing_want_equal(t, got.cap, c->cap);
         }
     }
@@ -255,11 +255,11 @@ static void test_clone(testing_t* t) {
         want_bytes(t, got, inputs[i]);
         testing_want_equal(t, got.cap, got.len);
         // Always fresh memory, even for an empty slice.
-        testing_want_true(t, got.ptr != NULL && got.ptr != inputs[i].ptr);
+        testing_want_true(t, got.data != NULL && got.data != inputs[i].data);
         mem_delete_slice(a, got);
     }
     so_bytes got = bytes_clone(a, (so_bytes){0});
-    testing_want_true(t, got.ptr != NULL && got.len == 0 && got.cap == 0);
+    testing_want_true(t, got.data != NULL && got.len == 0 && got.cap == 0);
     mem_delete_slice(a, got);
 }
 
@@ -280,7 +280,7 @@ static void test_replace(testing_t* t) {
         so_bytes got = bytes_replace(a, b(c->s), b(c->old), b(c->new), c->n);
         want_bytes(t, got, c->want);
         testing_want_equal(t, got.cap, got.len);
-        testing_want_true(t, got.ptr != c->s.ptr);
+        testing_want_true(t, got.data != c->s.data);
         mem_delete_slice(a, got);
         if (c->n == -1) {
             got = bytes_replace_all(a, b(c->s), b(c->old), b(c->new));

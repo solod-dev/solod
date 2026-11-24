@@ -37,7 +37,7 @@ static void test_write_string(testing_t* t) {
     testing_want_equal(t, io_write_string(w, s, &n), NULL);
     testing_want_equal(t, n, 5);
     testing_want_equal(t, cw.calls, 1);
-    testing_want_true(t, cw.last.ptr == s.ptr);
+    testing_want_true(t, cw.last.data == s.data);
     testing_want_equal(t, cw.last.len, 5);
 
     so_byte buf[] = {'a', 'b'};

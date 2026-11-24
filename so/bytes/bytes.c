@@ -71,7 +71,7 @@ so_int bytes_index_any(so_bytes s, so_string chars) {
 // into s, so it becomes an empty slice.
 static so_bytes sub(so_bytes s, so_string v) {
     if (v.len == 0) return (so_bytes){0};
-    so_int lo = v.ptr - s.ptr;
+    so_int lo = v.data - s.data;
     return so_slice(s, lo, lo + v.len);
 }
 
@@ -132,7 +132,7 @@ bool bytes_cut_suffix(so_bytes s, so_bytes suffix, so_bytes* before) {
 // owned turns a string allocated by the strings package into bytes. Its
 // allocation size is s.len, so len == cap and mem_delete_slice frees it.
 static so_bytes owned(so_string s) {
-    return (so_bytes){(so_byte*)s.ptr, s.len, s.len};
+    return (so_bytes){(so_byte*)s.data, s.len, s.len};
 }
 
 so_bytes bytes_clone(mem_allocator* a, so_bytes b) {

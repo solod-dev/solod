@@ -31,7 +31,7 @@ int64_t strings_reader_size(const strings_reader* r) {
 // copy_from copies as much of s[i:] into b as fits and returns the count.
 static so_int copy_from(so_bytes b, so_string s, so_int i) {
     so_int n = s.len - i < b.len ? s.len - i : b.len;
-    if (n > 0) memcpy(b.ptr, s.ptr + i, (size_t)n);
+    if (n > 0) memcpy(b.data, s.data + i, (size_t)n);
     return n;
 }
 
@@ -55,7 +55,7 @@ so_error* strings_reader_read_byte(strings_reader* r, so_byte* c) {
     so_byte b = 0;
     so_error* err = &io_eof;
     if (r->i < r->s.len) {
-        b = r->s.ptr[r->i++];
+        b = r->s.data[r->i++];
         err = NULL;
     }
     if (c != NULL) *c = b;
@@ -78,7 +78,7 @@ so_error* strings_reader_read_rune(strings_reader* r, so_rune* ch, so_int* size)
         return set_n(size, n, &io_eof);
     }
     r->prev_rune = (so_int)r->i;
-    c = r->s.ptr[r->i];
+    c = r->s.data[r->i];
     if (c < utf8_rune_self) {
         n = 1;
     } else {

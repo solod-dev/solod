@@ -37,7 +37,7 @@ static void default_panic(const char* msg, const char* file, int line) {
 
 static void write_cstr(const char* s) {
     so_string str = so_string_from_cstr(s);
-    so_write_out(str.ptr, str.len);
+    so_write_out(str.data, str.len);
 }
 
 static void write_int(int n) {

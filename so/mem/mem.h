@@ -64,36 +64,36 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align);
     so_int so__cap = (capacity);                                                       \
     so_assert(0 <= so__len && so__len <= so__cap, "mem_make_slice: len out of range"); \
     T so__s = {0};                                                                     \
-    so__s.ptr = mem_alloc((a), mem__slice_size(so__cap, sizeof(*so__s.ptr)),           \
-                          __alignof__(*so__s.ptr));                                    \
+    so__s.data = mem_alloc((a), mem__slice_size(so__cap, sizeof(*so__s.data)),         \
+                           __alignof__(*so__s.data));                                  \
     so__s.len = so__len;                                                               \
     so__s.cap = so__cap;                                                               \
     so__s;                                                                             \
 })
 
 // mem_grow_slice returns s with capacity for at least n more elements,
-// reallocating if necessary. s must be empty (ptr NULL) or allocated by a.
+// reallocating if necessary. s must be empty (data NULL) or allocated by a.
 // When it has to reallocate, the old block is freed.
-#define mem_grow_slice(a, s, n) ({                                              \
-    __auto_type so__s = (s);                                                    \
-    so_int so__n = (n);                                                         \
-    so_assert(so__n >= 0, "mem_grow_slice: negative count");                    \
-    if (so__s.cap - so__s.len < so__n) {                                        \
-        so_int so__cap = mem__grow_cap(so__s.cap, so__s.len + so__n);           \
-        so__s.ptr = mem_realloc((a), so__s.ptr,                                 \
-                                mem__slice_size(so__s.cap, sizeof(*so__s.ptr)), \
-                                mem__slice_size(so__cap, sizeof(*so__s.ptr)),   \
-                                __alignof__(*so__s.ptr));                       \
-        so__s.cap = so__cap;                                                    \
-    }                                                                           \
-    so__s;                                                                      \
+#define mem_grow_slice(a, s, n) ({                                                \
+    __auto_type so__s = (s);                                                      \
+    so_int so__n = (n);                                                           \
+    so_assert(so__n >= 0, "mem_grow_slice: negative count");                      \
+    if (so__s.cap - so__s.len < so__n) {                                          \
+        so_int so__cap = mem__grow_cap(so__s.cap, so__s.len + so__n);             \
+        so__s.data = mem_realloc((a), so__s.data,                                 \
+                                 mem__slice_size(so__s.cap, sizeof(*so__s.data)), \
+                                 mem__slice_size(so__cap, sizeof(*so__s.data)),   \
+                                 __alignof__(*so__s.data));                       \
+        so__s.cap = so__cap;                                                      \
+    }                                                                             \
+    so__s;                                                                        \
 })
 
 // mem_delete_slice frees the backing array of a slice allocated by a.
-#define mem_delete_slice(a, s) ({                                            \
-    __auto_type so__s = (s);                                                 \
-    mem_free((a), so__s.ptr, mem__slice_size(so__s.cap, sizeof(*so__s.ptr)), \
-             __alignof__(*so__s.ptr));                                       \
+#define mem_delete_slice(a, s) ({                                              \
+    __auto_type so__s = (s);                                                   \
+    mem_free((a), so__s.data, mem__slice_size(so__s.cap, sizeof(*so__s.data)), \
+             __alignof__(*so__s.data));                                        \
 })
 
 // --- Strings ---

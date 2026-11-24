@@ -82,7 +82,7 @@ so_int so_write_out(const so_byte* buf, so_int len);
 // so_string is an immutable sequence of bytes, usually UTF-8.
 // It is not NUL-terminated.
 typedef struct so_string {
-    const so_byte* ptr;
+    const so_byte* data;
     so_int len;
 } so_string;
 
@@ -104,14 +104,14 @@ static inline so_string so_string_from_cstr(const char* s) {
 
 // so_string_eq reports whether a and b hold the same bytes.
 static inline bool so_string_eq(so_string a, so_string b) {
-    return a.len == b.len && (a.len == 0 || memcmp(a.ptr, b.ptr, (size_t)a.len) == 0);
+    return a.len == b.len && (a.len == 0 || memcmp(a.data, b.data, (size_t)a.len) == 0);
 }
 
 // so_string_slice returns s[lo:hi]. It panics if the bounds are invalid.
 static inline so_string so_string_slice(so_string s, so_int lo, so_int hi) {
     so_assert(0 <= lo && lo <= hi && hi <= s.len, "so_string_slice: bounds out of range");
     // A nil string has len 0, so lo is 0 there; NULL + 0 is undefined in C.
-    return (so_string){lo != 0 ? s.ptr + lo : s.ptr, hi - lo};
+    return (so_string){lo != 0 ? s.data + lo : s.data, hi - lo};
 }
 
 // --- Slices ---
@@ -119,7 +119,7 @@ static inline so_string so_string_slice(so_string s, so_int lo, so_int hi) {
 // so_define_slice declares a slice type with the given name and element type.
 #define so_define_slice(Name, T) \
     typedef struct Name {        \
-        T* ptr;                  \
+        T* data;                 \
         so_int len;              \
         so_int cap;              \
     } Name
@@ -133,38 +133,38 @@ so_define_slice(so_strings, so_string);
 // so_string_from_bytes returns the bytes of b as a string.
 // The result is a view of the original bytes.
 static inline so_string so_string_from_bytes(so_bytes b) {
-    return (so_string){b.ptr, b.len};
+    return (so_string){b.data, b.len};
 }
 
-// The macros below work on any slice type (any struct with ptr, len, and cap
+// The macros below work on any slice type (any struct with data, len, and cap
 // fields). None of them allocates.
 
 // so_slice_from_array returns a slice of type T that views the whole array arr
 // (len = cap = number of elements), like Go's arr[:].
-#define so_slice_from_array(T, arr) ((T){.ptr = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
+#define so_slice_from_array(T, arr) ((T){.data = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
 
 // so_slice returns s[lo:hi]. The result keeps the capacity after lo.
 // It panics if the bounds are invalid.
-#define so_slice(s, lo, hi) ({                                        \
-    __auto_type so__s = (s);                                          \
-    so_int so__lo = (lo);                                             \
-    so_int so__hi = (hi);                                             \
-    so_assert(0 <= so__lo && so__lo <= so__hi && so__hi <= so__s.cap, \
-              "so_slice: bounds out of range");                       \
-    if (so__lo != 0) so__s.ptr += so__lo; /* NULL + 0 is undefined */ \
-    so__s.len = so__hi - so__lo;                                      \
-    so__s.cap -= so__lo;                                              \
-    so__s;                                                            \
+#define so_slice(s, lo, hi) ({                                         \
+    __auto_type so__s = (s);                                           \
+    so_int so__lo = (lo);                                              \
+    so_int so__hi = (hi);                                              \
+    so_assert(0 <= so__lo && so__lo <= so__hi && so__hi <= so__s.cap,  \
+              "so_slice: bounds out of range");                        \
+    if (so__lo != 0) so__s.data += so__lo; /* NULL + 0 is undefined */ \
+    so__s.len = so__hi - so__lo;                                       \
+    so__s.cap -= so__lo;                                               \
+    so__s;                                                             \
 })
 
 // so_append appends the values to s and returns the extended slice.
 // It does not allocate, and panics if s has no free capacity.
 #define so_append(s, ...) ({                                                 \
     __auto_type so__s = (s);                                                 \
-    __typeof__(*so__s.ptr) so__v[] = {__VA_ARGS__};                          \
+    __typeof__(*so__s.data) so__v[] = {__VA_ARGS__};                         \
     so_int so__n = so_countof(so__v);                                        \
     so_assert(so__s.cap - so__s.len >= so__n, "so_append: out of capacity"); \
-    memcpy(so__s.ptr + so__s.len, so__v, sizeof(so__v));                     \
+    memcpy(so__s.data + so__s.len, so__v, sizeof(so__v));                    \
     so__s.len += so__n;                                                      \
     so__s;                                                                   \
 })
@@ -177,8 +177,8 @@ static inline so_string so_string_from_bytes(so_bytes b) {
     __auto_type so__v = (v);                                                     \
     so_assert(so__s.cap - so__s.len >= so__v.len, "so_extend: out of capacity"); \
     if (so__v.len > 0) {                                                         \
-        memmove(so__s.ptr + so__s.len, so__v.ptr,                                \
-                (size_t)so__v.len * sizeof(*so__s.ptr));                         \
+        memmove(so__s.data + so__s.len, so__v.data,                              \
+                (size_t)so__v.len * sizeof(*so__s.data));                        \
     }                                                                            \
     so__s.len += so__v.len;                                                      \
     so__s;                                                                       \

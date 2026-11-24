@@ -14,18 +14,18 @@
 // decode_rune decodes the rune at the start of s like Go's range loop:
 // ASCII directly, otherwise the regular UTF-8 decoding.
 static inline so_rune decode_rune(so_string s, so_int* size) {
-    if (s.ptr[0] < utf8_rune_self) {
+    if (s.data[0] < utf8_rune_self) {
         *size = 1;
-        return s.ptr[0];
+        return s.data[0];
     }
     return utf8_decode_rune_in_string(s, size);
 }
 
 // decode_last_rune is like decode_rune for the end of s.
 static inline so_rune decode_last_rune(so_string s, so_int* size) {
-    if (s.ptr[s.len - 1] < utf8_rune_self) {
+    if (s.data[s.len - 1] < utf8_rune_self) {
         *size = 1;
-        return s.ptr[s.len - 1];
+        return s.data[s.len - 1];
     }
     return utf8_decode_last_rune_in_string(s, size);
 }
@@ -34,7 +34,7 @@ static inline so_rune decode_last_rune(so_string s, so_int* size) {
 
 so_int strings_compare(so_string a, so_string b) {
     so_int n = a.len < b.len ? a.len : b.len;
-    int cmp = n > 0 ? memcmp(a.ptr, b.ptr, (size_t)n) : 0;
+    int cmp = n > 0 ? memcmp(a.data, b.data, (size_t)n) : 0;
     if (cmp != 0) return cmp < 0 ? -1 : +1;
     if (a.len < b.len) return -1;
     if (a.len > b.len) return +1;
@@ -54,8 +54,8 @@ bool strings_equal_fold(so_string s, so_string t) {
     so_int i = 0;
     so_int n = s.len < t.len ? s.len : t.len;
     for (; i < n; i++) {
-        so_byte sr = s.ptr[i];
-        so_byte tr = t.ptr[i];
+        so_byte sr = s.data[i];
+        so_byte tr = t.data[i];
         if ((sr | tr) >= utf8_rune_self) break;
         // Easy case.
         if (tr == sr) continue;
@@ -115,12 +115,12 @@ bool strings_equal_fold(so_string s, so_string t) {
 so_int strings_index_byte(so_string s, so_byte c) {
     if (s.len == 0) return -1;
 #if __STDC_HOSTED__
-    const so_byte* at = memchr(s.ptr, c, (size_t)s.len);
-    return at == NULL ? -1 : at - s.ptr;
+    const so_byte* at = memchr(s.data, c, (size_t)s.len);
+    return at == NULL ? -1 : at - s.data;
 #else
     // Not __builtin_memchr: it may call memchr, which freestanding lacks.
     for (so_int i = 0; i < s.len; i++) {
-        if (s.ptr[i] == c) return i;
+        if (s.data[i] == c) return i;
     }
     return -1;
 #endif
@@ -128,7 +128,7 @@ so_int strings_index_byte(so_string s, so_byte c) {
 
 so_int strings_last_index_byte(so_string s, so_byte c) {
     for (so_int i = s.len - 1; i >= 0; i--) {
-        if (s.ptr[i] == c) return i;
+        if (s.data[i] == c) return i;
     }
     return -1;
 }
@@ -137,7 +137,7 @@ so_int strings_last_index_byte(so_string s, so_byte c) {
 static so_int count_byte(so_string s, so_byte c) {
     so_int n = 0;
     for (so_int i = 0; i < s.len; i++) {
-        if (s.ptr[i] == c) n++;
+        if (s.data[i] == c) n++;
     }
     return n;
 }
@@ -152,7 +152,7 @@ static so_int count_byte(so_string s, so_byte c) {
 static uint32_t hash_str(so_string sep, uint32_t* pow) {
     uint32_t hash = 0;
     for (so_int i = 0; i < sep.len; i++) {
-        hash = hash * prime_rk + sep.ptr[i];
+        hash = hash * prime_rk + sep.data[i];
     }
     uint32_t p = 1, sq = prime_rk;
     for (so_int i = sep.len; i > 0; i >>= 1) {
@@ -167,7 +167,7 @@ static uint32_t hash_str(so_string sep, uint32_t* pow) {
 static uint32_t hash_str_rev(so_string sep, uint32_t* pow) {
     uint32_t hash = 0;
     for (so_int i = sep.len - 1; i >= 0; i--) {
-        hash = hash * prime_rk + sep.ptr[i];
+        hash = hash * prime_rk + sep.data[i];
     }
     uint32_t p = 1, sq = prime_rk;
     for (so_int i = sep.len; i > 0; i >>= 1) {
@@ -180,7 +180,7 @@ static uint32_t hash_str_rev(so_string sep, uint32_t* pow) {
 
 // equal_at reports whether s holds sep at index i.
 static inline bool equal_at(so_string s, so_int i, so_string sep) {
-    return memcmp(s.ptr + i, sep.ptr, (size_t)sep.len) == 0;
+    return memcmp(s.data + i, sep.data, (size_t)sep.len) == 0;
 }
 
 // index_rabin_karp uses the Rabin-Karp search to find the first instance of
@@ -191,13 +191,13 @@ static so_int index_rabin_karp(so_string s, so_string sep) {
     so_int n = sep.len;
     uint32_t h = 0;
     for (so_int i = 0; i < n; i++) {
-        h = h * prime_rk + s.ptr[i];
+        h = h * prime_rk + s.data[i];
     }
     if (h == hashsep && equal_at(s, 0, sep)) return 0;
     for (so_int i = n; i < s.len;) {
         h *= prime_rk;
-        h += s.ptr[i];
-        h -= pow * s.ptr[i - n];
+        h += s.data[i];
+        h -= pow * s.data[i - n];
         i++;
         if (h == hashsep && equal_at(s, i - n, sep)) return i - n;
     }
@@ -213,13 +213,13 @@ static so_int last_index_rabin_karp(so_string s, so_string sep) {
     so_int last = s.len - n;
     uint32_t h = 0;
     for (so_int i = s.len - 1; i >= last; i--) {
-        h = h * prime_rk + s.ptr[i];
+        h = h * prime_rk + s.data[i];
     }
     if (h == hashsep && equal_at(s, last, sep)) return last;
     for (so_int i = last - 1; i >= 0; i--) {
         h *= prime_rk;
-        h += s.ptr[i];
-        h -= pow * s.ptr[i + n];
+        h += s.data[i];
+        h -= pow * s.data[i + n];
         if (h == hashsep && equal_at(s, i, sep)) return i;
     }
     return -1;
@@ -230,22 +230,22 @@ static so_int last_index_rabin_karp(so_string s, so_string sep) {
 so_int strings_index(so_string s, so_string substr) {
     so_int n = substr.len;
     if (n == 0) return 0;
-    if (n == 1) return strings_index_byte(s, substr.ptr[0]);
+    if (n == 1) return strings_index_byte(s, substr.data[0]);
     if (n == s.len) return so_string_eq(s, substr) ? 0 : -1;
     if (n > s.len) return -1;
 
-    so_byte c0 = substr.ptr[0];
-    so_byte c1 = substr.ptr[1];
+    so_byte c0 = substr.data[0];
+    so_byte c1 = substr.data[1];
     so_int i = 0;
     so_int t = s.len - n + 1;
     so_int fails = 0;
     while (i < t) {
-        if (s.ptr[i] != c0) {
+        if (s.data[i] != c0) {
             so_int o = strings_index_byte(so_string_slice(s, i + 1, t), c0);
             if (o < 0) return -1;
             i += o + 1;
         }
-        if (s.ptr[i + 1] == c1 && equal_at(s, i, substr)) return i;
+        if (s.data[i + 1] == c1 && equal_at(s, i, substr)) return i;
         i++;
         fails++;
         if (fails >= 4 + (i >> 4) && i < t) {
@@ -261,7 +261,7 @@ so_int strings_index(so_string s, so_string substr) {
 so_int strings_last_index(so_string s, so_string substr) {
     so_int n = substr.len;
     if (n == 0) return s.len;
-    if (n == 1) return strings_last_index_byte(s, substr.ptr[0]);
+    if (n == 1) return strings_last_index_byte(s, substr.data[0]);
     if (n == s.len) return so_string_eq(s, substr) ? 0 : -1;
     if (n > s.len) return -1;
     return last_index_rabin_karp(s, substr);
@@ -269,7 +269,7 @@ so_int strings_last_index(so_string s, so_string substr) {
 
 so_int strings_count(so_string s, so_string substr) {
     if (substr.len == 0) return utf8_rune_count_in_string(s) + 1;
-    if (substr.len == 1) return count_byte(s, substr.ptr[0]);
+    if (substr.len == 1) return count_byte(s, substr.data[0]);
     so_int n = 0;
     for (;;) {
         so_int i = strings_index(s, substr);
@@ -303,14 +303,14 @@ so_int strings_index_rune(so_string s, so_rune r) {
     so_int i = last;
     so_int fails = 0;
     while (i < s.len) {
-        if (s.ptr[i] != buf[last]) {
+        if (s.data[i] != buf[last]) {
             so_int o = strings_index_byte(so_string_slice(s, i + 1, s.len), buf[last]);
             if (o < 0) return -1;
             i += o + 1;
         }
         bool match = true;
         for (so_int j = 1; j < n; j++) {
-            if (s.ptr[i - j] != buf[last - j]) {
+            if (s.data[i - j] != buf[last - j]) {
                 match = false;
                 break;
             }
@@ -327,10 +327,10 @@ so_int strings_index_rune(so_string s, so_rune r) {
     so_byte c0 = buf[last];
     so_byte c1 = buf[last - 1];
     for (; i < s.len; i++) {
-        if (s.ptr[i] != c0 || s.ptr[i - 1] != c1) continue;
+        if (s.data[i] != c0 || s.data[i - 1] != c1) continue;
         bool match = true;
         for (so_int k = 2; k < n; k++) {
-            if (s.ptr[i - k] != buf[last - k]) {
+            if (s.data[i - k] != buf[last - k]) {
                 match = false;
                 break;
             }
@@ -354,7 +354,7 @@ typedef struct {
 static bool make_ascii_set(ascii_set* as, so_string chars) {
     *as = (ascii_set){0};
     for (so_int i = 0; i < chars.len; i++) {
-        so_byte c = chars.ptr[i];
+        so_byte c = chars.data[i];
         if (c >= utf8_rune_self) return false;
         as->has[c] = true;
     }
@@ -370,14 +370,14 @@ static inline bool should_use_ascii_set(so_int len) {
 so_int strings_index_any(so_string s, so_string chars) {
     if (chars.len == 0) return -1;
     if (chars.len == 1) {
-        so_rune r = chars.ptr[0];
+        so_rune r = chars.data[0];
         if (r >= utf8_rune_self) r = utf8_rune_error;
         return strings_index_rune(s, r);
     }
     ascii_set as;
     if (should_use_ascii_set(s.len) && make_ascii_set(&as, chars)) {
         for (so_int i = 0; i < s.len; i++) {
-            if (as.has[s.ptr[i]]) return i;
+            if (as.has[s.data[i]]) return i;
         }
         return -1;
     }
@@ -391,19 +391,19 @@ so_int strings_index_any(so_string s, so_string chars) {
 so_int strings_last_index_any(so_string s, so_string chars) {
     if (chars.len == 0) return -1;
     if (s.len == 1) {
-        so_rune rc = s.ptr[0];
+        so_rune rc = s.data[0];
         if (rc >= utf8_rune_self) rc = utf8_rune_error;
         return strings_index_rune(chars, rc) >= 0 ? 0 : -1;
     }
     ascii_set as;
     if (should_use_ascii_set(s.len) && make_ascii_set(&as, chars)) {
         for (so_int i = s.len - 1; i >= 0; i--) {
-            if (as.has[s.ptr[i]]) return i;
+            if (as.has[s.data[i]]) return i;
         }
         return -1;
     }
     if (chars.len == 1) {
-        so_rune rc = chars.ptr[0];
+        so_rune rc = chars.data[0];
         if (rc >= utf8_rune_self) rc = utf8_rune_error;
         for (so_int i = s.len, n; i > 0;) {
             so_rune r = decode_last_rune(so_string_slice(s, 0, i), &n);
@@ -459,22 +459,22 @@ bool strings_contains_func(so_string s, bool (*f)(so_rune)) {
 // --- Trim ---
 
 static so_string trim_left_byte(so_string s, so_byte c) {
-    while (s.len > 0 && s.ptr[0] == c) s = so_string_slice(s, 1, s.len);
+    while (s.len > 0 && s.data[0] == c) s = so_string_slice(s, 1, s.len);
     return s;
 }
 
 static so_string trim_right_byte(so_string s, so_byte c) {
-    while (s.len > 0 && s.ptr[s.len - 1] == c) s = so_string_slice(s, 0, s.len - 1);
+    while (s.len > 0 && s.data[s.len - 1] == c) s = so_string_slice(s, 0, s.len - 1);
     return s;
 }
 
 static so_string trim_left_ascii(so_string s, const ascii_set* as) {
-    while (s.len > 0 && as->has[s.ptr[0]]) s = so_string_slice(s, 1, s.len);
+    while (s.len > 0 && as->has[s.data[0]]) s = so_string_slice(s, 1, s.len);
     return s;
 }
 
 static so_string trim_right_ascii(so_string s, const ascii_set* as) {
-    while (s.len > 0 && as->has[s.ptr[s.len - 1]]) s = so_string_slice(s, 0, s.len - 1);
+    while (s.len > 0 && as->has[s.data[s.len - 1]]) s = so_string_slice(s, 0, s.len - 1);
     return s;
 }
 
@@ -500,8 +500,8 @@ static so_string trim_right_unicode(so_string s, so_string cutset) {
 
 so_string strings_trim(so_string s, so_string cutset) {
     if (s.len == 0 || cutset.len == 0) return s;
-    if (cutset.len == 1 && cutset.ptr[0] < utf8_rune_self) {
-        return trim_left_byte(trim_right_byte(s, cutset.ptr[0]), cutset.ptr[0]);
+    if (cutset.len == 1 && cutset.data[0] < utf8_rune_self) {
+        return trim_left_byte(trim_right_byte(s, cutset.data[0]), cutset.data[0]);
     }
     ascii_set as;
     if (make_ascii_set(&as, cutset)) return trim_left_ascii(trim_right_ascii(s, &as), &as);
@@ -510,7 +510,7 @@ so_string strings_trim(so_string s, so_string cutset) {
 
 so_string strings_trim_left(so_string s, so_string cutset) {
     if (s.len == 0 || cutset.len == 0) return s;
-    if (cutset.len == 1 && cutset.ptr[0] < utf8_rune_self) return trim_left_byte(s, cutset.ptr[0]);
+    if (cutset.len == 1 && cutset.data[0] < utf8_rune_self) return trim_left_byte(s, cutset.data[0]);
     ascii_set as;
     if (make_ascii_set(&as, cutset)) return trim_left_ascii(s, &as);
     return trim_left_unicode(s, cutset);
@@ -518,7 +518,7 @@ so_string strings_trim_left(so_string s, so_string cutset) {
 
 so_string strings_trim_right(so_string s, so_string cutset) {
     if (s.len == 0 || cutset.len == 0) return s;
-    if (cutset.len == 1 && cutset.ptr[0] < utf8_rune_self) return trim_right_byte(s, cutset.ptr[0]);
+    if (cutset.len == 1 && cutset.data[0] < utf8_rune_self) return trim_right_byte(s, cutset.data[0]);
     ascii_set as;
     if (make_ascii_set(&as, cutset)) return trim_right_ascii(s, &as);
     return trim_right_unicode(s, cutset);
@@ -554,7 +554,7 @@ static inline bool is_ascii_space(so_byte c) {
 so_string strings_trim_space(so_string s) {
     // Fast path for ASCII: look for the first ASCII non-space byte.
     for (so_int lo = 0; lo < s.len; lo++) {
-        so_byte c = s.ptr[lo];
+        so_byte c = s.data[lo];
         if (c >= utf8_rune_self) {
             // If we run into a non-ASCII byte, fall back to the slower
             // Unicode-aware method on the remaining bytes.
@@ -564,7 +564,7 @@ so_string strings_trim_space(so_string s) {
         s = so_string_slice(s, lo, s.len);
         // Now look for the first ASCII non-space byte from the end.
         for (so_int hi = s.len - 1; hi >= 0; hi--) {
-            c = s.ptr[hi];
+            c = s.data[hi];
             if (c >= utf8_rune_self) {
                 return strings_trim_right_func(so_string_slice(s, 0, hi + 1), unicode_is_space);
             }
@@ -768,16 +768,16 @@ so_string strings_join(mem_allocator* a, so_strings elems, so_string sep) {
         n += sep.len * (elems.len - 1);
     }
     for (so_int i = 0; i < elems.len; i++) {
-        if (elems.ptr[i].len > PTRDIFF_MAX - n) so_panic("strings_join: output length overflow");
-        n += elems.ptr[i].len;
+        if (elems.data[i].len > PTRDIFF_MAX - n) so_panic("strings_join: output length overflow");
+        n += elems.data[i].len;
     }
 
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, n);
-    strings_builder_write_string(&b, elems.ptr[0]);
+    strings_builder_write_string(&b, elems.data[0]);
     for (so_int i = 1; i < elems.len; i++) {
         strings_builder_write_string(&b, sep);
-        strings_builder_write_string(&b, elems.ptr[i]);
+        strings_builder_write_string(&b, elems.data[i]);
     }
     return strings_builder_take(&b);
 }
@@ -829,7 +829,7 @@ so_string strings_map(mem_allocator* a, so_rune (*mapping)(so_rune), so_string s
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, s.len);
     for (so_int i = 0; i < s.len;) {
-        so_rune c = s.ptr[i];
+        so_rune c = s.data[i];
         so_int width = 1;
         if (c >= utf8_rune_self) {
             c = utf8_decode_rune_in_string(so_string_slice(s, i, s.len), &width);
@@ -844,7 +844,7 @@ so_string strings_map(mem_allocator* a, so_rune (*mapping)(so_rune), so_string s
 // is_ascii reports whether s contains only ASCII bytes.
 static bool is_ascii(so_string s) {
     for (so_int i = 0; i < s.len; i++) {
-        if (s.ptr[i] >= utf8_rune_self) return false;
+        if (s.data[i] >= utf8_rune_self) return false;
     }
     return true;
 }
@@ -854,7 +854,7 @@ static so_string map_ascii(mem_allocator* a, so_string s, so_byte from, int delt
     strings_builder b = strings_new_builder(a);
     strings_builder_grow(&b, s.len);
     for (so_int i = 0; i < s.len; i++) {
-        so_byte c = s.ptr[i];
+        so_byte c = s.data[i];
         if (from <= c && c <= from + 25) c = (so_byte)(c + delta);
         strings_builder_write_byte(&b, c);
     }

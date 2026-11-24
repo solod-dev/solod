@@ -168,8 +168,8 @@ static void want_seq(testing_t* t, strings_seq it, so_string s, so_strings want)
     so_string part;
     so_int n = 0;
     while (strings_seq_next(&it, &part)) {
-        if (n < want.len) testing_want_equal(t, part, want.ptr[n]);
-        testing_want_true(t, part.len == 0 || (part.ptr >= s.ptr && part.ptr + part.len <= s.ptr + s.len));
+        if (n < want.len) testing_want_equal(t, part, want.data[n]);
+        testing_want_true(t, part.len == 0 || (part.data >= s.data && part.data + part.len <= s.data + s.len));
         n++;
     }
     testing_want_equal(t, n, want.len);
@@ -307,11 +307,11 @@ static void test_views(testing_t* t) {
     // Trim and cut return views into the input, not copies.
     so_string s = so_str("  key = value  ");
     so_string trimmed = strings_trim_space(s);
-    testing_want_true(t, trimmed.ptr == s.ptr + 2);
+    testing_want_true(t, trimmed.data == s.data + 2);
     so_string key, value;
     testing_want_true(t, strings_cut(trimmed, so_str(" = "), &key, &value));
-    testing_want_true(t, key.ptr == s.ptr + 2);
-    testing_want_true(t, value.ptr == s.ptr + 8);
+    testing_want_true(t, key.data == s.data + 2);
+    testing_want_true(t, value.data == s.data + 8);
     testing_want_equal(t, value, so_str("value"));
 }
 
@@ -323,7 +323,7 @@ static void test_clone(testing_t* t) {
         so_string got = strings_clone(a, inputs[i]);
         testing_want_equal(t, got, inputs[i]);
         // Always fresh memory, even for an empty string.
-        testing_want_true(t, got.ptr != NULL && got.ptr != inputs[i].ptr);
+        testing_want_true(t, got.data != NULL && got.data != inputs[i].data);
         mem_delete_string(a, got);
     }
 }
@@ -354,7 +354,7 @@ static void test_repeat_long(testing_t* t) {
         testing_want_equal(t, got.len, s.len * cases[i].count);
         so_int bad = -1;
         for (so_int j = 0; j < got.len && bad < 0; j++) {
-            if (got.ptr[j] != s.ptr[j % s.len]) bad = j;
+            if (got.data[j] != s.data[j % s.len]) bad = j;
         }
         testing_want_equal(t, bad, -1);
         mem_delete_string(a, got);
@@ -386,7 +386,7 @@ static void test_replace(testing_t* t) {
         so_string got = strings_replace(a, c->s, c->old, c->new, c->n);
         testing_want_equal(t, got, c->want);
         // Always fresh memory, even with nothing replaced.
-        testing_want_true(t, got.ptr != c->s.ptr);
+        testing_want_true(t, got.data != c->s.data);
         mem_delete_string(a, got);
         if (c->n == -1) {
             got = strings_replace_all(a, c->s, c->old, c->new);
@@ -456,7 +456,7 @@ static const case_case case_cases[] = {
 // want_fresh checks that got equals want and is fresh memory, then frees it.
 static void want_fresh(testing_t* t, mem_allocator* a, so_string got, so_string want, so_string s) {
     testing_want_equal(t, got, want);
-    testing_want_true(t, got.ptr != NULL && got.ptr != s.ptr);
+    testing_want_true(t, got.data != NULL && got.data != s.data);
     mem_delete_string(a, got);
 }
 

@@ -30,7 +30,7 @@ struct testing_t {
 
 static void out(const char* s) {
     so_string str = so_string_from_cstr(s);
-    so_write_out(str.ptr, str.len);
+    so_write_out(str.data, str.len);
 }
 
 // --- testing_log formatting ---
@@ -47,7 +47,7 @@ static void log_bytes(testing_t* t, const char* p, so_int n) {
 
 static void log_str(testing_t* t, const char* s) {
     so_string str = so_string_from_cstr(s);
-    log_bytes(t, (const char*)str.ptr, str.len);
+    log_bytes(t, (const char*)str.data, str.len);
 }
 
 static void log_uint(testing_t* t, unsigned long long u) {
@@ -199,9 +199,9 @@ bool testing__want_uint(testing_t* t, unsigned long long got, unsigned long long
 bool testing__want_string(testing_t* t, so_string got, so_string want, const char* expr, const char* file, int line) {
     if (so_string_eq(got, want)) return true;
     fail_head(t, expr, file, line);
-    log_quoted(t, got.ptr, got.len);
+    log_quoted(t, got.data, got.len);
     log_str(t, ", want ");
-    log_quoted(t, want.ptr, want.len);
+    log_quoted(t, want.data, want.len);
     log_str(t, "\n");
     return false;
 }

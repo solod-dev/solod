@@ -60,10 +60,10 @@ static void test_grow(testing_t* t) {
         testing_want_true(t, strings_builder_cap(&b) >= 1 + n);
         // Writing n bytes after grow(n) doesn't reallocate.
         so_int cap = strings_builder_cap(&b);
-        const so_byte* ptr = strings_builder_string(&b).ptr;
+        const so_byte* ptr = strings_builder_string(&b).data;
         for (so_int j = 0; j < n; j++) strings_builder_write_byte(&b, (so_byte)('a' + j % 26));
         testing_want_equal(t, strings_builder_cap(&b), cap);
-        testing_want_true(t, strings_builder_string(&b).ptr == ptr);
+        testing_want_true(t, strings_builder_string(&b).data == ptr);
         testing_want_equal(t, strings_builder_len(&b), 1 + n);
         strings_builder_free(&b);
     }
@@ -79,7 +79,7 @@ static void test_growth(testing_t* t) {
     so_string s = strings_builder_string(&b);
     so_int bad = -1;
     for (so_int i = 0; i < s.len && bad < 0; i++) {
-        if (s.ptr[i] != (so_byte)i) bad = i;
+        if (s.data[i] != (so_byte)i) bad = i;
     }
     testing_want_equal(t, s.len, 10000);
     testing_want_equal(t, bad, -1);
@@ -119,7 +119,7 @@ static void test_take(testing_t* t) {
     // An empty builder gives an allocated empty string.
     s = strings_builder_take(&b);
     testing_want_equal(t, s, so_str(""));
-    testing_want_true(t, s.ptr != NULL);
+    testing_want_true(t, s.data != NULL);
     mem_delete_string(a, s);
     strings_builder_write_string(&b, so_str("x"));
     strings_builder_reset(&b);
@@ -138,7 +138,7 @@ static void test_fixed(testing_t* t) {
     strings_builder_write_byte(&b, 'd');
     strings_builder_write_rune(&b, 'e');  // the last byte; ASCII needs only one
     want_builder(t, &b, so_str("abc\u263ade"));
-    testing_want_true(t, strings_builder_string(&b).ptr == arr);
+    testing_want_true(t, strings_builder_string(&b).data == arr);
     testing_want_panic(t, strings_builder_write_byte(&b, 'x'));
 
     strings_builder_reset(&b);

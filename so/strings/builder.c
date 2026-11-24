@@ -16,7 +16,7 @@ strings_builder strings_fixed_builder(so_bytes buf) {
 }
 
 so_string strings_builder_string(const strings_builder* b) {
-    return (so_string){b->buf.ptr, b->buf.len};
+    return (so_string){b->buf.data, b->buf.len};
 }
 
 so_int strings_builder_len(const strings_builder* b) {
@@ -37,7 +37,7 @@ void strings_builder_free(strings_builder* b) {
         b->buf.len = 0;
         return;
     }
-    mem_free(b->a, b->buf.ptr, b->buf.cap, 1);
+    mem_free(b->a, b->buf.data, b->buf.cap, 1);
     b->buf = (so_bytes){0};
 }
 
@@ -50,7 +50,7 @@ static void grow(strings_builder* b, so_int n) {
     if (n > PTRDIFF_MAX - buf.len) so_panic("strings_builder: too large");
     // Fall back to the exact size if doubling would overflow.
     so_int cap = buf.cap <= (PTRDIFF_MAX - n) / 2 ? 2 * buf.cap + n : buf.len + n;
-    b->buf.ptr = mem_realloc(b->a, buf.ptr, buf.cap, cap, 1);
+    b->buf.data = mem_realloc(b->a, buf.data, buf.cap, cap, 1);
     b->buf.cap = cap;
 }
 
@@ -65,13 +65,13 @@ void strings_builder_write(strings_builder* b, so_bytes p) {
 
 void strings_builder_write_string(strings_builder* b, so_string s) {
     grow(b, s.len);
-    if (s.len > 0) memcpy(b->buf.ptr + b->buf.len, s.ptr, (size_t)s.len);
+    if (s.len > 0) memcpy(b->buf.data + b->buf.len, s.data, (size_t)s.len);
     b->buf.len += s.len;
 }
 
 void strings_builder_write_byte(strings_builder* b, so_byte c) {
     grow(b, 1);
-    b->buf.ptr[b->buf.len++] = c;
+    b->buf.data[b->buf.len++] = c;
 }
 
 void strings_builder_write_rune(strings_builder* b, so_rune r) {
@@ -89,11 +89,11 @@ so_string strings_builder_take(strings_builder* b) {
     so_bytes buf = b->buf;
     // Shrink to the exact length, which is the size mem_delete_string frees.
     // With no buffer yet, this allocates an empty string.
-    if (buf.ptr == NULL || buf.cap != buf.len) {
-        buf.ptr = mem_realloc(b->a, buf.ptr, buf.cap, buf.len, 1);
+    if (buf.data == NULL || buf.cap != buf.len) {
+        buf.data = mem_realloc(b->a, buf.data, buf.cap, buf.len, 1);
     }
     b->buf = (so_bytes){0};
-    return (so_string){buf.ptr, buf.len};
+    return (so_string){buf.data, buf.len};
 }
 
 static so_error* builder_write(void* self, so_bytes p, so_int* n) {

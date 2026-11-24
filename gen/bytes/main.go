@@ -1,7 +1,7 @@
 // Command bytes generates test vectors for so/bytes. Values are already
 // covered by the strings vectors, so this records what is specific to
 // slices: where each non-empty trim or cut result starts and its capacity.
-// Empty results have unspecified ptr and cap.
+// Empty results have unspecified data and cap.
 //
 // Usage: go run ./bytes <outdir>
 package main

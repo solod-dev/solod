@@ -53,7 +53,7 @@ void bytes_buffer_reset(bytes_buffer* b) {
 
 void bytes_buffer_free(bytes_buffer* b) {
     if (b->a != NULL) {
-        mem_free(b->a, b->buf.ptr, b->buf.cap, 1);
+        mem_free(b->a, b->buf.data, b->buf.cap, 1);
         b->buf = (so_bytes){0};
     }
     bytes_buffer_reset(b);
@@ -62,7 +62,7 @@ void bytes_buffer_free(bytes_buffer* b) {
 // slide moves the unread data to the start of the storage.
 static void slide(bytes_buffer* b) {
     so_int m = bytes_buffer_len(b);
-    if (b->off > 0) memmove(b->buf.ptr, b->buf.ptr + b->off, (size_t)m);
+    if (b->off > 0) memmove(b->buf.data, b->buf.data + b->off, (size_t)m);
     b->buf.len = m;
     b->off = 0;
 }
@@ -92,7 +92,7 @@ static void grow(bytes_buffer* b, so_int n) {
     slide(b);
     so_int newcap = m + n > 2 * c ? m + n : 2 * c;
     if (newcap < small_buffer_size) newcap = small_buffer_size;
-    b->buf.ptr = mem_realloc(b->a, b->buf.ptr, c, newcap, 1);
+    b->buf.data = mem_realloc(b->a, b->buf.data, c, newcap, 1);
     b->buf.cap = newcap;
 }
 
@@ -107,13 +107,13 @@ void bytes_buffer_write(bytes_buffer* b, so_bytes p) {
 
 void bytes_buffer_write_string(bytes_buffer* b, so_string s) {
     grow(b, s.len);
-    if (s.len > 0) memcpy(b->buf.ptr + b->buf.len, s.ptr, (size_t)s.len);
+    if (s.len > 0) memcpy(b->buf.data + b->buf.len, s.data, (size_t)s.len);
     b->buf.len += s.len;
 }
 
 void bytes_buffer_write_byte(bytes_buffer* b, so_byte c) {
     grow(b, 1);
-    b->buf.ptr[b->buf.len++] = c;
+    b->buf.data[b->buf.len++] = c;
 }
 
 void bytes_buffer_write_rune(bytes_buffer* b, so_rune r) {
@@ -135,7 +135,7 @@ so_error* bytes_buffer_read(bytes_buffer* b, so_bytes p, so_int* n) {
         return p.len == 0 ? NULL : &io_eof;
     }
     if (m > p.len) m = p.len;
-    if (m > 0) memcpy(p.ptr, b->buf.ptr + b->off, (size_t)m);
+    if (m > 0) memcpy(p.data, b->buf.data + b->off, (size_t)m);
     b->off += m;
     if (n != NULL) *n = m;
     return NULL;
@@ -156,7 +156,7 @@ so_error* bytes_buffer_read_byte(bytes_buffer* b, so_byte* c) {
         if (c != NULL) *c = 0;
         return &io_eof;
     }
-    so_byte v = b->buf.ptr[b->off++];
+    so_byte v = b->buf.data[b->off++];
     if (c != NULL) *c = v;
     return NULL;
 }

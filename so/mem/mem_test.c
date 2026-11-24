@@ -65,7 +65,7 @@ static void test_make_slice(testing_t* t) {
     so_strings ss = mem_make_slice(a, so_strings, 0, 0);
     ss = mem_grow_slice(a, ss, 2);
     ss = so_append(ss, so_str("a"), so_str("b"));
-    testing_want_equal(t, ss.ptr[1], so_str("b"));
+    testing_want_equal(t, ss.data[1], so_str("b"));
     mem_delete_slice(a, ss);
 }
 

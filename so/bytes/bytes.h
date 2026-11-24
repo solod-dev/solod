@@ -3,7 +3,7 @@
 //
 // Trim and cut functions return subslices of the input: the result keeps
 // the capacity, so appending to it may overwrite the rest of the input.
-// They never allocate. An empty result has len == 0, and unspecified ptr and cap.
+// They never allocate. An empty result has len == 0, and unspecified data and cap.
 //
 // Functions that take an allocator (clone, replace) always return a newly
 // allocated slice with len == cap. The caller owns it and frees it with
@@ -227,7 +227,7 @@ enum { bytes_min_read = 512 };
 typedef struct bytes_buffer {
     mem_allocator* a;  // NULL for a fixed buffer
     so_bytes buf;      // contents are the bytes buf[off:len]
-    so_int off;        // read at buf.ptr + off, write at buf.ptr + len
+    so_int off;        // read at buf.data + off, write at buf.data + len
 } bytes_buffer;
 
 // bytes_new_buffer returns an empty buffer that allocates its storage with

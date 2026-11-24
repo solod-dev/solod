@@ -7,7 +7,7 @@
 
 // b views the string s as bytes. The reader never writes to its input.
 static so_bytes b(so_string s) {
-    return (so_bytes){(so_byte*)s.ptr, s.len, s.len};
+    return (so_bytes){(so_byte*)s.data, s.len, s.len};
 }
 
 static void test_reader(testing_t* t) {

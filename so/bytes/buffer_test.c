@@ -37,7 +37,7 @@ static so_int fill(testing_t* t, bytes_buffer* b, so_bytes want, so_int lo, so_i
         } else {
             bytes_buffer_write_string(b, so_string_from_bytes(fus));
         }
-        memcpy(want.ptr + hi, fus.ptr, (size_t)fus.len);
+        memcpy(want.data + hi, fus.data, (size_t)fus.len);
         hi += fus.len;
         check(t, b, so_slice(want, lo, hi));
     }
@@ -173,10 +173,10 @@ static void test_fixed(testing_t* t) {
 
     // Reading frees space at the front, which the next write reclaims.
     so_bytes next = bytes_buffer_next(&b, 3);
-    testing_want_true(t, next.ptr == mem && next.len == 3 && next.cap == 10);
+    testing_want_true(t, next.data == mem && next.len == 3 && next.cap == 10);
     bytes_buffer_write_string(&b, so_str("xyz"));
     testing_want_equal(t, bytes_buffer_string(&b), so_str("3abcdefxyz"));
-    testing_want_true(t, bytes_buffer_bytes(&b).ptr == mem);
+    testing_want_true(t, bytes_buffer_bytes(&b).data == mem);
     testing_want_panic(t, bytes_buffer_grow(&b, 1));
     testing_want_panic(t, bytes_buffer_grow(&b, PTRDIFF_MAX));
 
@@ -227,7 +227,7 @@ static so_error* step_read(void* self, so_bytes p, so_int* n) {
     }
     so_int m = r->s.len < r->step ? r->s.len : r->step;
     if (m > p.len) m = p.len;
-    if (m > 0) memcpy(p.ptr, r->s.ptr, (size_t)m);
+    if (m > 0) memcpy(p.data, r->s.data, (size_t)m);
     r->s = so_string_slice(r->s, m, r->s.len);
     *n = m;
     if (r->s.len == 0) return r->err != NULL ? r->err : &io_eof;
@@ -255,7 +255,7 @@ static void test_read_from(testing_t* t) {
         testing_want_equal(t, n, n_data);
         so_bytes got = bytes_buffer_bytes(&b);
         testing_want_equal(t, got.len, 1 + n_data);
-        testing_want_equal(t, got.ptr[0], 'y');
+        testing_want_equal(t, got.data[0], 'y');
         testing_want_true(t, bytes_equal(so_slice(got, 1, got.len), data(0, n_data)));
         bytes_buffer_free(&b);
     }
@@ -438,7 +438,7 @@ static void test_next(testing_t* t) {
                 so_bytes bb = bytes_buffer_next(&b, k);
                 so_int want = k < j - i ? k : j - i;
                 testing_want_equal(t, bb.len, want);
-                for (so_int l = 0; l < bb.len; l++) testing_want_equal(t, bb.ptr[l], l + i);
+                for (so_int l = 0; l < bb.len; l++) testing_want_equal(t, bb.data[l], l + i);
                 testing_want_equal(t, bytes_buffer_len(&b), j - i - want);
             }
         }
@@ -463,14 +463,14 @@ static void test_grow(testing_t* t) {
             bytes_buffer_grow(&b, grow_len);
             testing_want_true(t, bytes_buffer_available(&b) >= grow_len);
             // Writing after grow doesn't reallocate.
-            so_byte* ptr = b.buf.ptr;
+            so_byte* ptr = b.buf.data;
             for (so_int i = 0; i < grow_len; i++) bytes_buffer_write_byte(&b, 'y');
-            testing_want_true(t, b.buf.ptr == ptr);
+            testing_want_true(t, b.buf.data == ptr);
             so_bytes got = bytes_buffer_bytes(&b);
             testing_want_equal(t, got.len, start_len - read + grow_len);
             so_int bad = 0;
             for (so_int i = 0; i < got.len; i++) {
-                bad += got.ptr[i] != (i < start_len - read ? 'x' : 'y');
+                bad += got.data[i] != (i < start_len - read ? 'x' : 'y');
             }
             testing_want_equal(t, bad, 0);
             bytes_buffer_free(&b);

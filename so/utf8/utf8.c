@@ -90,15 +90,15 @@ bool utf8_full_rune_in_string(so_string s) {
     if (n == 0) {
         return false;
     }
-    so_byte x = first[s.ptr[0]];
+    so_byte x = first[s.data[0]];
     if (n >= (x & 7)) {
         return true;  // ASCII, invalid, or valid.
     }
     // Must be short or invalid.
     accept_range accept = accept_ranges[x >> 4];
-    if (n > 1 && (s.ptr[1] < accept.lo || accept.hi < s.ptr[1])) {
+    if (n > 1 && (s.data[1] < accept.lo || accept.hi < s.data[1])) {
         return true;
-    } else if (n > 2 && (s.ptr[2] < locb || hicb < s.ptr[2])) {
+    } else if (n > 2 && (s.data[2] < locb || hicb < s.data[2])) {
         return true;
     }
     return false;
@@ -109,7 +109,7 @@ so_rune utf8_decode_rune_in_string(so_string s, so_int* size) {
     if (n < 1) {
         return result(utf8_rune_error, 0, size);
     }
-    so_byte s0 = s.ptr[0];
+    so_byte s0 = s.data[0];
     so_byte x = first[s0];
     if (x == as) {
         return result(s0, 1, size);
@@ -122,14 +122,14 @@ so_rune utf8_decode_rune_in_string(so_string s, so_int* size) {
     if (n < sz) {
         return result(utf8_rune_error, 1, size);
     }
-    so_byte s1_ = s.ptr[1];
+    so_byte s1_ = s.data[1];
     if (s1_ < accept.lo || accept.hi < s1_) {
         return result(utf8_rune_error, 1, size);
     }
     if (sz == 2) {
         return result((so_rune)(s0 & mask2) << 6 | (so_rune)(s1_ & maskx), 2, size);
     }
-    so_byte s2_ = s.ptr[2];
+    so_byte s2_ = s.data[2];
     if (s2_ < locb || hicb < s2_) {
         return result(utf8_rune_error, 1, size);
     }
@@ -137,7 +137,7 @@ so_rune utf8_decode_rune_in_string(so_string s, so_int* size) {
         so_rune r = (so_rune)(s0 & mask3) << 12 | (so_rune)(s1_ & maskx) << 6 | (so_rune)(s2_ & maskx);
         return result(r, 3, size);
     }
-    so_byte s3_ = s.ptr[3];
+    so_byte s3_ = s.data[3];
     if (s3_ < locb || hicb < s3_) {
         return result(utf8_rune_error, 1, size);
     }
@@ -152,7 +152,7 @@ so_rune utf8_decode_last_rune_in_string(so_string s, so_int* size) {
         return result(utf8_rune_error, 0, size);
     }
     so_int start = end - 1;
-    so_rune r = s.ptr[start];
+    so_rune r = s.data[start];
     if (r < utf8_rune_self) {
         return result(r, 1, size);
     }
@@ -161,7 +161,7 @@ so_rune utf8_decode_last_rune_in_string(so_string s, so_int* size) {
     so_int lim = end - utf8_utf_max;
     if (lim < 0) lim = 0;
     for (start--; start >= lim; start--) {
-        if (utf8_rune_start(s.ptr[start])) {
+        if (utf8_rune_start(s.data[start])) {
             break;
         }
     }
@@ -227,7 +227,7 @@ so_int utf8_encode_rune(so_bytes p, so_rune r) {
     so_byte buf[utf8_utf_max];
     so_int n = encode(buf, r);
     so_assert(p.len >= n, "utf8_encode_rune: buffer too short");
-    memcpy(p.ptr, buf, (size_t)n);
+    memcpy(p.data, buf, (size_t)n);
     return n;
 }
 
@@ -235,7 +235,7 @@ so_bytes utf8_append_rune(so_bytes p, so_rune r) {
     so_byte buf[utf8_utf_max];
     so_int n = encode(buf, r);
     so_assert(p.cap - p.len >= n, "utf8_append_rune: out of capacity");
-    memcpy(p.ptr + p.len, buf, (size_t)n);
+    memcpy(p.data + p.len, buf, (size_t)n);
     p.len += n;
     return p;
 }
@@ -243,7 +243,7 @@ so_bytes utf8_append_rune(so_bytes p, so_rune r) {
 so_int utf8_rune_count_in_string(so_string s) {
     so_int n = 0;
     for (so_int i = 0; i < s.len; n++) {
-        if (s.ptr[i] < utf8_rune_self) {
+        if (s.data[i] < utf8_rune_self) {
             i++;
             continue;
         }
@@ -265,7 +265,7 @@ static inline uint64_t word(const so_byte* p) {
 }
 
 bool utf8_valid_string(so_string s) {
-    const so_byte* p = s.ptr;
+    const so_byte* p = s.data;
     so_int n = s.len;
     while (n > 0) {
         so_byte p0 = p[0];
