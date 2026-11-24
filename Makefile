@@ -66,6 +66,7 @@ build:
 vectors:
 	cd gen && go run ./bits ../so/bits/testdata
 	cd gen && go run ./bytes ../so/bytes/testdata
+	cd gen && go run ./strconv ../so/strconv/testdata
 	cd gen && go run ./strings ../so/strings/testdata
 	cd gen && go run ./unicode ../so/unicode
 	cd gen && go run ./utf8 ../so/utf8/testdata
