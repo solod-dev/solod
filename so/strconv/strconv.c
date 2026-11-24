@@ -49,11 +49,11 @@ static inline so_byte lower(so_byte c) {
     return c | ('x' - 'X');
 }
 
-// underscore_ok reports whether the underscores in s are allowed. Checking
-// them in this one function lets all the parsers skip over them simply.
-// Underscore must appear only between digits or between a base prefix and
-// a digit.
-static bool underscore_ok(so_string s) {
+// strconv_underscore_ok reports whether the underscores in s are allowed.
+// Checking them in this one function lets all the parsers skip over them
+// simply. Underscore must appear only between digits or between a base prefix
+// and a digit. Private, shared with float.c.
+bool strconv_underscore_ok(so_string s) {
     // saw tracks the last character (class) we saw:
     // ^ for beginning of number,
     // 0 for a digit or base prefix,
@@ -171,7 +171,7 @@ static so_error* parse_uint(so_string s, so_int base, so_int bit_size, uint64_t*
         n = n1;
     }
 
-    if (underscores && !underscore_ok(s0)) return &strconv_err_syntax;
+    if (underscores && !strconv_underscore_ok(s0)) return &strconv_err_syntax;
 
     *out = n;
     return NULL;
