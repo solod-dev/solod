@@ -716,6 +716,20 @@ bool strings_seq_next(strings_seq* it, so_string* part) {
     return true;
 }
 
+strings_rune_seq strings_runes_seq(so_string s) {
+    return (strings_rune_seq){.s = s};
+}
+
+bool strings_rune_seq_next(strings_rune_seq* it, so_int* i, so_rune* r) {
+    if (it->i >= it->s.len) return false;
+    so_int n;
+    so_rune c = decode_rune(so_string_slice(it->s, it->i, it->s.len), &n);
+    if (i != NULL) *i = it->i;
+    if (r != NULL) *r = c;
+    it->i += n;
+    return true;
+}
+
 // --- Building ---
 
 so_string strings_clone(mem_allocator* a, so_string s) {

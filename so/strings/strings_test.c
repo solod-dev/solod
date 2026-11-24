@@ -163,6 +163,16 @@ static const lines_case lines_cases[] = {
 #include "so/strings/testdata/lines.inc"
 };
 
+typedef struct {
+    so_string s;
+    so_int n;
+    const so_int* offsets;
+    const so_rune* runes;
+} runes_case;
+static const runes_case runes_cases[] = {
+#include "so/strings/testdata/runes.inc"
+};
+
 // want_seq checks that it yields want, as views of s, and then stays done.
 static void want_seq(testing_t* t, strings_seq it, so_string s, so_strings want) {
     so_string part;
@@ -430,6 +440,40 @@ static void test_seq_null_part(testing_t* t) {
     testing_want_equal(t, n, 3);
 }
 
+static void test_runes_seq(testing_t* t) {
+    for (so_int k = 0; k < so_countof(runes_cases); k++) {
+        testing_row(t, k);
+        const runes_case* c = &runes_cases[k];
+        strings_rune_seq it = strings_runes_seq(c->s);
+        so_int i, n = 0;
+        so_rune r;
+        while (strings_rune_seq_next(&it, &i, &r)) {
+            if (n < c->n) {
+                testing_want_equal(t, i, c->offsets[n]);
+                testing_want_equal(t, r, c->runes[n]);
+            }
+            n++;
+        }
+        testing_want_equal(t, n, c->n);
+        testing_want_equal(t, strings_rune_seq_next(&it, &i, &r), false);
+    }
+}
+
+static void test_runes_seq_null(testing_t* t) {
+    // i and r may be NULL, for example to count the runes.
+    so_string s = so_str("a\xffé世");
+    strings_rune_seq it = strings_runes_seq(s);
+    so_int n = 0;
+    while (strings_rune_seq_next(&it, NULL, NULL)) n++;
+    testing_want_equal(t, n, utf8_rune_count_in_string(s));
+
+    it = strings_runes_seq(s);
+    so_rune r;
+    so_rune want[] = {'a', utf8_rune_error, 0xe9, 0x4e16};
+    for (n = 0; strings_rune_seq_next(&it, NULL, &r); n++) testing_want_equal(t, r, want[n]);
+    testing_want_equal(t, n, 4);
+}
+
 static void test_compare(testing_t* t) {
     for (so_int i = 0; i < so_countof(compare_cases); i++) {
         testing_row(t, i);
@@ -534,6 +578,8 @@ static const testing_test tests[] = {
     {"repeat_panics", test_repeat_panics},
     {"repeat", test_repeat},
     {"replace", test_replace},
+    {"runes_seq_null", test_runes_seq_null},
+    {"runes_seq", test_runes_seq},
     {"seq_null_part", test_seq_null_part},
     {"split_seq", test_split_seq},
     {"trim_space", test_trim_space},

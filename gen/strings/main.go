@@ -270,6 +270,14 @@ var linesTests = []string{
 	"", "\n", "\n\n", "abc", "abc\n", "abc\ndef", "abc\ndef\n", "a\r\nb", "\nabc\n\n", "☺\n☻",
 }
 
+// runesTests are inputs for runes_seq, with invalid, truncated, overlong,
+// surrogate and out-of-range UTF-8.
+var runesTests = []string{
+	"", "abc", "héllo", "Hello, 世界", "\U0010FFFF", "�", "\x00\x7f\x80", "\xff",
+	"a\xffb", "\xe2\x98", "\xe2\x98b", "\xed\xa0\x80", "\xc0\x80", "\xf4\x90\x80\x80",
+	"\xc2\x85☺\xf0\x9f\x98", "\xf0\x9f\x98\x80x",
+}
+
 // caseTests are inputs for to_upper, to_lower and to_title (Go's
 // upperTests and lowerTests, plus special cases and invalid UTF-8).
 var caseTests = []string{
@@ -550,6 +558,23 @@ func main() {
 		ln = append(ln, fmt.Sprintf("{%s, %s},", cstr(s), cstrs(slices.Collect(strings.Lines(s)))))
 	}
 	write(dir, "lines.inc", ln)
+
+	// Runes: {s, n, offsets, runes}, from a for-range loop.
+	var rn []string
+	for _, s := range runesTests {
+		var is, rs []string
+		for i, r := range s {
+			is = append(is, fmt.Sprint(i))
+			rs = append(rs, fmt.Sprintf("0x%X", r))
+		}
+		if len(is) == 0 {
+			rn = append(rn, fmt.Sprintf("{%s, 0, NULL, NULL},", cstr(s)))
+			continue
+		}
+		rn = append(rn, fmt.Sprintf("{%s, %d, (so_int[]){%s}, (so_rune[]){%s}},", cstr(s), len(is),
+			strings.Join(is, ", "), strings.Join(rs, ", ")))
+	}
+	write(dir, "runes.inc", rn)
 
 	// Case: {s, to_upper, to_lower, to_title}.
 	var cs []string

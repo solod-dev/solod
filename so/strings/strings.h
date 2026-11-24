@@ -1,8 +1,8 @@
 // Package strings implements simple functions to manipulate UTF-8 encoded
 // strings. Ported from Go's strings.
 //
-// Trim, cut and the iterator (_seq) functions return views of the input.
-// They never allocate.
+// Trim, cut and the substring iterators (split_seq and friends) return
+// views of the input. They never allocate.
 //
 // Functions that take an allocator (clone, repeat, etc.) always return
 // a newly allocated string, even when it equals the input. The caller
@@ -203,6 +203,29 @@ strings_seq strings_fields_func_seq(so_string s, bool (*f)(so_rune));
 // lines at all. If s does not end in a newline, the final line does not end
 // in a newline.
 strings_seq strings_lines(so_string s);
+
+// strings_rune_seq is a single-use iterator over the runes of a string,
+// created by strings_runes_seq:
+//
+//	strings_rune_seq it = strings_runes_seq(s);
+//	so_int i;
+//	so_rune r;
+//	while (strings_rune_seq_next(&it, &i, &r)) { ... }
+//
+// Its fields are private.
+typedef struct strings_rune_seq {
+    so_string s;
+    so_int i;
+} strings_rune_seq;
+
+// strings_runes_seq returns an iterator over the runes of s.
+strings_rune_seq strings_runes_seq(so_string s);
+
+// strings_rune_seq_next sets i (if not NULL) to the byte offset of the next
+// rune in the string and r (if not NULL) to the rune itself, and reports
+// whether there was one. An invalid UTF-8 byte yields utf8_rune_error and
+// advances by one byte. Once it returns false, it keeps returning false.
+bool strings_rune_seq_next(strings_rune_seq* it, so_int* i, so_rune* r);
 
 // --- Builder ---
 
