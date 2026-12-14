@@ -23,7 +23,7 @@ static void test_write(testing_t* t) {
     strings_builder_write_string(&b, so_str(""));
     want_builder(t, &b, so_str("hello world"));
     so_byte bang[] = {'!', '?'};
-    strings_builder_write(&b, so_slice(so_slice_from_array(so_bytes, bang), 0, 1));
+    strings_builder_write(&b, so_slice(so_make_slice(so_bytes, bang), 0, 1));
     want_builder(t, &b, so_str("hello world!"));
     strings_builder_free(&b);
     want_builder(t, &b, so_str(""));
@@ -130,7 +130,7 @@ static void test_take(testing_t* t) {
 
 static void test_fixed(testing_t* t) {
     so_byte arr[8];
-    strings_builder b = strings_fixed_builder(so_slice_from_array(so_bytes, arr));
+    strings_builder b = strings_fixed_builder(so_make_slice(so_bytes, arr));
     want_builder(t, &b, so_str(""));
     testing_want_equal(t, strings_builder_cap(&b), 8);
     strings_builder_write_string(&b, so_str("abc"));

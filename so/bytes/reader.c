@@ -8,11 +8,11 @@
 // forwards to it with the slice viewed as a string.
 
 bytes_reader bytes_new_reader(so_bytes b) {
-    return (bytes_reader){strings_new_reader(so_string_from_bytes(b))};
+    return (bytes_reader){strings_new_reader(so_bytes_string(b))};
 }
 
 void bytes_reader_reset(bytes_reader* r, so_bytes b) {
-    strings_reader_reset(&r->r, so_string_from_bytes(b));
+    strings_reader_reset(&r->r, so_bytes_string(b));
 }
 
 so_int bytes_reader_len(const bytes_reader* r) {

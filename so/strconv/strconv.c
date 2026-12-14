@@ -385,11 +385,11 @@ so_bytes strconv_append_int(so_bytes dst, int64_t i, so_int base) {
 }
 
 so_string strconv_format_uint(so_bytes dst, uint64_t i, so_int base) {
-    return so_string_from_bytes(strconv_append_uint(so_slice(dst, 0, 0), i, base));
+    return so_bytes_string(strconv_append_uint(so_slice(dst, 0, 0), i, base));
 }
 
 so_string strconv_format_int(so_bytes dst, int64_t i, so_int base) {
-    return so_string_from_bytes(strconv_append_int(so_slice(dst, 0, 0), i, base));
+    return so_bytes_string(strconv_append_int(so_slice(dst, 0, 0), i, base));
 }
 
 so_string strconv_itoa(so_bytes dst, so_int i) {

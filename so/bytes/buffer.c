@@ -22,7 +22,7 @@ so_bytes bytes_buffer_bytes(const bytes_buffer* b) {
 }
 
 so_string bytes_buffer_string(const bytes_buffer* b) {
-    return so_string_from_bytes(bytes_buffer_bytes(b));
+    return so_bytes_string(bytes_buffer_bytes(b));
 }
 
 so_int bytes_buffer_len(const bytes_buffer* b) {
@@ -102,7 +102,7 @@ void bytes_buffer_grow(bytes_buffer* b, so_int n) {
 }
 
 void bytes_buffer_write(bytes_buffer* b, so_bytes p) {
-    bytes_buffer_write_string(b, so_string_from_bytes(p));
+    bytes_buffer_write_string(b, so_bytes_string(p));
 }
 
 void bytes_buffer_write_string(bytes_buffer* b, so_string s) {
@@ -122,7 +122,7 @@ void bytes_buffer_write_rune(bytes_buffer* b, so_rune r) {
         return;
     }
     so_byte enc[utf8_utf_max];
-    so_int n = utf8_encode_rune(so_slice_from_array(so_bytes, enc), r);
+    so_int n = utf8_encode_rune(so_make_slice(so_bytes, enc), r);
     bytes_buffer_write_string(b, (so_string){enc, n});
 }
 

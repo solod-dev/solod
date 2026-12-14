@@ -29,7 +29,7 @@ struct testing_t {
 // --- Output ---
 
 static void out(const char* s) {
-    so_string str = so_string_from_cstr(s);
+    so_string str = so_make_string(s);
     so_write_out(str.data, str.len);
 }
 
@@ -46,7 +46,7 @@ static void log_bytes(testing_t* t, const char* p, so_int n) {
 }
 
 static void log_str(testing_t* t, const char* s) {
-    so_string str = so_string_from_cstr(s);
+    so_string str = so_make_string(s);
     log_bytes(t, (const char*)str.data, str.len);
 }
 
@@ -211,7 +211,7 @@ static void log_error(testing_t* t, so_error* err) {
         log_str(t, "NULL");
     } else {
         log_str(t, "error(");
-        log_quoted(t, (const so_byte*)err->msg, so_string_from_cstr(err->msg).len);
+        log_quoted(t, (const so_byte*)err->msg, so_make_string(err->msg).len);
         log_str(t, ")");
     }
 }

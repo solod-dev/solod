@@ -115,7 +115,7 @@ static void test_rune_count(testing_t* t) {
 // The []byte variants wrap the string ones, so a few cases suffice.
 static void test_bytes(testing_t* t) {
     so_byte buf[] = {'a', 0xE4, 0xB8, 0x96, 0xFF};  // "a世\xff"
-    so_bytes p = so_slice_from_array(so_bytes, buf);
+    so_bytes p = so_make_slice(so_bytes, buf);
     so_int size;
     testing_want_equal(t, utf8_decode_rune(so_slice(p, 1, 5), &size), 0x4E16);
     testing_want_equal(t, size, 3);
@@ -133,15 +133,15 @@ static void test_encode_rune(testing_t* t) {
         testing_row(t, i);
         const encode_case* c = &encode_cases[i];
         so_byte buf[utf8_utf_max];
-        so_bytes p = so_slice_from_array(so_bytes, buf);
+        so_bytes p = so_make_slice(so_bytes, buf);
         so_int n = utf8_encode_rune(p, c->r);
-        testing_want_equal(t, so_string_from_bytes(so_slice(p, 0, n)), c->want);
+        testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), c->want);
     }
 }
 
 static void test_encode_rune_short(testing_t* t) {
     so_byte buf[2];
-    so_bytes p = so_slice_from_array(so_bytes, buf);
+    so_bytes p = so_make_slice(so_bytes, buf);
     testing_want_equal(t, utf8_encode_rune(p, 0x7ff), 2);
     testing_want_panic(t, utf8_encode_rune(p, 0x800));
 }
@@ -153,7 +153,7 @@ static void test_append_rune(testing_t* t) {
         so_byte buf[8] = "x";
         so_bytes p = {buf, 1, so_countof(buf)};
         p = utf8_append_rune(p, c->r);
-        testing_want_equal(t, so_string_from_bytes(so_slice(p, 1, p.len)), c->want);
+        testing_want_equal(t, so_bytes_string(so_slice(p, 1, p.len)), c->want);
         testing_want_equal(t, buf[0], 'x');
     }
     testing_row(t, -1);
@@ -190,10 +190,10 @@ static void test_round_trip(testing_t* t) {
     for (so_rune r = 0; r <= utf8_max_rune; r++) {
         if (!utf8_valid_rune(r)) continue;
         so_byte buf[utf8_utf_max];
-        so_bytes p = so_slice_from_array(so_bytes, buf);
+        so_bytes p = so_make_slice(so_bytes, buf);
         so_int n = utf8_encode_rune(p, r);
         so_int size;
-        so_rune got = utf8_decode_rune_in_string(so_string_from_bytes(so_slice(p, 0, n)), &size);
+        so_rune got = utf8_decode_rune_in_string(so_bytes_string(so_slice(p, 0, n)), &size);
         if (got != r || size != n || n != utf8_rune_len(r)) {
             testing_want_equal(t, got, r);
             testing_want_equal(t, size, n);

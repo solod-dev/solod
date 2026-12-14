@@ -57,7 +57,7 @@ static void test_make_slice(testing_t* t) {
     so_bytes b = mem_make_slice(a, so_bytes, 3, 10);
     testing_want_equal(t, b.len, 3);
     testing_want_equal(t, b.cap, 10);
-    testing_want_equal(t, so_string_from_bytes(b), so_str("\0\0\0"));
+    testing_want_equal(t, so_bytes_string(b), so_str("\0\0\0"));
     b = so_append(b, 'x');
     testing_want_equal(t, b.len, 4);
     mem_delete_slice(a, b);
@@ -78,7 +78,7 @@ static void test_grow_slice(testing_t* t) {
     }
     testing_want_equal(t, s.len, 100);
     testing_want_true(t, s.cap >= 100);
-    testing_want_equal(t, so_string_from_bytes(so_slice(s, 0, 3)), so_str("abc"));
+    testing_want_equal(t, so_bytes_string(so_slice(s, 0, 3)), so_str("abc"));
     s = mem_grow_slice(a, s, s.cap);  // big jump
     testing_want_true(t, s.cap >= 2 * 100);
     mem_delete_slice(a, s);

@@ -89,9 +89,9 @@ typedef struct so_string {
 // so_str creates a string from a string literal.
 #define so_str(lit) ((so_string){(const so_byte*)("" lit), sizeof("" lit) - 1})
 
-// so_string_from_cstr creates a string from a NUL-terminated C string.
+// so_make_string creates a string from a NUL-terminated C string.
 // The result is a view of the original string.
-static inline so_string so_string_from_cstr(const char* s) {
+static inline so_string so_make_string(const char* s) {
 #if __STDC_HOSTED__
     so_int n = (so_int)strlen(s);
 #else
@@ -130,18 +130,18 @@ so_define_slice(so_bytes, so_byte);
 // so_strings is a slice of strings.
 so_define_slice(so_strings, so_string);
 
-// so_string_from_bytes returns the bytes of b as a string.
+// so_bytes_string returns the bytes of b as a string.
 // The result is a view of the original bytes.
-static inline so_string so_string_from_bytes(so_bytes b) {
+static inline so_string so_bytes_string(so_bytes b) {
     return (so_string){b.data, b.len};
 }
 
 // The macros below work on any slice type (any struct with data, len, and cap
 // fields). None of them allocates.
 
-// so_slice_from_array returns a slice of type T that views the whole array arr
+// so_make_slice returns a slice of type T that views the whole array arr
 // (len = cap = number of elements), like Go's arr[:].
-#define so_slice_from_array(T, arr) ((T){.data = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
+#define so_make_slice(T, arr) ((T){.data = (arr), .len = so_countof(arr), .cap = so_countof(arr)})
 
 // so_at returns the element s[i] of a slice or string. It panics if i is out
 // of range (SO_NO_ASSERT removes the check). The result is an lvalue, so

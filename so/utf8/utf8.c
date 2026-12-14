@@ -324,21 +324,21 @@ bool utf8_valid_rune(so_rune r) {
 // because the functions are read-only.
 
 bool utf8_full_rune(so_bytes p) {
-    return utf8_full_rune_in_string(so_string_from_bytes(p));
+    return utf8_full_rune_in_string(so_bytes_string(p));
 }
 
 so_rune utf8_decode_rune(so_bytes p, so_int* size) {
-    return utf8_decode_rune_in_string(so_string_from_bytes(p), size);
+    return utf8_decode_rune_in_string(so_bytes_string(p), size);
 }
 
 so_rune utf8_decode_last_rune(so_bytes p, so_int* size) {
-    return utf8_decode_last_rune_in_string(so_string_from_bytes(p), size);
+    return utf8_decode_last_rune_in_string(so_bytes_string(p), size);
 }
 
 so_int utf8_rune_count(so_bytes p) {
-    return utf8_rune_count_in_string(so_string_from_bytes(p));
+    return utf8_rune_count_in_string(so_bytes_string(p));
 }
 
 bool utf8_valid(so_bytes p) {
-    return utf8_valid_string(so_string_from_bytes(p));
+    return utf8_valid_string(so_bytes_string(p));
 }

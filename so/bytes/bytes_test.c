@@ -12,7 +12,7 @@ static so_bytes b(so_string s) {
 }
 
 // want_bytes checks that got holds the same bytes as want.
-#define want_bytes(t, got, want) testing_want_equal(t, so_string_from_bytes(got), want)
+#define want_bytes(t, got, want) testing_want_equal(t, so_bytes_string(got), want)
 
 typedef struct {
     so_string a, b;

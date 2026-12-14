@@ -1465,5 +1465,5 @@ so_bytes strconv_append_float(so_bytes dst, double f, char fmt, so_int prec, so_
 }
 
 so_string strconv_format_float(so_bytes dst, double f, char fmt, so_int prec, so_int bit_size) {
-    return so_string_from_bytes(strconv_append_float(so_slice(dst, 0, 0), f, fmt, prec, bit_size));
+    return so_bytes_string(strconv_append_float(so_slice(dst, 0, 0), f, fmt, prec, bit_size));
 }

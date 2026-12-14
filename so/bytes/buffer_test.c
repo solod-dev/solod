@@ -13,7 +13,7 @@ static so_bytes data(so_int lo, so_int hi) {
     if (test_data[0] == 0) {
         for (so_int i = 0; i < n_data; i++) test_data[i] = (so_byte)('a' + i % 26);
     }
-    return so_slice(so_slice_from_array(so_bytes, test_data), lo, hi);
+    return so_slice(so_make_slice(so_bytes, test_data), lo, hi);
 }
 
 // check checks that the buffer holds exactly s.
@@ -35,7 +35,7 @@ static so_int fill(testing_t* t, bytes_buffer* b, so_bytes want, so_int lo, so_i
         if (n % 2 == 0) {
             bytes_buffer_write(b, fus);
         } else {
-            bytes_buffer_write_string(b, so_string_from_bytes(fus));
+            bytes_buffer_write_string(b, so_bytes_string(fus));
         }
         memcpy(want.data + hi, fus.data, (size_t)fus.len);
         hi += fus.len;
@@ -242,7 +242,7 @@ static so_error err_test = errors_new("test error");
 
 static void test_read_from(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_string src = so_string_from_bytes(data(0, n_data));
+    so_string src = so_bytes_string(data(0, n_data));
     so_int steps[] = {1, 7, 512, 513, 4096, n_data};
     for (so_int i = 0; i < so_countof(steps); i++) {
         testing_row(t, i);
@@ -380,7 +380,7 @@ static void test_rune_io(testing_t* t) {
     bytes_buffer b = bytes_new_buffer(a);
     so_int n = 0;
     for (so_rune r = 0; r < n_rune; r++) {
-        n += utf8_encode_rune(so_slice(so_slice_from_array(so_bytes, want), n, utf8_utf_max * n_rune), r);
+        n += utf8_encode_rune(so_slice(so_make_slice(so_bytes, want), n, utf8_utf_max * n_rune), r);
         bytes_buffer_write_rune(&b, r);
         testing_want_equal(t, bytes_buffer_len(&b), n);
     }
@@ -459,7 +459,7 @@ static void test_grow(testing_t* t) {
             for (so_int i = 0; i < start_len; i++) bytes_buffer_write_byte(&b, 'x');
             // Reading moves the offset, which is good to test.
             so_int read = 0;
-            bytes_buffer_read(&b, so_slice_from_array(so_bytes, tmp), &read);
+            bytes_buffer_read(&b, so_make_slice(so_bytes, tmp), &read);
             bytes_buffer_grow(&b, grow_len);
             testing_want_true(t, bytes_buffer_available(&b) >= grow_len);
             // Writing after grow doesn't reallocate.
@@ -508,9 +508,9 @@ static void test_read_empty(testing_t* t) {
     testing_want_equal(t, bytes_buffer_read(&b, (so_bytes){0}, &n), (so_error*)NULL);
     testing_want_equal(t, n, 0);
     so_byte tmp[1];
-    testing_want_equal(t, bytes_buffer_read(&b, so_slice_from_array(so_bytes, tmp), &n), &io_eof);
+    testing_want_equal(t, bytes_buffer_read(&b, so_make_slice(so_bytes, tmp), &n), &io_eof);
     testing_want_equal(t, n, 0);
-    testing_want_equal(t, bytes_buffer_read(&b, so_slice_from_array(so_bytes, tmp), NULL), &io_eof);
+    testing_want_equal(t, bytes_buffer_read(&b, so_make_slice(so_bytes, tmp), NULL), &io_eof);
 }
 
 static void test_growth(testing_t* t) {
@@ -518,7 +518,7 @@ static void test_growth(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     bytes_buffer b = bytes_new_buffer(a);
     so_byte buf[1024] = {0};
-    so_bytes p = so_slice_from_array(so_bytes, buf);
+    so_bytes p = so_make_slice(so_bytes, buf);
     bytes_buffer_write(&b, so_slice(p, 0, 1));
     so_int cap0 = 0;
     for (so_int i = 0; i < 5 << 10; i++) {
@@ -540,11 +540,11 @@ static void test_adapters(testing_t* t) {
     testing_want_equal(t, n, 5);
     io_reader r = bytes_buffer_as_reader(&b);
     so_byte tmp[3];
-    so_bytes p = so_slice_from_array(so_bytes, tmp);
+    so_bytes p = so_make_slice(so_bytes, tmp);
     testing_want_equal(t, io_reader_read(r, p, &n), (so_error*)NULL);
-    testing_want_equal(t, so_string_from_bytes(so_slice(p, 0, n)), so_str("hel"));
+    testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), so_str("hel"));
     testing_want_equal(t, io_reader_read(r, p, &n), (so_error*)NULL);
-    testing_want_equal(t, so_string_from_bytes(so_slice(p, 0, n)), so_str("lo"));
+    testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), so_str("lo"));
     testing_want_equal(t, io_reader_read(r, p, &n), &io_eof);
     testing_want_equal(t, n, 0);
     bytes_buffer_free(&b);

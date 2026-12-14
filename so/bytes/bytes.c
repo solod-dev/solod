@@ -6,7 +6,7 @@
 
 // str views b as a string.
 static inline so_string str(so_bytes b) {
-    return so_string_from_bytes(b);
+    return so_bytes_string(b);
 }
 
 // --- Comparison ---

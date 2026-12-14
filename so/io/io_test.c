@@ -41,7 +41,7 @@ static void test_write_string(testing_t* t) {
     testing_want_equal(t, cw.last.len, 5);
 
     so_byte buf[] = {'a', 'b'};
-    testing_want_equal(t, io_writer_write(w, so_slice_from_array(so_bytes, buf), NULL), NULL);
+    testing_want_equal(t, io_writer_write(w, so_make_slice(so_bytes, buf), NULL), NULL);
     testing_want_equal(t, cw.calls, 2);
     testing_want_equal(t, cw.last.len, 2);
 }
