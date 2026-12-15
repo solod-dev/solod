@@ -136,6 +136,12 @@ static inline so_string so_bytes_string(so_bytes b) {
     return (so_string){b.data, b.len};
 }
 
+// so_string_bytes returns the bytes of s as a byte slice.
+// The result is a view of the original bytes.
+static inline so_bytes so_string_bytes(so_string s) {
+    return (so_bytes){(so_byte*)s.data, s.len, s.len};
+}
+
 // The macros below work on any slice type (any struct with data, len, and cap
 // fields). None of them allocates.
 

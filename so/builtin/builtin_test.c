@@ -12,6 +12,10 @@ static void test_string(testing_t* t) {
     testing_want_true(t, !so_string_eq(so_str("ab"), so_str("ac")));
     testing_want_panic(t, so_string_slice(s, 2, 7));
     testing_want_panic(t, so_string_slice(s, 3, 2));
+    so_bytes b = so_string_bytes(s);
+    testing_want_equal(t, b.len, 6);
+    testing_want_equal(t, b.data[0], 'h');
+    testing_want_equal(t, b.data[5], 'o');
 }
 
 static void test_countof(testing_t* t) {
