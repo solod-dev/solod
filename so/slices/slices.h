@@ -1,18 +1,66 @@
 // Package slices provides functions for slices of any type.
 // Ported from Go's slices.
 //
-// The functions are macros that take any slice type (a struct with data, len,
-// and cap fields, see so_define_slice) and evaluate their arguments once.
-// The work is done by untyped functions that take the elements' address,
-// count, and size.
+// The functions are macros that take any slice type and evaluate their
+// arguments once. The work is done by untyped functions that take the
+// elements' address, count, and size.
 //
 // Functions without the _func suffix need an ordered element type (see the
 // cmp package); other types are a compile error. Functions with the _func
 // suffix take a cmp_func that compares two elements by pointer.
+//
+// slices_clone, slices_append, and slices_extend allocate with a
+// mem_allocator. Free their results with mem_delete_slice.
 #pragma once
 
 #include "so/builtin/builtin.h"
 #include "so/cmp/cmp.h"
+#include "so/mem/mem.h"
+
+// --- Allocating ---
+
+// slices_clone returns a shallow copy of the slice. A nil slice clones to
+// nil; any other slice clones to a new slice with cap equal to len.
+// The returned slice is allocated; the caller owns it.
+#define slices_clone(a, s) ({                                                          \
+    mem_allocator* so__a = (a);                                                        \
+    __auto_type so__cs = (s);                                                          \
+    __typeof__(so__cs) so__c = {0};                                                    \
+    if (so__cs.data != NULL) {                                                         \
+        so__c = mem_make_slice(so__a, __typeof__(so__cs), so__cs.len, so__cs.len);     \
+        if (so__cs.len > 0) {                                                          \
+            memcpy(so__c.data, so__cs.data, (size_t)so__cs.len * sizeof(*so__c.data)); \
+        }                                                                              \
+    }                                                                                  \
+    so__c;                                                                             \
+})
+
+// slices_append appends the values to s and returns the extended slice, like
+// Go's append(s, values...). If s lacks capacity, it is grown by a, which
+// frees the old backing array, so s must be nil or allocated by a. The values
+// are copied before growing, so they may refer to elements of s.
+// The returned slice is allocated; the caller owns it.
+#define slices_append(a, s, ...) ({                             \
+    mem_allocator* so__a = (a);                                 \
+    __auto_type so__as = (s);                                   \
+    __typeof__(*so__as.data) so__av[] = {__VA_ARGS__};          \
+    so__as = mem_grow_slice(so__a, so__as, so_countof(so__av)); \
+    memcpy(so__as.data + so__as.len, so__av, sizeof(so__av));   \
+    so__as.len += so_countof(so__av);                           \
+    so__as;                                                     \
+})
+
+// slices_extend appends the elements of slice (or string) v to s and returns
+// the extended slice, like Go's append(s, v...). If s lacks capacity, it is
+// grown by a, which frees the old backing array, so s must be nil or
+// allocated by a, and v must not point into the backing array of s.
+// The returned slice is allocated; the caller owns it.
+#define slices_extend(a, s, v) ({                                 \
+    mem_allocator* so__a = (a);                                   \
+    __auto_type so__es = (s);                                     \
+    __auto_type so__ev = (v);                                     \
+    so_extend(mem_grow_slice(so__a, so__es, so__ev.len), so__ev); \
+})
 
 // --- Searching and comparing ---
 

@@ -84,7 +84,31 @@ static void example_equal(testing_t* t) {
     testing_want_true(t, slices_equal(nil, ((ints){a, 0, 0})));
 }
 
+static void example_append(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+
+    // Append grows the slice as needed, starting from nil.
+    ints s = {0};
+    s = slices_append(a, s, 1, 2);
+    s = slices_append(a, s, 3);
+
+    // Extend appends another slice.
+    int more[] = {4, 5};
+    s = slices_extend(a, s, so_make_slice(ints, more));
+    testing_want_equal(t, s.len, 5);
+    testing_want_equal(t, s.data[4], 5);
+
+    // Clone makes an independent copy.
+    ints c = slices_clone(a, s);
+    c.data[0] = 100;
+    testing_want_equal(t, s.data[0], 1);
+
+    mem_delete_slice(a, c);
+    mem_delete_slice(a, s);
+}
+
 static const testing_test tests[] = {
+    {"append", example_append},
     {"index", example_index},
     {"equal", example_equal},
     {"sort", example_sort},

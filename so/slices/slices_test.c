@@ -122,6 +122,120 @@ static void test_eval_once(testing_t* t) {
     testing_want_true(t, p == ss + 2);
 }
 
+// --- Allocating ---
+
+static void test_clone(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    int vals[] = {1, 2, 3, 4};
+    ints s = {vals, 3, 4};
+    ints c = slices_clone(a, s);
+    testing_want_true(t, c.data != vals);
+    testing_want_equal(t, c.len, 3);
+    testing_want_equal(t, c.cap, 3);
+    testing_want_true(t, slices_equal(c, s));
+    c.data[0] = 9;
+    testing_want_equal(t, vals[0], 1);
+    mem_delete_slice(a, c);
+
+    // nil clones to nil, empty to empty.
+    ints nil = {0};
+    c = slices_clone(a, nil);
+    testing_want_true(t, c.data == NULL);
+    c = slices_clone(a, ((ints){vals, 0, 4}));
+    testing_want_true(t, c.data != NULL);
+    testing_want_equal(t, c.len, 0);
+    mem_delete_slice(a, c);
+
+    so_string strs[] = {so_str("a"), so_str("bc")};
+    so_strings ss = slices_clone(a, so_make_slice(so_strings, strs));
+    testing_want_true(t, slices_equal(ss, so_make_slice(so_strings, strs)));
+    mem_delete_slice(a, ss);
+}
+
+static void test_append(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    ints s = {0};
+    for (int i = 0; i < 1000; i++) {
+        s = slices_append(a, s, i, -i);
+    }
+    testing_want_equal(t, s.len, 2000);
+    testing_want_true(t, s.cap >= 2000);
+    for (int i = 0; i < 1000; i++) {
+        testing_row(t, i);
+        if (!testing_want_equal(t, s.data[2 * i], i)) break;
+        if (!testing_want_equal(t, s.data[2 * i + 1], -i)) break;
+    }
+    mem_delete_slice(a, s);
+
+    // Values may refer to s even when it has to grow.
+    s = (ints){0};
+    s = slices_append(a, s, 7);
+    for (int i = 0; i < 20; i++) {
+        s = slices_append(a, s, s.data[s.len - 1] + 1);
+    }
+    s = slices_append(a, s, s.data[0], s.data[s.len - 1]);
+    testing_want_equal(t, s.len, 23);
+    testing_want_equal(t, s.data[20], 27);
+    testing_want_equal(t, s.data[21], 7);
+    testing_want_equal(t, s.data[22], 27);
+    mem_delete_slice(a, s);
+
+    // No allocation when s has room.
+    int buf[4] = {1};
+    ints b = {buf, 1, 4};
+    b = slices_append(a, b, 2, 3);
+    testing_want_true(t, b.data == buf);
+    testing_want_equal(t, b.len, 3);
+    testing_want_equal(t, buf[2], 3);
+}
+
+static void test_extend(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    int vals[] = {1, 2, 3};
+    ints v = so_make_slice(ints, vals);
+    ints s = {0};
+    for (int i = 0; i < 100; i++) {
+        s = slices_extend(a, s, v);
+    }
+    testing_want_equal(t, s.len, 300);
+    testing_want_equal(t, s.data[0], 1);
+    testing_want_equal(t, s.data[298], 2);
+    testing_want_equal(t, s.data[299], 3);
+
+    // Extending by an empty or nil slice changes nothing.
+    ints old = s;
+    s = slices_extend(a, s, ((ints){0}));
+    testing_want_true(t, s.data == old.data && s.len == old.len);
+    mem_delete_slice(a, s);
+
+    // A string extends a byte slice.
+    so_bytes b = {0};
+    b = slices_extend(a, b, so_str("hello, "));
+    b = slices_extend(a, b, so_str("world"));
+    testing_want_equal(t, so_bytes_string(b), so_str("hello, world"));
+    b = slices_append(a, b, '!');
+    testing_want_equal(t, so_bytes_string(b), so_str("hello, world!"));
+    mem_delete_slice(a, b);
+}
+
+static void test_alloc_eval_once(testing_t* t) {
+    mem_allocator* allocs[] = {testing_allocator(t), testing_allocator(t)};
+    mem_allocator** ap = allocs;
+    int vals[] = {1, 2};
+    ints ss[] = {so_make_slice(ints, vals), so_make_slice(ints, vals)};
+    ints* p = ss;
+    ints c = slices_clone(*ap++, *p++);
+    testing_want_true(t, ap == allocs + 1 && p == ss + 1);
+    int v = 3;
+    c = slices_append(*ap++, c, v++);
+    testing_want_true(t, ap == allocs + 2 && v == 4);
+    ap = allocs;
+    c = slices_extend(*ap++, c, *p++);
+    testing_want_true(t, ap == allocs + 1 && p == ss + 2);
+    testing_want_true(t, slices_equal(c, ((ints){(int[]){1, 2, 3, 1, 2}, 5, 5})));
+    mem_delete_slice(allocs[0], c);
+}
+
 static const testing_test tests[] = {
     {"equal", test_equal},
     {"equal_floats", test_equal_floats},
@@ -129,6 +243,10 @@ static const testing_test tests[] = {
     {"index_floats", test_index_floats},
     {"types", test_types},
     {"eval_once", test_eval_once},
+    {"clone", test_clone},
+    {"append", test_append},
+    {"extend", test_extend},
+    {"alloc_eval_once", test_alloc_eval_once},
 };
 
 const testing_suite slices_tests = {"slices", tests, so_countof(tests)};
