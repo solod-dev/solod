@@ -67,6 +67,7 @@ vectors:
 	cd gen && go run ./bits ../so/bits/testdata
 	cd gen && go run ./bytes ../so/bytes/testdata
 	cd gen && go run ./cmp ../so/cmp/testdata
+	cd gen && go run ./slices ../so/slices/testdata
 	cd gen && go run ./strconv ../so/strconv
 	cd gen && go run ./strings ../so/strings/testdata
 	cd gen && go run ./time ../so/time/testdata
