@@ -97,7 +97,7 @@ so_error* strings_reader_unread_rune(strings_reader* r) {
     return NULL;
 }
 
-so_error* strings_reader_seek(strings_reader* r, int64_t offset, int whence, int64_t* abs) {
+so_error* strings_reader_seek(strings_reader* r, int64_t offset, so_int whence, int64_t* abs) {
     r->prev_rune = -1;
     int64_t base;
     switch (whence) {

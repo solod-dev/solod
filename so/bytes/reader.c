@@ -47,7 +47,7 @@ so_error* bytes_reader_unread_rune(bytes_reader* r) {
     return strings_reader_unread_rune(&r->r);
 }
 
-so_error* bytes_reader_seek(bytes_reader* r, int64_t offset, int whence, int64_t* abs) {
+so_error* bytes_reader_seek(bytes_reader* r, int64_t offset, so_int whence, int64_t* abs) {
     return strings_reader_seek(&r->r, offset, whence, abs);
 }
 

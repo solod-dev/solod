@@ -21,6 +21,8 @@ extern const testing_suite strings_tests;
 extern const testing_suite strings_builder_tests;
 extern const testing_suite strings_reader_tests;
 extern const testing_suite strings_examples;
+extern const testing_suite time_tests;
+extern const testing_suite time_examples;
 extern const testing_suite utf8_tests;
 extern const testing_suite utf8_examples;
 
@@ -44,6 +46,8 @@ int main(int argc, char** argv) {
         strings_builder_tests,
         strings_reader_tests,
         strings_examples,
+        time_tests,
+        time_examples,
         unicode_tests,
         unicode_examples,
         utf8_tests,

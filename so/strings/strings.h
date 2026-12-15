@@ -364,7 +364,7 @@ so_error* strings_reader_unread_rune(strings_reader* r);
 // io_err_whence for an unknown whence and io_err_offset if the new offset
 // would be negative. Seeking past the end is allowed: reads then return
 // io_eof.
-so_error* strings_reader_seek(strings_reader* r, int64_t offset, int whence, int64_t* abs);
+so_error* strings_reader_seek(strings_reader* r, int64_t offset, so_int whence, int64_t* abs);
 
 // strings_reader_write_to writes the unread portion of the string to w until
 // there's no more data or an error occurs, and stores the number of bytes

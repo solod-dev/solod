@@ -24,7 +24,7 @@ Built-ins (`so/builtin/builtin.h`) use `so` as name prefix: `so_string`, `so_app
 
 ## Built-in types
 
-The library uses a signed, pointer-sized integer (`so_int`) for all lengths and indices. There is also `so_uint` (an alias for `size_t`), `so_byte` (`uint8_t`), and `so_rune` (`int32_t`). Other than that, the library uses regular C number types.
+The library uses a signed, pointer-sized integer (`so_int`) wherever Go uses `int` (including lengths and indices). Where Go uses a fixed-width type, the library uses the matching `<stdint.h>` type. There is also `so_uint` (an alias for `size_t`), `so_byte` (`uint8_t`), and `so_rune` (`int32_t`).
 
 The library defines two composite built-in types: `so_string` (a read-only view) and `so_bytes` (a byte slice):
 
