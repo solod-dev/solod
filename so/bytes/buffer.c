@@ -222,7 +222,7 @@ static so_error* buffer_read(void* self, so_bytes p, so_int* n) {
 }
 
 io_reader bytes_buffer_as_reader(bytes_buffer* b) {
-    return (io_reader){.read = buffer_read, .self = b};
+    return (io_reader){.self = b, .read = buffer_read};
 }
 
 static so_error* buffer_write(void* self, so_bytes p, so_int* n) {
@@ -232,5 +232,5 @@ static so_error* buffer_write(void* self, so_bytes p, so_int* n) {
 }
 
 io_writer bytes_buffer_as_writer(bytes_buffer* b) {
-    return (io_writer){.write = buffer_write, .self = b};
+    return (io_writer){.self = b, .write = buffer_write};
 }

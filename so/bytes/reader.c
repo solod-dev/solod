@@ -60,5 +60,5 @@ static so_error* reader_read(void* self, so_bytes p, so_int* n) {
 }
 
 io_reader bytes_reader_as_reader(bytes_reader* r) {
-    return (io_reader){.read = reader_read, .self = r};
+    return (io_reader){.self = r, .read = reader_read};
 }

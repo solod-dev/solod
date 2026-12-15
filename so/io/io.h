@@ -1,7 +1,7 @@
 // Package io provides basic interfaces to I/O primitives. Ported from Go's
 // io, with only the parts other packages need so far.
 //
-// An interface is a struct of method pointers plus self, passed by value.
+// An interface is a struct of self plus method pointers, passed by value.
 // Call its methods through the wrappers (io_reader_read). They accept NULL
 // out-params and pass them to the underlying methods as non-NULL, so
 // implementations don't have to check for NULL.
@@ -43,8 +43,8 @@ extern so_error io_err_whence;
 // the input it returns io_eof, possibly together with n > 0. Implementations
 // must not retain p.
 typedef struct io_reader {
-    so_error* (*read)(void* self, so_bytes p, so_int* n);
     void* self;
+    so_error* (*read)(void* self, so_bytes p, so_int* n);
 } io_reader;
 
 // io_reader_read calls r's read method. n may be NULL.
@@ -58,8 +58,8 @@ so_error* io_reader_read(io_reader r, so_bytes p, so_int* n);
 // It must not modify the slice data, even temporarily. Implementations must
 // not retain p.
 typedef struct io_writer {
-    so_error* (*write)(void* self, so_bytes p, so_int* n);
     void* self;
+    so_error* (*write)(void* self, so_bytes p, so_int* n);
 } io_writer;
 
 // io_writer_write calls w's write method. n may be NULL.

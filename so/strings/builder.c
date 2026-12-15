@@ -103,5 +103,5 @@ static so_error* builder_write(void* self, so_bytes p, so_int* n) {
 }
 
 io_writer strings_builder_as_writer(strings_builder* b) {
-    return (io_writer){.write = builder_write, .self = b};
+    return (io_writer){.self = b, .write = builder_write};
 }

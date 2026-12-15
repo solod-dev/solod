@@ -27,7 +27,7 @@ static so_error* repeat_reader_read(void* self, so_bytes p, so_int* n) {
 static void example_reader(testing_t* t) {
     // Wrap a custom type in the io_reader interface.
     repeat_reader rr = {'z', 5};
-    io_reader r = {repeat_reader_read, &rr};
+    io_reader r = {.self = &rr, .read = repeat_reader_read};
 
     // Read first three bytes through the interface.
     so_byte abuf[3];
@@ -67,7 +67,7 @@ static so_error* counter_write(void* self, so_bytes p, so_int* n) {
 static void example_writer(testing_t* t) {
     // Wrap a custom type in the io_writer interface.
     counter c = {0};
-    io_writer w = {counter_write, &c};
+    io_writer w = {.self = &c, .write = counter_write};
 
     // Write bytes through the interface (n may be NULL).
     so_error* err = io_writer_write(w, so_string_bytes(so_str("hello")), NULL);

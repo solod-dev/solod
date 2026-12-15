@@ -66,12 +66,12 @@ if (err == &io_eof) { ... }
 
 ## Interfaces
 
-An interface is a struct of method pointers plus `self`:
+An interface is a struct of `self` plus method pointers:
 
 ```c
 typedef struct {
-    so_error* (*read)(void* self, so_bytes p, so_int* n);
     void* self;
+    so_error* (*read)(void* self, so_bytes p, so_int* n);
 } io_reader;
 ```
 

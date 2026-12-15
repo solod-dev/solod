@@ -80,7 +80,12 @@ static void example_allocator(testing_t* t) {
     // Implement the allocator interface with a custom type.
     _Alignas(16) so_byte abuf[64];
     bump b = {abuf, sizeof(abuf), 0};
-    mem_allocator a = {bump_alloc, bump_realloc, bump_free, &b};
+    mem_allocator a = {
+        .self = &b,
+        .alloc = bump_alloc,
+        .realloc = bump_realloc,
+        .free = bump_free,
+    };
 
     // Use it like any other allocator.
     point* p = mem_new(&a, point);

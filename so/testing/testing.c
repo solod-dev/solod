@@ -335,10 +335,10 @@ static bool run_test(testing_t* t, const char* suite, const testing_test* test, 
         .row = -1,
     };
     t->alloc = (mem_allocator){
+        .self = t,
         .alloc = track_alloc,
         .realloc = track_realloc,
         .free = track_free,
-        .self = t,
     };
 #if __STDC_HOSTED__
     current = t;

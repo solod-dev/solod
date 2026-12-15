@@ -22,7 +22,7 @@ static so_error* eof_read(void* self, so_bytes p, so_int* n) {
 }
 
 static void test_reader_read(testing_t* t) {
-    io_reader r = {eof_read, NULL};
+    io_reader r = {.self = NULL, .read = eof_read};
     so_int n = -1;
     testing_want_equal(t, io_reader_read(r, (so_bytes){0}, &n), &io_eof);
     testing_want_equal(t, n, 0);
@@ -31,7 +31,7 @@ static void test_reader_read(testing_t* t) {
 
 static void test_write_string(testing_t* t) {
     count_writer cw = {0};
-    io_writer w = {count_write, &cw};
+    io_writer w = {.self = &cw, .write = count_write};
     so_string s = so_str("hello");
     so_int n = -1;
     testing_want_equal(t, io_write_string(w, s, &n), NULL);

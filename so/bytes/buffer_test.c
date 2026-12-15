@@ -235,7 +235,7 @@ static so_error* step_read(void* self, so_bytes p, so_int* n) {
 }
 
 static io_reader as_reader(step_reader* r) {
-    return (io_reader){.read = step_read, .self = r};
+    return (io_reader){.self = r, .read = step_read};
 }
 
 static so_error err_test = errors_new("test error");
@@ -326,7 +326,7 @@ static so_error* limit_write(void* self, so_bytes p, so_int* n) {
 }
 
 static io_writer as_writer(limit_writer* w) {
-    return (io_writer){.write = limit_write, .self = w};
+    return (io_writer){.self = w, .write = limit_write};
 }
 
 static void test_write_to(testing_t* t) {

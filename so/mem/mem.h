@@ -22,10 +22,10 @@
 // out of memory. Callers pass back the same size and alignment that they
 // allocated with.
 typedef struct mem_allocator {
+    void* self;
     void* (*alloc)(void* self, so_int size, so_int align);
     void* (*realloc)(void* self, void* ptr, so_int old_size, so_int new_size, so_int align);
     void (*free)(void* self, void* ptr, so_int size, so_int align);
-    void* self;
 } mem_allocator;
 
 // mem_system is the system allocator: malloc and friends in a hosted build, and

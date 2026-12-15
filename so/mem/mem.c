@@ -109,10 +109,10 @@ static void system_free(void* self, void* ptr, so_int size, so_int align) {
 #endif  // __STDC_HOSTED__
 
 mem_allocator mem_system = {
+    .self = NULL,
     .alloc = system_alloc,
     .realloc = system_realloc,
     .free = system_free,
-    .self = NULL,
 };
 
 // --- Helpers ---

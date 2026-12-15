@@ -116,7 +116,7 @@ static so_error* limit_write(void* self, so_bytes p, so_int* n) {
 static void test_write_to_short(testing_t* t) {
     // A short write without an error is io_err_short_write.
     limit_writer lw = {3, NULL};
-    io_writer w = {limit_write, &lw};
+    io_writer w = {.self = &lw, .write = limit_write};
     strings_reader r = strings_new_reader(so_str("0123456789"));
     int64_t n = -1;
     testing_want_equal(t, strings_reader_write_to(&r, w, &n), &io_err_short_write);
@@ -189,7 +189,7 @@ static void test_zero(testing_t* t) {
 
     limit_writer lw = {0, NULL};
     int64_t wn = -1;
-    testing_want_equal(t, strings_reader_write_to(&z, (io_writer){limit_write, &lw}, &wn), NULL);
+    testing_want_equal(t, strings_reader_write_to(&z, (io_writer){.self = &lw, .write = limit_write}, &wn), NULL);
     testing_want_equal(t, wn, 0);
 }
 
@@ -269,7 +269,7 @@ static void test_unread_rune_after(testing_t* t) {
 
     strings_reader_read_rune(&r, NULL, NULL);
     limit_writer lw = {10, NULL};
-    strings_reader_write_to(&r, (io_writer){limit_write, &lw}, NULL);
+    strings_reader_write_to(&r, (io_writer){.self = &lw, .write = limit_write}, NULL);
     testing_want_equal(t, strings_reader_unread_rune(&r), &io_err_unread);
 
     // read_at doesn't touch the reader's state.
