@@ -1,6 +1,8 @@
 // The test runner for all packages.
 #include "so/testing/testing.h"
 
+extern const testing_suite binary_tests;
+extern const testing_suite binary_examples;
 extern const testing_suite builtin_tests;
 extern const testing_suite builtin_examples;
 extern const testing_suite bytes_tests;
@@ -33,6 +35,8 @@ extern const testing_suite utf8_examples;
 
 int main(int argc, char** argv) {
     const testing_suite suites[] = {
+        binary_tests,
+        binary_examples,
         bits_tests,
         bits_examples,
         builtin_tests,
