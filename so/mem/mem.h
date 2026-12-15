@@ -79,7 +79,7 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align);
     so_int so__n = (n);                                                           \
     so_assert(so__n >= 0, "mem_grow_slice: negative count");                      \
     if (so__s.cap - so__s.len < so__n) {                                          \
-        so_int so__cap = mem__grow_cap(so__s.cap, so__s.len + so__n);             \
+        so_int so__cap = mem__grow_cap(so__s.cap, so__s.len, so__n);              \
         so__s.data = mem_realloc((a), so__s.data,                                 \
                                  mem__slice_size(so__s.cap, sizeof(*so__s.data)), \
                                  mem__slice_size(so__cap, sizeof(*so__s.data)),   \
@@ -103,9 +103,10 @@ void mem_delete_string(mem_allocator* a, so_string s);
 
 // --- Internals used by the macros ---
 
-// mem__grow_cap returns the new capacity for a slice of capacity cap
-// that must hold at least need elements.
-so_int mem__grow_cap(so_int cap, so_int need);
+// mem__grow_cap returns the new capacity for a slice of capacity cap and
+// length len that must hold n more elements, using Go's growth formula.
+// It panics if len + n overflows.
+so_int mem__grow_cap(so_int cap, so_int len, so_int n);
 
 // mem__slice_size returns n * elem in bytes. It panics on overflow.
 so_int mem__slice_size(so_int n, so_uint elem);

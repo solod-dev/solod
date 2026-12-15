@@ -102,7 +102,58 @@ static void test_invalid(testing_t* t) {
     testing_want_panic(t, mem_make_slice(a, so_strings, 0, PTRDIFF_MAX / 2));
 }
 
+// The test vectors come from Go's runtime.nextslicecap (see gen/mem),
+// with a minimum capacity of 4.
+static const struct {
+    so_int cap, need, want;
+} grow_cases[] = {
+#if PTRDIFF_MAX == INT64_MAX
+#include "so/mem/testdata/grow64.inc"
+#else
+#include "so/mem/testdata/grow32.inc"
+#endif
+};
+
+static void test_grow_cap(testing_t* t) {
+    for (so_int i = 0; i < so_countof(grow_cases); i++) {
+        testing_row(t, i);
+        so_int cap = grow_cases[i].cap, need = grow_cases[i].need;
+        testing_want_equal(t, mem__grow_cap(cap, 0, need), grow_cases[i].want);
+        testing_want_equal(t, mem__grow_cap(cap, cap, need - cap), grow_cases[i].want);
+    }
+}
+
+static void test_grow_cap_overflow(testing_t* t) {
+    testing_want_panic(t, mem__grow_cap(10, PTRDIFF_MAX - 1, 2));
+    testing_want_equal(t, mem__grow_cap(10, PTRDIFF_MAX - 1, 1), PTRDIFF_MAX);
+}
+
+static void test_grow_sequence(testing_t* t) {
+    // Appending one by one follows the formula: 4, 8, 16, ... 512, then 832.
+    mem_allocator* a = testing_allocator(t);
+    so_bytes b = {0};
+    so_int caps[16], ncaps = 0, last = -1;
+    for (int i = 0; i < 600; i++) {
+        b = mem_grow_slice(a, b, 1);
+        b = so_append(b, (so_byte)i);
+        if (b.cap != last && ncaps < 16) caps[ncaps++] = last = b.cap;
+    }
+    so_int want[] = {4, 8, 16, 32, 64, 128, 256, 512, 832};
+    testing_want_equal(t, ncaps, so_countof(want));
+    for (so_int i = 0; i < ncaps && i < so_countof(want); i++) {
+        testing_row(t, i);
+        testing_want_equal(t, caps[i], want[i]);
+    }
+    for (int i = 0; i < 600; i++) {
+        if (!testing_want_equal(t, b.data[i], (so_byte)i)) break;
+    }
+    mem_delete_slice(a, b);
+}
+
 static const testing_test tests[] = {
+    {"grow_cap", test_grow_cap},
+    {"grow_cap_overflow", test_grow_cap_overflow},
+    {"grow_sequence", test_grow_sequence},
     {"alloc", test_alloc},
     {"align", test_align},
     {"realloc", test_realloc},

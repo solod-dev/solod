@@ -159,9 +159,40 @@ void mem_delete_string(mem_allocator* a, so_string s) {
     mem_free(a, (void*)s.data, s.len, 1);
 }
 
-so_int mem__grow_cap(so_int cap, so_int need) {
-    so_int c = cap < 4 ? 4 : cap * 2;
-    return c < need ? need : c;
+// wrap_add adds like Go's int: on overflow, it wraps around.
+static so_int wrap_add(so_int a, so_int b) {
+    return (so_int)((so_uint)a + (so_uint)b);
+}
+
+// next_slice_cap returns the capacity for a slice of capacity old_cap that
+// must hold new_len elements. It is Go's runtime.nextslicecap: double small
+// slices, and grow large ones by a factor that goes from 2x down to 1.25x.
+static so_int next_slice_cap(so_int new_len, so_int old_cap) {
+    so_int newcap = old_cap;
+    so_int doublecap = wrap_add(newcap, newcap);
+    if (new_len > doublecap) return new_len;
+
+    const so_int threshold = 256;
+    if (old_cap < threshold) return doublecap;
+    for (;;) {
+        // Transition from growing 2x for small slices
+        // to growing 1.25x for large slices.
+        newcap = wrap_add(newcap, wrap_add(newcap, 3 * threshold) >> 2);
+        // Check newcap >= new_len and whether newcap overflowed:
+        // new_len > 0, so an overflowed newcap is larger as unsigned.
+        if ((so_uint)newcap >= (so_uint)new_len) break;
+    }
+    // Use the requested cap when the calculation overflowed.
+    if (newcap <= 0) return new_len;
+    return newcap;
+}
+
+so_int mem__grow_cap(so_int cap, so_int len, so_int n) {
+    if (n > PTRDIFF_MAX - len) so_panic("mem: slice too large");
+    // Go rounds the capacity up to a malloc size class. Allocators here
+    // have no size classes, so a minimum of 4 avoids tiny reallocations.
+    so_int c = next_slice_cap(len + n, cap);
+    return c < 4 ? 4 : c;
 }
 
 so_int mem__slice_size(so_int n, so_uint elem) {
