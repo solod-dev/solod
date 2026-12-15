@@ -113,12 +113,12 @@ static void test_nil_string(testing_t* t) {
 }
 
 // Each standard integer type compares with its own signedness and range.
-#define check_int_type(t, T, lo, hi)                              \
-    do {                                                          \
+#define check_int_type(t, T, lo, hi) \
+    do { \
         testing_want_equal(t, cmp_compare((T)(lo), (T)(hi)), -1); \
-        testing_want_equal(t, cmp_compare((T)(hi), (T)(lo)), 1);  \
-        testing_want_equal(t, cmp_compare((T)(hi), (T)(hi)), 0);  \
-        testing_want_equal(t, cmp_less((T)(lo), (T)(hi)), true);  \
+        testing_want_equal(t, cmp_compare((T)(hi), (T)(lo)), 1); \
+        testing_want_equal(t, cmp_compare((T)(hi), (T)(hi)), 0); \
+        testing_want_equal(t, cmp_less((T)(lo), (T)(hi)), true); \
     } while (0)
 
 static void test_int_types(testing_t* t) {

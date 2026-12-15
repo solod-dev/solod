@@ -23,22 +23,22 @@ typedef struct testing_t testing_t;
 
 // testing_want_equal reports a failure if got != want. It accepts integers, bools,
 // so_string, and so_error*. Any other type is a compile error.
-#define testing_want_equal(t, got, want)        \
-    _Generic((got),                             \
-        _Bool: testing__want_bool,              \
-        char: testing__want_int,                \
-        signed char: testing__want_int,         \
-        short: testing__want_int,               \
-        int: testing__want_int,                 \
-        long: testing__want_int,                \
-        long long: testing__want_int,           \
-        unsigned char: testing__want_uint,      \
-        unsigned short: testing__want_uint,     \
-        unsigned int: testing__want_uint,       \
-        unsigned long: testing__want_uint,      \
+#define testing_want_equal(t, got, want) \
+    _Generic((got), \
+        _Bool: testing__want_bool, \
+        char: testing__want_int, \
+        signed char: testing__want_int, \
+        short: testing__want_int, \
+        int: testing__want_int, \
+        long: testing__want_int, \
+        long long: testing__want_int, \
+        unsigned char: testing__want_uint, \
+        unsigned short: testing__want_uint, \
+        unsigned int: testing__want_uint, \
+        unsigned long: testing__want_uint, \
         unsigned long long: testing__want_uint, \
-        so_string: testing__want_string,        \
-        so_error*: testing__want_error)(        \
+        so_string: testing__want_string, \
+        so_error*: testing__want_error)( \
         (t), (got), (want), #got, __FILE__, __LINE__)
 
 // testing_want_true reports a failure if cond is false.
@@ -48,16 +48,16 @@ typedef struct testing_t testing_t;
 // Freestanding and SO_NO_ASSERT builds skip the check without evaluating
 // expr (most panics come from asserts, so expr would run unchecked).
 #if __STDC_HOSTED__ && !defined(SO_NO_ASSERT)
-#define testing_want_panic(t, expr) ({                                                    \
-    jmp_buf testing_want_panic__jb;                                                       \
-    volatile bool testing_want_panic__panicked = false;                                   \
-    testing__panic_enter((t), &testing_want_panic__jb);                                   \
-    if (setjmp(testing_want_panic__jb) == 0) {                                            \
-        (void)(expr);                                                                     \
-    } else {                                                                              \
-        testing_want_panic__panicked = true;                                              \
-    }                                                                                     \
-    testing__panic_leave(t);                                                              \
+#define testing_want_panic(t, expr) ({ \
+    jmp_buf testing_want_panic__jb; \
+    volatile bool testing_want_panic__panicked = false; \
+    testing__panic_enter((t), &testing_want_panic__jb); \
+    if (setjmp(testing_want_panic__jb) == 0) { \
+        (void)(expr); \
+    } else { \
+        testing_want_panic__panicked = true; \
+    } \
+    testing__panic_leave(t); \
     testing__want_panicked((t), testing_want_panic__panicked, #expr, __FILE__, __LINE__); \
 })
 #else

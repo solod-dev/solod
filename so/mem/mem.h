@@ -50,8 +50,8 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align);
 #define mem_new(a, T) ((T*)mem_alloc((a), sizeof(T), _Alignof(T)))
 
 // mem_delete frees a value allocated with mem_new.
-#define mem_delete(a, p) ({                                                            \
-    __auto_type mem_delete__p = (p);                                                   \
+#define mem_delete(a, p) ({ \
+    __auto_type mem_delete__p = (p); \
     mem_free((a), mem_delete__p, sizeof(*mem_delete__p), __alignof__(*mem_delete__p)); \
 })
 
@@ -59,41 +59,41 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align);
 
 // mem_make_slice allocates a zeroed slice of type T (a slice type, like so_bytes)
 // with the given length and capacity, like Go's make(T, len, cap).
-#define mem_make_slice(a, T, length, capacity) ({                                                                          \
-    so_int mem_make_slice__len = (length);                                                                                 \
-    so_int mem_make_slice__cap = (capacity);                                                                               \
+#define mem_make_slice(a, T, length, capacity) ({ \
+    so_int mem_make_slice__len = (length); \
+    so_int mem_make_slice__cap = (capacity); \
     so_assert(0 <= mem_make_slice__len && mem_make_slice__len <= mem_make_slice__cap, "mem_make_slice: len out of range"); \
-    T mem_make_slice__s = {0};                                                                                             \
-    mem_make_slice__s.data = mem_alloc((a), mem__slice_size(mem_make_slice__cap, sizeof(*mem_make_slice__s.data)),         \
-                                       __alignof__(*mem_make_slice__s.data));                                              \
-    mem_make_slice__s.len = mem_make_slice__len;                                                                           \
-    mem_make_slice__s.cap = mem_make_slice__cap;                                                                           \
-    mem_make_slice__s;                                                                                                     \
+    T mem_make_slice__s = {0}; \
+    mem_make_slice__s.data = mem_alloc((a), mem__slice_size(mem_make_slice__cap, sizeof(*mem_make_slice__s.data)), \
+                                       __alignof__(*mem_make_slice__s.data)); \
+    mem_make_slice__s.len = mem_make_slice__len; \
+    mem_make_slice__s.cap = mem_make_slice__cap; \
+    mem_make_slice__s; \
 })
 
 // mem_grow_slice returns s with capacity for at least n more elements,
 // reallocating if necessary. s must be empty (data NULL) or allocated by a.
 // When it has to reallocate, the old block is freed.
-#define mem_grow_slice(a, s, n) ({                                                                                    \
-    __auto_type mem_grow_slice__s = (s);                                                                              \
-    so_int mem_grow_slice__n = (n);                                                                                   \
-    so_assert(mem_grow_slice__n >= 0, "mem_grow_slice: negative count");                                              \
-    if (mem_grow_slice__s.cap - mem_grow_slice__s.len < mem_grow_slice__n) {                                          \
-        so_int mem_grow_slice__cap = mem__grow_cap(mem_grow_slice__s.cap, mem_grow_slice__s.len, mem_grow_slice__n);  \
-        mem_grow_slice__s.data = mem_realloc((a), mem_grow_slice__s.data,                                             \
+#define mem_grow_slice(a, s, n) ({ \
+    __auto_type mem_grow_slice__s = (s); \
+    so_int mem_grow_slice__n = (n); \
+    so_assert(mem_grow_slice__n >= 0, "mem_grow_slice: negative count"); \
+    if (mem_grow_slice__s.cap - mem_grow_slice__s.len < mem_grow_slice__n) { \
+        so_int mem_grow_slice__cap = mem__grow_cap(mem_grow_slice__s.cap, mem_grow_slice__s.len, mem_grow_slice__n); \
+        mem_grow_slice__s.data = mem_realloc((a), mem_grow_slice__s.data, \
                                              mem__slice_size(mem_grow_slice__s.cap, sizeof(*mem_grow_slice__s.data)), \
-                                             mem__slice_size(mem_grow_slice__cap, sizeof(*mem_grow_slice__s.data)),   \
-                                             __alignof__(*mem_grow_slice__s.data));                                   \
-        mem_grow_slice__s.cap = mem_grow_slice__cap;                                                                  \
-    }                                                                                                                 \
-    mem_grow_slice__s;                                                                                                \
+                                             mem__slice_size(mem_grow_slice__cap, sizeof(*mem_grow_slice__s.data)), \
+                                             __alignof__(*mem_grow_slice__s.data)); \
+        mem_grow_slice__s.cap = mem_grow_slice__cap; \
+    } \
+    mem_grow_slice__s; \
 })
 
 // mem_delete_slice frees the backing array of a slice allocated by a.
-#define mem_delete_slice(a, s) ({                                                                                        \
-    __auto_type mem_delete_slice__s = (s);                                                                               \
+#define mem_delete_slice(a, s) ({ \
+    __auto_type mem_delete_slice__s = (s); \
     mem_free((a), mem_delete_slice__s.data, mem__slice_size(mem_delete_slice__s.cap, sizeof(*mem_delete_slice__s.data)), \
-             __alignof__(*mem_delete_slice__s.data));                                                                    \
+             __alignof__(*mem_delete_slice__s.data)); \
 })
 
 // --- Strings ---

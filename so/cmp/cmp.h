@@ -20,21 +20,21 @@ typedef int (*cmp_func)(const void* a, const void* b);
 
 // cmp_func_for returns the cmp_func for the ordered type T. The function
 // returns -1, 0, or +1, like cmp_compare.
-#define cmp_func_for(T)                  \
-    _Generic((T){0},                     \
-        char: cmp__char,                 \
-        signed char: cmp__schar,         \
-        unsigned char: cmp__uchar,       \
-        short: cmp__short,               \
-        unsigned short: cmp__ushort,     \
-        int: cmp__int,                   \
-        unsigned int: cmp__uint,         \
-        long: cmp__long,                 \
-        unsigned long: cmp__ulong,       \
-        long long: cmp__llong,           \
+#define cmp_func_for(T) \
+    _Generic((T){0}, \
+        char: cmp__char, \
+        signed char: cmp__schar, \
+        unsigned char: cmp__uchar, \
+        short: cmp__short, \
+        unsigned short: cmp__ushort, \
+        int: cmp__int, \
+        unsigned int: cmp__uint, \
+        long: cmp__long, \
+        unsigned long: cmp__ulong, \
+        long long: cmp__llong, \
         unsigned long long: cmp__ullong, \
-        float: cmp__float,               \
-        double: cmp__double,             \
+        float: cmp__float, \
+        double: cmp__double, \
         so_string: cmp__string)
 
 // cmp_compare returns
@@ -45,9 +45,9 @@ typedef int (*cmp_func)(const void* a, const void* b);
 //
 // x must be of an ordered type. y is converted to the type of x, so
 // cmp_compare(s.len, 0) works. Each argument is evaluated once.
-#define cmp_compare(x, y) ({                                                    \
-    __auto_type cmp_compare__x = (x);                                           \
-    __typeof__(cmp_compare__x) cmp_compare__y = (y);                            \
+#define cmp_compare(x, y) ({ \
+    __auto_type cmp_compare__x = (x); \
+    __typeof__(cmp_compare__x) cmp_compare__y = (y); \
     cmp_func_for(__typeof__(cmp_compare__x))(&cmp_compare__x, &cmp_compare__y); \
 })
 
