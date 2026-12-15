@@ -14,6 +14,36 @@
 #include "so/builtin/builtin.h"
 #include "so/cmp/cmp.h"
 
+// --- Searching and comparing ---
+
+// slices_equal reports whether two slices are equal: the same length and all
+// elements equal. Empty and nil slices are considered equal. The element
+// types must be the same ordered type. Floating-point elements are compared
+// with ==, so NaNs are not equal to anything and -0.0 equals 0.0.
+#define slices_equal(s1, s2) ({                                            \
+    __auto_type so__s1 = (s1);                                             \
+    __auto_type so__s2 = (s2);                                             \
+    _Static_assert(__builtin_types_compatible_p(__typeof__(*so__s1.data),  \
+                                                __typeof__(*so__s2.data)), \
+                   "slices_equal: different element types");               \
+    slices__equal(so__s1.data, so__s1.len, so__s2.data, so__s2.len,        \
+                  (so_int)sizeof(*so__s1.data),                            \
+                  slices__eq_func_for(__typeof__(*so__s1.data)));          \
+})
+
+// slices_index returns the index of the first occurrence of v in a slice of
+// an ordered type, or -1 if not present. v is converted to the element type.
+// Floating-point elements are compared with ==, so a NaN is never found.
+#define slices_index(s, v) ({                                                 \
+    __auto_type so__s = (s);                                                  \
+    __typeof__(*so__s.data) so__v = (v);                                      \
+    slices__index(so__s.data, so__s.len, (so_int)sizeof(*so__s.data), &so__v, \
+                  slices__eq_func_for(__typeof__(*so__s.data)));              \
+})
+
+// slices_contains reports whether v is present in a slice of an ordered type.
+#define slices_contains(s, v) (slices_index(s, v) >= 0)
+
 // --- Sorting ---
 
 // slices_sort sorts a slice of an ordered type in ascending order.
@@ -97,6 +127,23 @@
 })
 
 // --- Internals used by the macros ---
+
+// slices__equal and slices__index compare elements with eq, which returns 0
+// for equal elements.
+bool slices__equal(const void* a, so_int alen, const void* b, so_int blen, so_int size,
+                   cmp_func eq);
+so_int slices__index(const void* data, so_int len, so_int size, const void* v, cmp_func eq);
+
+// Go's == on floats differs from cmp_compare: NaN is not equal to itself.
+// These return 0 when x == y, and 1 otherwise.
+int slices__eq_float(const void* a, const void* b);
+int slices__eq_double(const void* a, const void* b);
+
+#define slices__eq_func_for(T)     \
+    _Generic((T){0},               \
+        float: slices__eq_float,   \
+        double: slices__eq_double, \
+        default: cmp_func_for(T))
 
 void slices__sort(void* data, so_int len, so_int size, cmp_func cmp);
 void slices__sort_stable(void* data, so_int len, so_int size, cmp_func cmp);

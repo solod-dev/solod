@@ -66,7 +66,27 @@ static void example_min_max(testing_t* t) {
     testing_want_equal(t, slices_max_func(p, by_age).name, so_str("Alice"));
 }
 
+static void example_index(testing_t* t) {
+    so_string names[] = {so_str("Alice"), so_str("Bob"), so_str("Carol")};
+    so_strings s = so_make_slice(so_strings, names);
+    testing_want_equal(t, slices_index(s, so_str("Bob")), 1);
+    testing_want_equal(t, slices_index(s, so_str("Dave")), -1);
+    testing_want_true(t, slices_contains(s, so_str("Carol")));
+}
+
+static void example_equal(testing_t* t) {
+    int a[] = {1, 2, 3}, b[] = {1, 2, 3}, c[] = {1, 2};
+    testing_want_true(t, slices_equal(so_make_slice(ints, a), so_make_slice(ints, b)));
+    testing_want_true(t, !slices_equal(so_make_slice(ints, a), so_make_slice(ints, c)));
+
+    // Empty and nil slices are equal.
+    ints nil = {0};
+    testing_want_true(t, slices_equal(nil, ((ints){a, 0, 0})));
+}
+
 static const testing_test tests[] = {
+    {"index", example_index},
+    {"equal", example_equal},
     {"sort", example_sort},
     {"sort_func", example_sort_func},
     {"min_max", example_min_max},

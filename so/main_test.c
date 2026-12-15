@@ -17,6 +17,7 @@ extern const testing_suite bits_tests;
 extern const testing_suite bits_examples;
 extern const testing_suite unicode_tests;
 extern const testing_suite unicode_examples;
+extern const testing_suite slices_tests;
 extern const testing_suite slices_sort_tests;
 extern const testing_suite slices_examples;
 extern const testing_suite strconv_tests;
@@ -46,6 +47,7 @@ int main(int argc, char** argv) {
         io_examples,
         mem_tests,
         mem_examples,
+        slices_tests,
         slices_sort_tests,
         slices_examples,
         strconv_tests,
