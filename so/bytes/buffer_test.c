@@ -438,7 +438,7 @@ static void test_next(testing_t* t) {
                 so_bytes bb = bytes_buffer_next(&b, k);
                 so_int want = k < j - i ? k : j - i;
                 testing_want_equal(t, bb.len, want);
-                for (so_int l = 0; l < bb.len; l++) testing_want_equal(t, bb.data[l], l + i);
+                for (so_int l = 0; l < bb.len; l++) testing_want_equal(t, bb.data[l], (so_byte)(l + i));
                 testing_want_equal(t, bytes_buffer_len(&b), j - i - want);
             }
         }

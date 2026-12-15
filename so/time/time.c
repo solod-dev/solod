@@ -188,9 +188,9 @@ static uint64_t date_to_abs_days(int64_t year, so_int month, int64_t day) {
 
 // --- Internal helpers for format.c ---
 
-// time_civil returns the date and clock of t at its offset, with a year
+// time__civil returns the date and clock of t at its offset, with a year
 // that is exact for every time.
-void time_civil(time_time t, int64_t* year, so_int* month, so_int* day, so_int* hour, so_int* min, so_int* sec) {
+void time__civil(time_time t, int64_t* year, so_int* month, so_int* day, so_int* hour, so_int* min, so_int* sec) {
     uint64_t abs = abs_sec(t);
     abs_split s = split_days(abs / seconds_per_day);
     *year = split_year(s);
@@ -217,9 +217,9 @@ static void norm(int64_t* hi, int64_t* lo, int64_t base) {
     }
 }
 
-// time_from_civil is time_date with 64-bit fields.
-time_time time_from_civil(int64_t year, int64_t month, int64_t day, int64_t hour, int64_t min, int64_t sec,
-                          int64_t nsec, time_offset off) {
+// time__from_civil is time_date with 64-bit fields.
+time_time time__from_civil(int64_t year, int64_t month, int64_t day, int64_t hour, int64_t min, int64_t sec,
+                           int64_t nsec, time_offset off) {
     // Normalize month, overflowing into year.
     int64_t m = (int64_t)((uint64_t)month - 1);
     norm(&year, &m, 12);
@@ -260,7 +260,7 @@ time_time time_now(void) {
 
 time_time time_date(so_int year, time_month month, so_int day, so_int hour, so_int min, so_int sec, so_int nsec,
                     time_offset off) {
-    return time_from_civil(year, month, day, hour, min, sec, nsec, off);
+    return time__from_civil(year, month, day, hour, min, sec, nsec, off);
 }
 
 time_time time_unix(int64_t sec, int64_t nsec) {
@@ -465,12 +465,12 @@ time_duration time_until(time_time t) {
 time_time time_time_add_date(time_time t, so_int years, so_int months, so_int days) {
     int64_t year;
     so_int month, day, hour, min, s;
-    time_civil(t, &year, &month, &day, &hour, &min, &s);
+    time__civil(t, &year, &month, &day, &hour, &min, &s);
     // Like Go's int arithmetic, the sums wrap around on overflow.
     int64_t y = (int64_t)((uint64_t)year + (uint64_t)(int64_t)years);
     int64_t m = (int64_t)((uint64_t)(int64_t)month + (uint64_t)(int64_t)months);
     int64_t d = (int64_t)((uint64_t)(int64_t)day + (uint64_t)(int64_t)days);
-    return time_from_civil(y, m, d, hour, min, s, get_nsec(t), t.off);
+    return time__from_civil(y, m, d, hour, min, s, get_nsec(t), t.off);
 }
 
 // div returns the remainder of t divided by d, for d > 0.

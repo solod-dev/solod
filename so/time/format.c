@@ -11,10 +11,6 @@
 
 so_error time_err_parse = errors_new("time: cannot parse");
 
-void time_civil(time_time t, int64_t* year, so_int* month, so_int* day, so_int* hour, so_int* min, so_int* sec);  // in time.c
-time_time time_from_civil(int64_t year, int64_t month, int64_t day, int64_t hour, int64_t min, int64_t sec,
-                          int64_t nsec, time_offset off);  // in time.c
-
 // --- Layouts ---
 
 // layout describes one of the supported layouts: an optional date
@@ -69,7 +65,7 @@ so_string time_time_format(time_time t, so_bytes dst, so_string layout_str) {
     const layout* l = find_layout(layout_str);
     int64_t year;
     so_int month, day, hour, min, sec;
-    time_civil(t, &year, &month, &day, &hour, &min, &sec);
+    time__civil(t, &year, &month, &day, &hour, &min, &sec);
 
     so_byte buf[64];
     so_int n = 0;
@@ -262,6 +258,6 @@ so_error* time_parse(so_string layout_str, so_string value, time_time* out) {
         *out = (time_time){0};
         return &time_err_parse;
     }
-    *out = time_from_civil(y, month, day, hour, min, sec, nsec, off);
+    *out = time__from_civil(y, month, day, hour, min, sec, nsec, off);
     return NULL;
 }

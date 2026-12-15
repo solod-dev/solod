@@ -45,10 +45,10 @@ typedef int (*cmp_func)(const void* a, const void* b);
 //
 // x must be of an ordered type. y is converted to the type of x, so
 // cmp_compare(s.len, 0) works. Each argument is evaluated once.
-#define cmp_compare(x, y) ({                         \
-    __auto_type so__x = (x);                         \
-    __typeof__(so__x) so__y = (y);                   \
-    cmp_func_for(__typeof__(so__x))(&so__x, &so__y); \
+#define cmp_compare(x, y) ({                                                    \
+    __auto_type cmp_compare__x = (x);                                           \
+    __typeof__(cmp_compare__x) cmp_compare__y = (y);                            \
+    cmp_func_for(__typeof__(cmp_compare__x))(&cmp_compare__x, &cmp_compare__y); \
 })
 
 // cmp_less reports whether x is less than y. The rules for the arguments are

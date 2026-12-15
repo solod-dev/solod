@@ -48,17 +48,17 @@ typedef struct testing_t testing_t;
 // Freestanding and SO_NO_ASSERT builds skip the check without evaluating
 // expr (most panics come from asserts, so expr would run unchecked).
 #if __STDC_HOSTED__ && !defined(SO_NO_ASSERT)
-#define testing_want_panic(t, expr) ({                                    \
-    jmp_buf so__jb;                                                       \
-    volatile bool so__panicked = false;                                   \
-    testing__panic_enter((t), &so__jb);                                   \
-    if (setjmp(so__jb) == 0) {                                            \
-        (void)(expr);                                                     \
-    } else {                                                              \
-        so__panicked = true;                                              \
-    }                                                                     \
-    testing__panic_leave(t);                                              \
-    testing__want_panicked((t), so__panicked, #expr, __FILE__, __LINE__); \
+#define testing_want_panic(t, expr) ({                                                    \
+    jmp_buf testing_want_panic__jb;                                                       \
+    volatile bool testing_want_panic__panicked = false;                                   \
+    testing__panic_enter((t), &testing_want_panic__jb);                                   \
+    if (setjmp(testing_want_panic__jb) == 0) {                                            \
+        (void)(expr);                                                                     \
+    } else {                                                                              \
+        testing_want_panic__panicked = true;                                              \
+    }                                                                                     \
+    testing__panic_leave(t);                                                              \
+    testing__want_panicked((t), testing_want_panic__panicked, #expr, __FILE__, __LINE__); \
 })
 #else
 // sizeof type-checks expr without evaluating it.

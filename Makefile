@@ -8,7 +8,7 @@ SRC := $(filter-out %_test.c,$(wildcard so/*/*.c))
 TESTS := $(wildcard so/*/*_test.c) so/main_test.c
 OUT := build/$(mode)
 
-CFLAGS_CORE := -O2 -g -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -I.
+CFLAGS_CORE := -O2 -g -std=gnu11 -Wall -Wextra -Wshadow -Wconversion -Wmissing-prototypes -Werror -Wno-unused-parameter -I.
 SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 ARGS := $(if $(v),-v) $(run)
 

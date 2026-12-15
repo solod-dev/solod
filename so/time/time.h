@@ -406,3 +406,14 @@ int64_t so_time_mono(void);
 
 // so_time_sleep pauses for at least ns nanoseconds (ns > 0).
 void so_time_sleep(int64_t ns);
+
+// --- Internals shared between the package's files ---
+
+// time__civil returns the date and clock of t at its offset, with a year
+// that is exact for every time.
+void time__civil(time_time t, int64_t* year, so_int* month, so_int* day, so_int* hour, so_int* min,
+                 so_int* sec);
+
+// time__from_civil is time_date with 64-bit fields.
+time_time time__from_civil(int64_t year, int64_t month, int64_t day, int64_t hour, int64_t min,
+                           int64_t sec, int64_t nsec, time_offset off);

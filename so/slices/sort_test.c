@@ -145,20 +145,20 @@ static pair100 buf100[max_n];
 // and compares the hashes of the resulting ids with the case.
 #define check_pairs(t, c, keys, S, buf)                                       \
     do {                                                                      \
-        S s = {buf, (c)->n, (c)->n};                                          \
+        S ps = {buf, (c)->n, (c)->n};                                         \
         for (int stable = 0; stable < 2; stable++) {                          \
-            for (int i = 0; i < (c)->n; i++) {                                \
-                s.data[i].key = (keys)[i];                                    \
-                s.data[i].id = i;                                             \
+            for (int j = 0; j < (c)->n; j++) {                                \
+                ps.data[j].key = (keys)[j];                                   \
+                ps.data[j].id = j;                                            \
             }                                                                 \
             if (stable) {                                                     \
-                slices_sort_stable_func(s, compare_key);                      \
+                slices_sort_stable_func(ps, compare_key);                     \
             } else {                                                          \
-                slices_sort_func(s, compare_key);                             \
+                slices_sort_func(ps, compare_key);                            \
             }                                                                 \
-            testing_want_true(t, slices_is_sorted_func(s, compare_key));      \
+            testing_want_true(t, slices_is_sorted_func(ps, compare_key));     \
             fnv f = fnv_new();                                                \
-            for (int i = 0; i < (c)->n; i++) fnv_add(&f, s.data[i].id);       \
+            for (int j = 0; j < (c)->n; j++) fnv_add(&f, ps.data[j].id);      \
             testing_want_equal(t, f.h, stable ? (c)->stable : (c)->unstable); \
         }                                                                     \
     } while (0)

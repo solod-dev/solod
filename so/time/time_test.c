@@ -210,7 +210,9 @@ static void test_date(testing_t* t) {
             !fits(c->sec) || !fits(c->nsec)) {
             continue;
         }
-        time_time tm = time_date(c->year, c->month, c->day, c->hour, c->min, c->sec, c->nsec, c->off);
+        // The fields fit in so_int (checked above).
+        time_time tm = time_date((so_int)c->year, (time_month)c->month, (so_int)c->day, (so_int)c->hour,
+                                 (so_int)c->min, (so_int)c->sec, (so_int)c->nsec, c->off);
         want_unix(t, tm, c->unix_sec, c->unix_nsec);
         testing_want_equal(t, time_time_offset(tm), c->off);
     }
@@ -284,7 +286,7 @@ static void test_add_date(testing_t* t) {
             continue;
         }
         time_time a = time_time_in(time_unix(c->sec, c->nsec), c->off);
-        time_time b = time_time_add_date(a, c->years, c->months, c->days);
+        time_time b = time_time_add_date(a, (so_int)c->years, (so_int)c->months, (so_int)c->days);
         want_unix(t, b, c->want_sec, c->want_nsec);
         testing_want_equal(t, time_time_offset(b), c->off);
     }

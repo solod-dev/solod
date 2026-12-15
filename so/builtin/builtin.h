@@ -74,7 +74,7 @@ so_int so_write_out(const so_byte* buf, so_int len);
                   _Static_assert(!__builtin_types_compatible_p(               \
                                      __typeof__(arr), __typeof__(&(arr)[0])), \
                                  "so_countof: not an array");                 \
-                  int so__unused;                                             \
+                  int so_countof__unused;                                     \
               })))
 
 // --- Strings ---
@@ -152,52 +152,52 @@ static inline so_bytes so_string_bytes(so_string s) {
 // so_at returns the element s[i] of a slice or string. It panics if i is out
 // of range (SO_NO_ASSERT removes the check). The result is an lvalue, so
 // so_at(s, i) = v works for slices.
-#define so_at(s, i) (*({                                                     \
-    __auto_type so__s = (s);                                                 \
-    so_int so__i = (i);                                                      \
-    so_assert(0 <= so__i && so__i < so__s.len, "so_at: index out of range"); \
-    so__s.data + so__i;                                                      \
+#define so_at(s, i) (*({                                                              \
+    __auto_type so_at__s = (s);                                                       \
+    so_int so_at__i = (i);                                                            \
+    so_assert(0 <= so_at__i && so_at__i < so_at__s.len, "so_at: index out of range"); \
+    so_at__s.data + so_at__i;                                                         \
 }))
 
 // so_slice returns s[lo:hi]. The result keeps the capacity after lo.
 // It panics if the bounds are invalid.
-#define so_slice(s, lo, hi) ({                                         \
-    __auto_type so__s = (s);                                           \
-    so_int so__lo = (lo);                                              \
-    so_int so__hi = (hi);                                              \
-    so_assert(0 <= so__lo && so__lo <= so__hi && so__hi <= so__s.cap,  \
-              "so_slice: bounds out of range");                        \
-    if (so__lo != 0) so__s.data += so__lo; /* NULL + 0 is undefined */ \
-    so__s.len = so__hi - so__lo;                                       \
-    so__s.cap -= so__lo;                                               \
-    so__s;                                                             \
+#define so_slice(s, lo, hi) ({                                                                      \
+    __auto_type so_slice__s = (s);                                                                  \
+    so_int so_slice__lo = (lo);                                                                     \
+    so_int so_slice__hi = (hi);                                                                     \
+    so_assert(0 <= so_slice__lo && so_slice__lo <= so_slice__hi && so_slice__hi <= so_slice__s.cap, \
+              "so_slice: bounds out of range");                                                     \
+    if (so_slice__lo != 0) so_slice__s.data += so_slice__lo; /* NULL + 0 is undefined */            \
+    so_slice__s.len = so_slice__hi - so_slice__lo;                                                  \
+    so_slice__s.cap -= so_slice__lo;                                                                \
+    so_slice__s;                                                                                    \
 })
 
 // so_append appends the values to s and returns the extended slice.
 // It does not allocate, and panics if s has no free capacity.
-#define so_append(s, ...) ({                                                 \
-    __auto_type so__s = (s);                                                 \
-    __typeof__(*so__s.data) so__v[] = {__VA_ARGS__};                         \
-    so_int so__n = so_countof(so__v);                                        \
-    so_assert(so__s.cap - so__s.len >= so__n, "so_append: out of capacity"); \
-    memcpy(so__s.data + so__s.len, so__v, sizeof(so__v));                    \
-    so__s.len += so__n;                                                      \
-    so__s;                                                                   \
+#define so_append(s, ...) ({                                                                      \
+    __auto_type so_append__s = (s);                                                               \
+    __typeof__(*so_append__s.data) so_append__v[] = {__VA_ARGS__};                                \
+    so_int so_append__n = so_countof(so_append__v);                                               \
+    so_assert(so_append__s.cap - so_append__s.len >= so_append__n, "so_append: out of capacity"); \
+    memcpy(so_append__s.data + so_append__s.len, so_append__v, sizeof(so_append__v));             \
+    so_append__s.len += so_append__n;                                                             \
+    so_append__s;                                                                                 \
 })
 
 // so_extend appends the elements of slice (or string) v to s and returns the
 // extended slice, like Go's append(s, v...). It does not allocate, and panics
 // if s has no free capacity.
-#define so_extend(s, v) ({                                                       \
-    __auto_type so__s = (s);                                                     \
-    __auto_type so__v = (v);                                                     \
-    so_assert(so__s.cap - so__s.len >= so__v.len, "so_extend: out of capacity"); \
-    if (so__v.len > 0) {                                                         \
-        memmove(so__s.data + so__s.len, so__v.data,                              \
-                (size_t)so__v.len * sizeof(*so__s.data));                        \
-    }                                                                            \
-    so__s.len += so__v.len;                                                      \
-    so__s;                                                                       \
+#define so_extend(s, v) ({                                                                            \
+    __auto_type so_extend__s = (s);                                                                   \
+    __auto_type so_extend__v = (v);                                                                   \
+    so_assert(so_extend__s.cap - so_extend__s.len >= so_extend__v.len, "so_extend: out of capacity"); \
+    if (so_extend__v.len > 0) {                                                                       \
+        memmove(so_extend__s.data + so_extend__s.len, so_extend__v.data,                              \
+                (size_t)so_extend__v.len * sizeof(*so_extend__s.data));                               \
+    }                                                                                                 \
+    so_extend__s.len += so_extend__v.len;                                                             \
+    so_extend__s;                                                                                     \
 })
 
 // --- Errors ---

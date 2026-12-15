@@ -22,8 +22,6 @@
 #error "strconv: requires FLT_EVAL_METHOD == 0 (use SSE2 on x86)"
 #endif
 
-bool strconv_underscore_ok(so_string s);  // in strconv.c
-
 static inline so_byte lower(so_byte c) {
     return c | ('x' - 'X');
 }
@@ -222,7 +220,7 @@ static uint64_t short_float(const float_info* flt, uint64_t m, int e, int* pout)
         lo = m - ((uint64_t)1 << (z - 1));  // m - 1/2 * 2^(e+z)
         hi = m + ((uint64_t)1 << (z - 1));  // m + 1/2 * 2^(e+z)
     }
-    int odd = (int)(m >> z) & 1;
+    uint64_t odd = (m >> z) & 1;
 
     scaler pre = prescale(e, p);
     uint64_t dmin = un_ceil(uscale(lo, &pre) + odd);
@@ -832,7 +830,7 @@ static so_int read_float(so_string s, float_parts* r) {
             sawdigits = true;
             nd++;
             if (nd_mant < max_mant_digits) {
-                r->mantissa = r->mantissa * 16 + (lower(c) - 'a' + 10);
+                r->mantissa = r->mantissa * 16 + (uint64_t)(lower(c) - 'a' + 10);
                 nd_mant++;
             } else {
                 r->trunc = true;
@@ -878,7 +876,7 @@ static so_int read_float(so_string s, float_parts* r) {
 
     if (r->mantissa != 0) r->exp = dp - nd_mant;
 
-    if (underscores && !strconv_underscore_ok(so_string_slice(s, 0, i))) return -1;
+    if (underscores && !strconv__underscore_ok(so_string_slice(s, 0, i))) return -1;
     return i;
 }
 
@@ -1184,7 +1182,7 @@ static so_bytes fmt_efg(so_bytes dst, bool neg, const so_byte* s, so_int dp, so_
         if (exp < -4 || exp >= eprec) {
             if (prec > nd) prec = nd;
             prec--;
-            fmt = fmt + 'e' - 'g';
+            fmt = (char)(fmt + 'e' - 'g');
         } else {
             if (prec > dp) prec = nd;
             prec = smax(prec - dp, 0);

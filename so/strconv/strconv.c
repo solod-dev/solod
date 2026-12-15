@@ -49,11 +49,11 @@ static inline so_byte lower(so_byte c) {
     return c | ('x' - 'X');
 }
 
-// strconv_underscore_ok reports whether the underscores in s are allowed.
+// strconv__underscore_ok reports whether the underscores in s are allowed.
 // Checking them in this one function lets all the parsers skip over them
 // simply. Underscore must appear only between digits or between a base prefix
-// and a digit. Private, shared with float.c.
-bool strconv_underscore_ok(so_string s) {
+// and a digit.
+bool strconv__underscore_ok(so_string s) {
     // saw tracks the last character (class) we saw:
     // ^ for beginning of number,
     // 0 for a digit or base prefix,
@@ -148,7 +148,7 @@ static so_error* parse_uint(so_string s, so_int base, so_int bit_size, uint64_t*
         } else if ('0' <= c && c <= '9') {
             d = c - '0';
         } else if ('a' <= lower(c) && lower(c) <= 'z') {
-            d = lower(c) - 'a' + 10;
+            d = (so_byte)(lower(c) - 'a' + 10);
         } else {
             return &strconv_err_syntax;
         }
@@ -171,7 +171,7 @@ static so_error* parse_uint(so_string s, so_int base, so_int bit_size, uint64_t*
         n = n1;
     }
 
-    if (underscores && !strconv_underscore_ok(s0)) return &strconv_err_syntax;
+    if (underscores && !strconv__underscore_ok(s0)) return &strconv_err_syntax;
 
     *out = n;
     return NULL;
@@ -266,10 +266,10 @@ so_error* strconv_atoi(so_string s, so_int* out) {
 
 // --- Integer formatting ---
 
-static const char digits[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+static const so_byte digits[] = "0123456789abcdefghijklmnopqrstuvwxyz";
 
 // smalls is the formatting of 00..99 concatenated.
-static const char smalls[] =
+static const so_byte smalls[] =
     "00010203040506070809"
     "10111213141516171819"
     "20212223242526272829"
