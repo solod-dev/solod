@@ -7,6 +7,8 @@ extern const testing_suite bytes_tests;
 extern const testing_suite bytes_buffer_tests;
 extern const testing_suite bytes_reader_tests;
 extern const testing_suite bytes_examples;
+extern const testing_suite cmp_tests;
+extern const testing_suite cmp_examples;
 extern const testing_suite io_tests;
 extern const testing_suite io_examples;
 extern const testing_suite mem_tests;
@@ -36,6 +38,8 @@ int main(int argc, char** argv) {
         bytes_buffer_tests,
         bytes_reader_tests,
         bytes_examples,
+        cmp_tests,
+        cmp_examples,
         io_tests,
         io_examples,
         mem_tests,
