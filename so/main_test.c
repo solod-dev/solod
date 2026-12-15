@@ -2,34 +2,52 @@
 #include "so/testing/testing.h"
 
 extern const testing_suite builtin_tests;
+extern const testing_suite builtin_examples;
 extern const testing_suite bytes_tests;
 extern const testing_suite bytes_buffer_tests;
 extern const testing_suite bytes_reader_tests;
+extern const testing_suite bytes_examples;
 extern const testing_suite io_tests;
+extern const testing_suite io_examples;
 extern const testing_suite mem_tests;
+extern const testing_suite mem_examples;
 extern const testing_suite bits_tests;
+extern const testing_suite bits_examples;
 extern const testing_suite unicode_tests;
+extern const testing_suite unicode_examples;
 extern const testing_suite strconv_tests;
+extern const testing_suite strconv_examples;
 extern const testing_suite strings_tests;
 extern const testing_suite strings_builder_tests;
 extern const testing_suite strings_reader_tests;
+extern const testing_suite strings_examples;
 extern const testing_suite utf8_tests;
+extern const testing_suite utf8_examples;
 
 int main(int argc, char** argv) {
     const testing_suite suites[] = {
         bits_tests,
+        bits_examples,
         builtin_tests,
+        builtin_examples,
         bytes_tests,
         bytes_buffer_tests,
         bytes_reader_tests,
+        bytes_examples,
         io_tests,
+        io_examples,
         mem_tests,
+        mem_examples,
         strconv_tests,
+        strconv_examples,
         strings_tests,
         strings_builder_tests,
         strings_reader_tests,
+        strings_examples,
         unicode_tests,
+        unicode_examples,
         utf8_tests,
+        utf8_examples,
     };
     return testing_main(argc, argv, suites, so_countof(suites));
 }
