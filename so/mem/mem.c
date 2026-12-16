@@ -4,6 +4,79 @@
 #include <stdlib.h>
 #endif
 
+// --- Arena ---
+
+static void* arena_alloc(void* self, so_int size, so_int align) {
+    mem_arena* a = self;
+    // Align the address, not the offset: the buffer may have any alignment.
+    uintptr_t base = (uintptr_t)a->buf.data;
+    uintptr_t addr = (base + (uintptr_t)a->offset + (uintptr_t)align - 1) & ~((uintptr_t)align - 1);
+    so_int start = (so_int)(addr - base);
+    if (start > a->buf.len - size) return NULL;
+    a->last = start;
+    a->offset = start + size;
+    return a->buf.data + start;
+}
+
+// is_last reports whether the block at ptr of the given size is the most
+// recent allocation. Checking that it ends at the offset rules out a block
+// that was already freed or rewound, even if a smaller block now starts at
+// the same address.
+static bool is_last(mem_arena* a, void* ptr, so_int size) {
+    return (so_byte*)ptr == a->buf.data + a->last && a->last + size == a->offset;
+}
+
+static void* arena_realloc(void* self, void* ptr, so_int old_size, so_int new_size, so_int align) {
+    mem_arena* a = self;
+    if (is_last(a, ptr, old_size)) {
+        // The most recent allocation: resize in place.
+        if (new_size > a->buf.len - a->last) return NULL;
+        a->offset = a->last + new_size;
+        return ptr;
+    }
+    // Shrinking an older allocation: keep it where it is.
+    if (new_size <= old_size) return ptr;
+    // Growing an older allocation: move it.
+    void* p = arena_alloc(self, new_size, align);
+    if (p != NULL) memcpy(p, ptr, (size_t)old_size);
+    return p;
+}
+
+static void arena_free(void* self, void* ptr, so_int size, so_int align) {
+    (void)align;
+    mem_arena* a = self;
+    if (is_last(a, ptr, size)) a->offset = a->last;
+}
+
+mem_arena mem_new_arena(so_bytes buf) {
+    return (mem_arena){.buf = buf};
+}
+
+mem_allocator mem_arena_as_allocator(mem_arena* arena) {
+    return (mem_allocator){
+        .self = arena,
+        .alloc = arena_alloc,
+        .realloc = arena_realloc,
+        .free = arena_free,
+    };
+}
+
+void mem_arena_reset(mem_arena* arena) {
+    arena->offset = 0;
+    arena->last = 0;
+}
+
+so_int mem_arena_mark(mem_arena* arena) {
+    return arena->offset;
+}
+
+void mem_arena_rewind(mem_arena* arena, so_int mark) {
+    if (mark < 0 || mark > arena->offset) so_panic("mem_arena_rewind: invalid mark");
+    // A block allocated after the mark now ends past the offset, so is_last
+    // no longer matches it.
+    arena->offset = mark;
+}
+
 // --- mem_system allocator ---
 
 #if __STDC_HOSTED__
@@ -61,59 +134,32 @@ static void system_free(void* self, void* ptr, so_int size, so_int align) {
     }
 }
 
-#else  // !__STDC_HOSTED__
-
-// A freestanding build uses a bump allocator over a static heap.
-// mem_free and realloc reclaim memory only for the most recent block.
-
-#if !defined(SO_HEAP_SIZE)
-#define SO_HEAP_SIZE (256 << 10)
-#endif
-
-static _Alignas(16) so_byte heap[SO_HEAP_SIZE];
-static so_int heap_top;   // offset of the first free byte
-static so_int heap_last;  // offset of the most recent block
-
-static void* system_alloc(void* self, so_int size, so_int align) {
-    (void)self;
-    // Align the address, not the offset: the heap itself is only 16-aligned.
-    uintptr_t base = (uintptr_t)heap;
-    so_int start = (so_int)(((base + (uintptr_t)heap_top + (uintptr_t)align - 1) & ~((uintptr_t)align - 1)) - base);
-    if (start > SO_HEAP_SIZE - size) return NULL;
-    heap_last = start;
-    heap_top = start + size;
-    return heap + start;
-}
-
-static void* system_realloc(void* self, void* ptr, so_int old_size, so_int new_size, so_int align) {
-    if (ptr != NULL && (so_byte*)ptr == heap + heap_last && heap_last <= SO_HEAP_SIZE - new_size) {
-        heap_top = heap_last + new_size;
-        return ptr;
-    }
-    void* p = system_alloc(self, new_size, align);
-    if (p != NULL && ptr != NULL) {
-        memcpy(p, ptr, (size_t)(old_size < new_size ? old_size : new_size));
-    }
-    return p;
-}
-
-static void system_free(void* self, void* ptr, so_int size, so_int align) {
-    (void)self;
-    (void)size;
-    (void)align;
-    if (ptr != NULL && (so_byte*)ptr == heap + heap_last) {
-        heap_top = heap_last;
-    }
-}
-
-#endif  // __STDC_HOSTED__
-
 mem_allocator mem_system = {
     .self = NULL,
     .alloc = system_alloc,
     .realloc = system_realloc,
     .free = system_free,
 };
+
+#else  // !__STDC_HOSTED__
+
+// A freestanding build uses an arena over a static heap.
+
+#if !defined(SO_HEAP_SIZE)
+#define SO_HEAP_SIZE (256 << 10)
+#endif
+
+static _Alignas(16) so_byte heap[SO_HEAP_SIZE];
+static mem_arena heap_arena = {.buf = {heap, SO_HEAP_SIZE, SO_HEAP_SIZE}};
+
+mem_allocator mem_system = {
+    .self = &heap_arena,
+    .alloc = arena_alloc,
+    .realloc = arena_realloc,
+    .free = arena_free,
+};
+
+#endif  // __STDC_HOSTED__
 
 // --- Helpers ---
 

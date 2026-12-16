@@ -32,6 +32,43 @@ typedef struct mem_allocator {
 // a fixed-size heap of SO_HEAP_SIZE bytes in a freestanding build.
 extern mem_allocator mem_system;
 
+// --- Arena ---
+
+// mem_arena is an allocator that bump-allocates linearly within a fixed
+// buffer. It can reset as a whole or free the most recent allocation.
+// Reallocating the most recent allocation resizes it in place, so a slice
+// or string that grows at the end of the arena stays contiguous.
+//
+// Use mem_arena_reset to reclaim all memory at once, or mem_arena_mark
+// and mem_arena_rewind to reclaim everything allocated after a point.
+//
+// The buffer needs no particular alignment. When it is full, the allocator
+// returns NULL, so the mem_x helpers panic. mem_arena is not thread-safe.
+typedef struct mem_arena {
+    so_bytes buf;
+    so_int offset;  // first free byte
+    so_int last;    // start of the most recent allocation
+} mem_arena;
+
+// mem_new_arena returns an arena that allocates from buf.
+mem_arena mem_new_arena(so_bytes buf);
+
+// mem_arena_as_allocator returns an allocator that allocates from arena.
+mem_allocator mem_arena_as_allocator(mem_arena* arena);
+
+// mem_arena_reset reclaims all memory of the arena, invalidating every
+// allocation made from it.
+void mem_arena_reset(mem_arena* arena);
+
+// mem_arena_mark returns the current position of the arena, to be passed
+// to mem_arena_rewind.
+so_int mem_arena_mark(mem_arena* arena);
+
+// mem_arena_rewind reclaims all memory allocated after mem_arena_mark
+// returned mark, invalidating those allocations. It panics if mark is not
+// a position at or before the current one.
+void mem_arena_rewind(mem_arena* arena, so_int mark);
+
 // mem_alloc allocates size bytes of zeroed memory with the given alignment.
 // It panics when out of memory.
 void* mem_alloc(mem_allocator* a, so_int size, so_int align);

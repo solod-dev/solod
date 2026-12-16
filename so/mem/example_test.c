@@ -97,10 +97,36 @@ static void example_allocator(testing_t* t) {
     testing_want_panic(t, mem_alloc(&a, 1000, 1));
 }
 
+static void example_arena(testing_t* t) {
+    // An arena allocates from a fixed buffer, and frees everything at once.
+    so_byte buf[1024];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+
+    // Allocate as usual; there is no need to free each value.
+    point* p = mem_new(&a, point);
+    p->x = 1;
+    so_bytes s = mem_make_slice(&a, so_bytes, 0, 16);
+    s = so_append(s, 'h', 'i');
+
+    // Use a mark to free temporary allocations, keeping earlier ones.
+    so_int mark = mem_arena_mark(&arena);
+    so_bytes tmp = mem_make_slice(&a, so_bytes, 100, 100);
+    tmp.data[0] = 1;
+    mem_arena_rewind(&arena, mark);
+    testing_want_equal(t, p->x, 1);
+    testing_want_equal(t, so_bytes_string(s), so_str("hi"));
+
+    // Reclaim all memory.
+    mem_arena_reset(&arena);
+    testing_want_equal(t, mem_arena_mark(&arena), 0);
+}
+
 static const testing_test tests[] = {
     {"values", example_values},
     {"slices", example_slices},
     {"allocator", example_allocator},
+    {"arena", example_arena},
 };
 
 const testing_suite mem_examples = {"mem_examples", tests, so_countof(tests)};

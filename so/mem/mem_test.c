@@ -93,6 +93,188 @@ static void test_system(testing_t* t) {
     mem_free(a, p, 32, 8);
 }
 
+// --- Arena ---
+
+static void test_arena_alloc(testing_t* t) {
+    _Alignas(16) so_byte buf[64];
+    // Start the arena at an odd address: it aligns addresses, not offsets.
+    mem_arena arena = mem_new_arena((so_bytes){buf + 1, 63, 63});
+    mem_allocator a = mem_arena_as_allocator(&arena);
+
+    so_byte* p1 = mem_alloc(&a, 3, 1);
+    testing_want_true(t, p1 == buf + 1);
+    testing_want_equal(t, arena.offset, 3);
+
+    so_byte* p2 = mem_alloc(&a, 8, 8);
+    testing_want_true(t, p2 == buf + 8);
+    testing_want_equal(t, arena.offset, 15);
+
+    so_byte* p3 = mem_alloc(&a, 1, 16);
+    testing_want_true(t, p3 == buf + 16);
+    testing_want_equal(t, arena.offset, 16);
+}
+
+static void test_arena_full(testing_t* t) {
+    so_byte buf[16];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    // The raw allocator returns NULL; the helpers panic.
+    testing_want_true(t, a.alloc(a.self, 17, 1) == NULL);
+    testing_want_panic(t, mem_alloc(&a, 17, 1));
+    testing_want_equal(t, arena.offset, 0);
+
+    // Exactly full, then out of memory.
+    testing_want_true(t, mem_alloc(&a, 16, 1) == buf);
+    testing_want_true(t, a.alloc(a.self, 1, 1) == NULL);
+    testing_want_equal(t, arena.offset, 16);
+
+    // Alignment padding counts too.
+    mem_arena_reset(&arena);
+    mem_alloc(&a, 1, 1);
+    testing_want_true(t, a.alloc(a.self, 15, 2) == NULL);
+    testing_want_true(t, a.alloc(a.self, 14, 2) != NULL);
+}
+
+static void test_arena_realloc_last(testing_t* t) {
+    so_byte buf[64];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    mem_alloc(&a, 4, 1);
+    so_byte* p = mem_alloc(&a, 8, 1);
+    memset(p, 7, 8);
+
+    // Grow in place; the new bytes are zeroed.
+    so_byte* q = mem_realloc(&a, p, 8, 20, 1);
+    testing_want_true(t, q == p);
+    testing_want_equal(t, arena.offset, 24);
+    testing_want_equal(t, q[7], 7);
+    testing_want_equal(t, q[8], 0);
+
+    // Shrink in place.
+    q = mem_realloc(&a, q, 20, 2, 1);
+    testing_want_true(t, q == p);
+    testing_want_equal(t, arena.offset, 6);
+
+    // Out of memory in place.
+    testing_want_true(t, a.realloc(a.self, q, 2, 61, 1) == NULL);
+    testing_want_true(t, a.realloc(a.self, q, 2, 60, 1) == q);
+}
+
+static void test_arena_realloc_older(testing_t* t) {
+    so_byte buf[64];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    so_byte* p = mem_alloc(&a, 8, 1);
+    memset(p, 7, 8);
+    mem_alloc(&a, 8, 1);
+
+    // Same size or shrink: stays in place.
+    testing_want_true(t, mem_realloc(&a, p, 8, 8, 1) == p);
+    testing_want_true(t, mem_realloc(&a, p, 8, 4, 1) == p);
+    testing_want_equal(t, arena.offset, 16);
+
+    // Grow: moves to the end, with the contents copied.
+    so_byte* q = mem_realloc(&a, p, 8, 12, 1);
+    testing_want_true(t, q == buf + 16);
+    testing_want_equal(t, arena.offset, 28);
+    testing_want_equal(t, q[7], 7);
+    testing_want_equal(t, q[8], 0);
+
+    // Out of memory.
+    testing_want_true(t, a.realloc(a.self, p, 8, 37, 1) == NULL);
+}
+
+static void test_arena_free(testing_t* t) {
+    so_byte buf[64];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    so_byte* p1 = mem_alloc(&a, 8, 1);
+    so_byte* p2 = mem_alloc(&a, 8, 1);
+
+    // An older allocation: nothing happens.
+    mem_free(&a, p1, 8, 1);
+    testing_want_equal(t, arena.offset, 16);
+
+    // The most recent allocation: its space is reclaimed, once.
+    mem_free(&a, p2, 8, 1);
+    testing_want_equal(t, arena.offset, 8);
+    mem_free(&a, p2, 8, 1);
+    testing_want_equal(t, arena.offset, 8);
+
+    // Only one level: the allocation before it stays.
+    mem_free(&a, p1, 8, 1);
+    testing_want_equal(t, arena.offset, 8);
+
+    // The reclaimed space is reused. Freeing the old block again does not
+    // free the new one at the same address.
+    testing_want_true(t, mem_alloc(&a, 4, 1) == p2);
+    mem_free(&a, p2, 8, 1);
+    testing_want_equal(t, arena.offset, 12);
+}
+
+static void test_arena_reset(testing_t* t) {
+    so_byte buf[64];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    mem_alloc(&a, 10, 1);
+    mem_alloc(&a, 10, 1);
+    mem_arena_reset(&arena);
+    testing_want_equal(t, arena.offset, 0);
+    testing_want_true(t, mem_alloc(&a, 64, 1) == buf);
+}
+
+static void test_arena_rewind(testing_t* t) {
+    so_byte buf[64];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    so_byte* p = mem_alloc(&a, 8, 1);
+
+    so_int mark = mem_arena_mark(&arena);
+    testing_want_equal(t, mark, 8);
+    so_byte* q = mem_alloc(&a, 8, 1);
+    mem_alloc(&a, 8, 1);
+    mem_arena_rewind(&arena, mark);
+    testing_want_equal(t, arena.offset, 8);
+
+    // A block allocated after the mark cannot be resized or freed.
+    mem_free(&a, q, 8, 1);
+    testing_want_equal(t, arena.offset, 8);
+    testing_want_true(t, a.realloc(a.self, q, 8, 4, 1) == q);
+    testing_want_equal(t, arena.offset, 8);
+    testing_want_true(t, mem_alloc(&a, 4, 1) == q);
+
+    // Rewinding with nothing allocated after the mark keeps the most
+    // recent allocation freeable.
+    mem_arena_reset(&arena);
+    p = mem_alloc(&a, 8, 1);
+    mark = mem_arena_mark(&arena);
+    mem_arena_rewind(&arena, mark);
+    mem_free(&a, p, 8, 1);
+    testing_want_equal(t, arena.offset, 0);
+
+    mem_alloc(&a, 8, 1);
+    testing_want_panic(t, mem_arena_rewind(&arena, 9));
+    testing_want_panic(t, mem_arena_rewind(&arena, -1));
+}
+
+// A slice that grows at the end of the arena stays in place and wastes
+// no space.
+static void test_arena_grow_slice(testing_t* t) {
+    so_byte buf[1024];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator a = mem_arena_as_allocator(&arena);
+    so_bytes s = {0};
+    for (int i = 0; i < 300; i++) {
+        s = mem_grow_slice(&a, s, 1);
+        s = so_append(s, (so_byte)i);
+        testing_want_true(t, s.data == buf);
+        testing_want_equal(t, arena.offset, s.cap);
+    }
+    testing_want_equal(t, s.data[299], (so_byte)299);
+    mem_delete_slice(&a, s);
+    testing_want_equal(t, arena.offset, 0);
+}
+
 static void test_invalid(testing_t* t) {
     mem_allocator* a = &mem_system;
     testing_want_panic(t, mem_alloc(a, -1, 1));
@@ -163,6 +345,14 @@ static const testing_test tests[] = {
     {"grow_slice", test_grow_slice},
     {"system", test_system},
     {"invalid", test_invalid},
+    {"arena_alloc", test_arena_alloc},
+    {"arena_full", test_arena_full},
+    {"arena_realloc_last", test_arena_realloc_last},
+    {"arena_realloc_older", test_arena_realloc_older},
+    {"arena_free", test_arena_free},
+    {"arena_reset", test_arena_reset},
+    {"arena_rewind", test_arena_rewind},
+    {"arena_grow_slice", test_arena_grow_slice},
 };
 
 const testing_suite mem_tests = {"mem", tests, so_countof(tests)};
