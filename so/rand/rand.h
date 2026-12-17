@@ -12,12 +12,15 @@
 //
 // Top-level functions, such as rand_float64 and rand_intn, use a rand_rand
 // with a PCG source of their own in each thread. The first top-level call in
-// a thread seeds it (see so_crand_read). The top-level functions are safe for
+// a thread seeds it from the crand package's so_crand_read hook. If the hook
+// writes nothing (the freestanding default), the seeds come from a fixed
+// sequence, which repeats on every run. The top-level functions are safe for
 // concurrent use.
 //
 // The outputs might be easily predictable regardless of how the generator is
-// seeded.
-// 
+// seeded. For random numbers suitable for security-sensitive work, see the
+// crand package.
+//
 // Nothing in this package allocates memory.
 #pragma once
 
@@ -165,17 +168,3 @@ so_int rand_intn(so_int n);
 so_uint rand_uintn(so_uint n);
 double rand_float64(void);
 float rand_float32(void);
-
-// --- Entropy hook ---
-
-// so_crand_read fills buf with size cryptographically secure random bytes
-// and returns the number of bytes written. The first top-level call in a
-// thread reads a seed from it.
-//
-// The hosted build defines it with the random source of the operating
-// system (getentropy, or BCryptGenRandom on Windows, which requires linking
-// with -lbcrypt), and panics if that source fails. A freestanding target supplies its
-// own definition; the default (weak) one writes nothing. Without a working
-// hook, the top-level functions are seeded from a fixed sequence, which
-// repeats on every run.
-so_int so_crand_read(so_byte* buf, so_int size);

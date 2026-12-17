@@ -11,6 +11,8 @@ extern const testing_suite bytes_reader_tests;
 extern const testing_suite bytes_examples;
 extern const testing_suite cmp_tests;
 extern const testing_suite cmp_examples;
+extern const testing_suite crand_tests;
+extern const testing_suite crand_examples;
 extern const testing_suite hex_tests;
 extern const testing_suite hex_examples;
 extern const testing_suite io_tests;
@@ -51,6 +53,8 @@ int main(int argc, char** argv) {
         bytes_examples,
         cmp_tests,
         cmp_examples,
+        crand_tests,
+        crand_examples,
         hex_tests,
         hex_examples,
         io_tests,

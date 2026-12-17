@@ -1,6 +1,6 @@
 // Output, clock and entropy for a wasm32-freestanding test build run under a WASI runtime.
 #include "so/builtin/builtin.h"
-#include "so/rand/rand.h"
+#include "so/crand/crand.h"
 #include "so/time/time.h"
 
 typedef struct {

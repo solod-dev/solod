@@ -1,7 +1,7 @@
 // The entropy hook: hosted definitions of so_crand_read for POSIX and
 // Windows, and a weak default for a freestanding target.
 
-#include "so/rand/rand.h"
+#include "so/crand/crand.h"
 
 #if __STDC_HOSTED__ && defined(_WIN32)
 
@@ -15,7 +15,7 @@ so_int so_crand_read(so_byte* buf, so_int size) {
     for (so_int off = 0; off < size;) {
         ULONG n = size - off > 0x40000000 ? 0x40000000 : (ULONG)(size - off);
         if (BCryptGenRandom(NULL, buf + off, n, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) {
-            so_panic("rand: BCryptGenRandom failed");
+            so_panic("crand: BCryptGenRandom failed");
         }
         off += (so_int)n;
     }
@@ -34,7 +34,7 @@ so_int so_crand_read(so_byte* buf, so_int size) {
     for (so_int off = 0; off < size;) {
         size_t n = size - off < 256 ? (size_t)(size - off) : 256;
         if (getentropy(buf + off, n) != 0) {
-            so_panic("rand: getentropy failed");
+            so_panic("crand: getentropy failed");
         }
         off += (so_int)n;
     }

@@ -4,6 +4,7 @@
 
 #include "so/rand/rand.h"
 #include "so/bits/bits.h"
+#include "so/crand/crand.h"
 
 int64_t rand_rand_int64(rand_rand* r) {
     return (int64_t)(rand_source_uint64(r->src) & ~(UINT64_C(1) << 63));
