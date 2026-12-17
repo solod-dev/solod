@@ -4,11 +4,13 @@
 // I/O. Ported from Go's bufio.
 //
 // A buffered object either allocates its buffer with an allocator
-// (bufio_new_reader) and frees it on bufio_reader_free, or uses a buffer
-// provided by the caller (bufio_fixed_reader) and never allocates.
+// (bufio_new_reader, bufio_new_writer) and frees it on free, or uses a
+// buffer provided by the caller (bufio_fixed_reader, bufio_fixed_writer)
+// and never allocates.
 //
 // Views returned by peek and read_slice point into the internal buffer and
-// stay valid only until the next read.
+// stay valid only until the next read. The same goes for
+// bufio_writer_available_buffer and the next write.
 #pragma once
 
 #include "so/builtin/builtin.h"
@@ -16,7 +18,7 @@
 #include "so/mem/mem.h"
 
 enum {
-    bufio_default_buf_size = 4096,  // buffer size of bufio_new_reader
+    bufio_default_buf_size = 4096,  // buffer size of bufio_new_reader and bufio_new_writer
     bufio_min_read_buf_size = 16,   // smallest reader buffer
 };
 
@@ -151,3 +153,86 @@ so_error* bufio_reader_read_string(bufio_reader* b, mem_allocator* a, so_byte de
 // bufio_reader_as_reader returns b as an io_reader that reads with
 // bufio_reader_read. b must outlive the reader.
 io_reader bufio_reader_as_reader(bufio_reader* b);
+
+// --- Writer ---
+
+// bufio_writer implements buffering for an io_writer. Its fields are
+// private. Do not copy a writer that is in use.
+//
+// If an error occurs writing to a bufio_writer, no more data will be
+// accepted and all subsequent writes, and bufio_writer_flush, will return
+// the error. After all data has been written, the client should call
+// bufio_writer_flush to guarantee all data has been forwarded to the
+// underlying io_writer.
+typedef struct bufio_writer {
+    mem_allocator* a;  // NULL for a fixed writer
+    so_bytes buf;      // buffer, buf.len == buf.cap
+    so_int n;          // number of buffered bytes
+    io_writer wr;      // writer provided by the client
+    so_error* err;     // sticky error from wr
+} bufio_writer;
+
+// bufio_new_writer returns a writer whose buffer has the default size,
+// allocated with a. Free the buffer with bufio_writer_free.
+bufio_writer bufio_new_writer(mem_allocator* a, io_writer w);
+
+// bufio_new_writer_size returns a writer whose buffer has the specified
+// size (the default size if size <= 0), allocated with a. Free the buffer
+// with bufio_writer_free.
+bufio_writer bufio_new_writer_size(mem_allocator* a, io_writer w, so_int size);
+
+// bufio_fixed_writer returns a writer that uses the capacity of buf as its
+// buffer. The capacity must be positive. The writer never allocates and
+// doesn't own buf: freeing it does nothing.
+bufio_writer bufio_fixed_writer(so_bytes buf, io_writer w);
+
+// bufio_writer_free frees the writer's buffer, if it allocated one,
+// discarding any unflushed data. The writer must not be used after that.
+void bufio_writer_free(bufio_writer* b);
+
+// bufio_writer_size returns the size of the underlying buffer in bytes.
+so_int bufio_writer_size(const bufio_writer* b);
+
+// bufio_writer_reset discards any unflushed buffered data, clears any
+// error, and resets b to write its output to w. It keeps the buffer.
+void bufio_writer_reset(bufio_writer* b, io_writer w);
+
+// bufio_writer_flush writes any buffered data to the underlying io_writer.
+so_error* bufio_writer_flush(bufio_writer* b);
+
+// bufio_writer_available returns how many bytes are unused in the buffer.
+so_int bufio_writer_available(const bufio_writer* b);
+
+// bufio_writer_available_buffer returns an empty slice with
+// bufio_writer_available(b) capacity, viewing the unused part of the
+// buffer. It is intended to be appended to and passed to an immediately
+// succeeding bufio_writer_write call. It is only valid until the next
+// write operation on b.
+so_bytes bufio_writer_available_buffer(const bufio_writer* b);
+
+// bufio_writer_buffered returns the number of bytes that have been written
+// into the current buffer.
+so_int bufio_writer_buffered(const bufio_writer* b);
+
+// bufio_writer_write writes the contents of p into the buffer and stores
+// the number of bytes written in n (if not NULL). If n < p.len, it also
+// returns an error explaining why the write is short. It panics if the
+// underlying writer returns an invalid count.
+so_error* bufio_writer_write(bufio_writer* b, so_bytes p, so_int* n);
+
+// bufio_writer_write_byte writes a single byte.
+so_error* bufio_writer_write_byte(bufio_writer* b, so_byte c);
+
+// bufio_writer_write_rune writes a single Unicode code point and stores
+// the number of bytes written in size (if not NULL). Invalid runes are
+// written as utf8_rune_error.
+so_error* bufio_writer_write_rune(bufio_writer* b, so_rune r, so_int* size);
+
+// bufio_writer_write_string writes a string and stores the number of bytes
+// written in n (if not NULL). If n < s.len, it also returns an error
+// explaining why the write is short.
+so_error* bufio_writer_write_string(bufio_writer* b, so_string s, so_int* n);
+
+// bufio_writer_as_writer returns b as an io_writer that writes with
+// bufio_writer_write. b must outlive the writer.
+io_writer bufio_writer_as_writer(bufio_writer* b);

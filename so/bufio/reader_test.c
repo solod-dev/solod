@@ -9,17 +9,6 @@
 
 static so_error err_fake = errors_new("fake error");
 
-static so_int min_int(so_int a, so_int b) {
-    return a < b ? a : b;
-}
-
-// copy_bytes copies min(dst.len, src.len) bytes and returns the count.
-static so_int copy_bytes(so_bytes dst, so_string src) {
-    so_int n = min_int(dst.len, src.len);
-    if (n > 0) memcpy(dst.data, src.data, (size_t)n);
-    return n;
-}
-
 // --- Test readers ---
 
 // seg_reader returns one segment per read (cut to fit p), then io_eof.
@@ -40,7 +29,7 @@ static so_error* seg_read(void* self, so_bytes p, so_int* n) {
         *n = 0;
         return &io_eof;
     }
-    *n = copy_bytes(p, r->segs[r->step++]);
+    *n = so_copy(p, r->segs[r->step++]);
     return r->step == r->len ? r->err : NULL;
 }
 
@@ -85,7 +74,7 @@ static so_error* data_err_read(void* self, so_bytes p, so_int* n) {
             r->unread = (so_bytes){r->data, m, so_countof(r->data)};
         }
         if (*n > 0 || err != NULL) break;
-        *n = copy_bytes(p, so_bytes_string(r->unread));
+        *n = so_copy(p, r->unread);
         r->unread = so_slice(r->unread, *n, r->unread.len);
     }
     return err;
@@ -738,7 +727,7 @@ typedef struct {
 
 static so_error* eof_read(void* self, so_bytes p, so_int* n) {
     eof_reader* r = self;
-    so_int m = copy_bytes(p, so_bytes_string(r->buf));
+    so_int m = so_copy(p, r->buf);
     r->buf = so_slice(r->buf, m, r->buf.len);
     *n = m;
     // Like Go's test, which compares m to the length that's left.

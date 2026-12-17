@@ -6,6 +6,7 @@ extern const testing_suite binary_examples;
 extern const testing_suite builtin_tests;
 extern const testing_suite builtin_examples;
 extern const testing_suite bufio_reader_tests;
+extern const testing_suite bufio_writer_tests;
 extern const testing_suite bufio_examples;
 extern const testing_suite bytes_tests;
 extern const testing_suite bytes_buffer_tests;
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
         builtin_tests,
         builtin_examples,
         bufio_reader_tests,
+        bufio_writer_tests,
         bufio_examples,
         bytes_tests,
         bytes_buffer_tests,
