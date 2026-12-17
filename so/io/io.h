@@ -20,6 +20,11 @@ enum {
 // Functions should return io_eof only to signal a graceful end of input.
 extern so_error io_eof;
 
+// io_err_no_progress is returned by some clients of an io_reader when
+// many calls to read have failed to return any data or error, usually the
+// sign of a broken io_reader implementation.
+extern so_error io_err_no_progress;
+
 // io_err_offset is returned by seek functions
 // when the offset argument is invalid.
 extern so_error io_err_offset;
