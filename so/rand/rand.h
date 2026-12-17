@@ -105,6 +105,22 @@ double rand_rand_float64(rand_rand* r);
 // half-open interval [0.0,1.0).
 float rand_rand_float32(rand_rand* r);
 
+// rand_rand_norm_float64 returns a normally distributed double in the range
+// [-DBL_MAX, +DBL_MAX] with standard normal distribution (mean = 0,
+// stddev = 1). To produce a different normal distribution, callers can
+// adjust the output using:
+//
+//     sample = rand_rand_norm_float64(r) * desired_stddev + desired_mean
+double rand_rand_norm_float64(rand_rand* r);
+
+// rand_rand_exp_float64 returns an exponentially distributed double in the
+// range (0, +DBL_MAX] with an exponential distribution whose rate parameter
+// (lambda) is 1 and whose mean is 1/lambda (1). To produce a distribution
+// with a different rate parameter, callers can adjust the output using:
+//
+//     sample = rand_rand_exp_float64(r) / desired_rate_parameter
+double rand_rand_exp_float64(rand_rand* r);
+
 // --- PCG ---
 
 // rand_pcg is a PCG generator with 128 bits of internal state, using the
@@ -168,3 +184,5 @@ so_int rand_intn(so_int n);
 so_uint rand_uintn(so_uint n);
 double rand_float64(void);
 float rand_float32(void);
+double rand_norm_float64(void);
+double rand_exp_float64(void);

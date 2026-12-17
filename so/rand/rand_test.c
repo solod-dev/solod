@@ -77,6 +77,29 @@ static const seq_case seq_cases[] = {
 #include "so/rand/testdata/seq.inc"
 };
 
+typedef struct {
+    uint64_t norm, exp;  // bits
+} dist_case;
+static const dist_case dist_cases[] = {
+#include "so/rand/testdata/dist.inc"
+};
+
+typedef struct {
+    uint64_t vals[8];
+    so_int used;
+    uint64_t want;  // bits
+} head_case;
+static const head_case norm_cases[] = {
+#include "so/rand/testdata/norm.inc"
+};
+static const head_case exp_cases[] = {
+#include "so/rand/testdata/exp.inc"
+};
+
+static const dist_case tail_cases[] = {
+#include "so/rand/testdata/tail.inc"
+};
+
 static rand_pcg new_pcg(void) {
     return rand_new_pcg(1, 2);
 }
@@ -302,6 +325,59 @@ static void test_invalid_n(testing_t* t) {
     testing_want_panic(t, rand_rand_intn(&r, -5));
 }
 
+// --- Distributions ---
+
+static void test_dist(testing_t* t) {
+    rand_pcg p1 = new_pcg(), p2 = new_pcg();
+    rand_rand r1 = rand_new(rand_pcg_as_source(&p1));
+    rand_rand r2 = rand_new(rand_pcg_as_source(&p2));
+    for (so_int i = 0; i < so_countof(dist_cases); i++) {
+        testing_row(t, i);
+        testing_want_equal(t, f64_bits(rand_rand_norm_float64(&r1)), dist_cases[i].norm);
+        testing_want_equal(t, f64_bits(rand_rand_exp_float64(&r2)), dist_cases[i].exp);
+    }
+}
+
+// The cases send the ziggurat into its slow paths, which call exp and log,
+// with source values from Go (see gen/rand).
+static void test_dist_slow(testing_t* t, const head_case* cases, so_int n, double (*f)(rand_rand*)) {
+    for (so_int i = 0; i < n; i++) {
+        testing_row(t, i);
+        const head_case* c = &cases[i];
+        seq s = {c->vals, c->used, 0};
+        rand_rand r = rand_new((rand_source){&s, seq_uint64});
+        testing_want_equal(t, f64_bits(f(&r)), c->want);
+        testing_want_equal(t, s.used, c->used);
+    }
+}
+
+static void test_norm_slow(testing_t* t) {
+    test_dist_slow(t, norm_cases, so_countof(norm_cases), rand_rand_norm_float64);
+}
+
+static void test_exp_slow(testing_t* t) {
+    test_dist_slow(t, exp_cases, so_countof(exp_cases), rand_rand_exp_float64);
+}
+
+static void test_tail(testing_t* t) {
+    // A large j in strip 0 starts the tail, where the result comes from
+    // log(rand_rand_float64) on u. For the normal, 0 as the second value
+    // makes y infinite, so the loop ends at once. u comes from a PCG.
+    rand_pcg p = rand_new_pcg(3, 4);
+    for (so_int i = 0; i < so_countof(tail_cases); i++) {
+        testing_row(t, i);
+        const dist_case* c = &tail_cases[i];
+        uint64_t u = rand_pcg_uint64(&p);
+        uint64_t norm_vals[] = {0x7fffffff, u, 0};
+        seq s = {norm_vals, so_countof(norm_vals), 0};
+        rand_rand r = rand_new((rand_source){&s, seq_uint64});
+        testing_want_equal(t, f64_bits(rand_rand_norm_float64(&r)), c->norm);
+        uint64_t exp_vals[] = {0xffffffff, u};
+        s = (seq){exp_vals, so_countof(exp_vals), 0};
+        testing_want_equal(t, f64_bits(rand_rand_exp_float64(&r)), c->exp);
+    }
+}
+
 // --- Top-level functions ---
 
 static void test_top_level_range(testing_t* t) {
@@ -322,6 +398,9 @@ static void test_top_level_range(testing_t* t) {
         testing_want_true(t, f >= 0.0 && f < 1.0);
         float g = rand_float32();
         testing_want_true(t, g >= 0.0f && g < 1.0f);
+        double n = rand_norm_float64();
+        testing_want_true(t, n == n);
+        testing_want_true(t, rand_exp_float64() > 0.0);
     }
     testing_want_panic(t, rand_intn(0));
     testing_want_panic(t, rand_uint64n(0));
@@ -355,6 +434,10 @@ static const testing_test tests[] = {
     {"uintn", test_uintn},
     {"rejection", test_rejection},
     {"invalid_n", test_invalid_n},
+    {"dist", test_dist},
+    {"norm_slow", test_norm_slow},
+    {"exp_slow", test_exp_slow},
+    {"tail", test_tail},
     {"top_level_range", test_top_level_range},
     {"top_level_varies", test_top_level_varies},
 };

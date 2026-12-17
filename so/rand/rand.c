@@ -231,3 +231,11 @@ double rand_float64(void) {
 float rand_float32(void) {
     return rand_rand_float32(global());
 }
+
+double rand_norm_float64(void) {
+    return rand_rand_norm_float64(global());
+}
+
+double rand_exp_float64(void) {
+    return rand_rand_exp_float64(global());
+}

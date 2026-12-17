@@ -12,10 +12,26 @@
 //   - seq.inc: {n, {source values}, want, used}, a bounded result from a
 //     source that returns fixed values, crafted so that the rejection loop
 //     runs. used is the number of values the call consumed.
+//   - dist.inc: {norm float64 bits, exp float64 bits}, where row i is the
+//     i-th result of NormFloat64 and ExpFloat64 on their own Rands.
+//   - norm.inc, exp.inc: {{source values}, used, want float64 bits}, a
+//     NormFloat64 or ExpFloat64 result from a source that returns crafted
+//     values first and then the outputs of NewPCG(1, 2). The crafted values
+//     send the ziggurat into its slow paths, which call exp and log.
+//   - tail.inc: {norm float64 bits, exp float64 bits}, where u is the i-th
+//     output of NewPCG(3, 4), norm is NormFloat64 from the source values
+//     {0x7fffffff, u, 0} and exp is ExpFloat64 from {0xffffffff, u}. Both
+//     results come from log(Float64) on u, so the rows check log on many
+//     inputs.
 //
 // Every Rand is seeded with NewPCG(1, 2).
 //
-// Usage: go run ./rand <outdir>
+// NormFloat64 and ExpFloat64 call math.Exp and math.Log, which use assembly
+// or fused multiply-add on some architectures, so their last bits vary.
+// Generate on wasm, which has neither (see the Makefile):
+//
+//	GOOS=wasip1 GOARCH=wasm go build -o rand.wasm ./rand
+//	wasmtime run --dir=<outdir> rand.wasm <outdir>
 package main
 
 import (
@@ -192,6 +208,111 @@ func seqRows() []string {
 	return rows
 }
 
+func distRows() []string {
+	r1, r2 := newRand(), newRand()
+	var rows []string
+	for range 256 {
+		rows = append(rows, fmt.Sprintf("{%s, %s},",
+			u64(math.Float64bits(r1.NormFloat64())), u64(math.Float64bits(r2.ExpFloat64()))))
+	}
+	return rows
+}
+
+// head is a Source that returns fixed values, then the outputs of a PCG,
+// and records them.
+type head struct {
+	vals []uint64
+	pcg  *rand.PCG
+	used []uint64
+}
+
+func (h *head) Uint64() uint64 {
+	var v uint64
+	if len(h.used) < len(h.vals) {
+		v = h.vals[len(h.used)]
+	} else {
+		v = h.pcg.Uint64()
+	}
+	h.used = append(h.used, v)
+	return v
+}
+
+// Float64 returns 0.0 for 0, 2⁻⁵³ for 1, 0.5 for f64Half and the largest
+// value below 1.0 for f64Max.
+const (
+	f64Half = 1 << 52
+	f64Max  = 1<<53 - 1
+)
+
+// headRows returns a row for each list of crafted values. The first value
+// picks the strip in bits 32 and up and the position in the low 32 bits.
+func headRows(heads [][]uint64, f func(*rand.Rand) float64) []string {
+	var rows []string
+	for _, vals := range heads {
+		h := &head{vals: vals, pcg: rand.NewPCG(1, 2)}
+		want := f(rand.New(h))
+		if len(h.used) > 8 {
+			panic("headRows: more than 8 values")
+		}
+		var used []string
+		for _, v := range h.used {
+			used = append(used, u64(v))
+		}
+		rows = append(rows, fmt.Sprintf("{{%s}, %d, %s},", strings.Join(used, ", "), len(h.used), u64(math.Float64bits(want))))
+	}
+	return rows
+}
+
+// In strip 0 a large |j| falls outside the base rectangle, into the tail,
+// whose loop calls log on two Float64 values. Strip 1 has kn[1] == 0, so
+// every j there goes to the wedge, which calls exp.
+var normHeads = [][]uint64{
+	{0x7fffffff},
+	{0x80000000},
+	{0x7fffffff, 0, 0},
+	{0x80000000, 0, 0},
+	{0x7fffffff, 1, f64Half},
+	{0x80000000, f64Max, f64Max},
+	{0x7fffffff, f64Half, 1},
+	{1<<32 | 0x10000000},
+	{1<<32 | 0x40000000, 0},
+	{1<<32 | 0x7fffffff, f64Max},
+	{1<<32 | 0xc0000000, 0},
+	{127<<32 | 0x7fffffff, 0},
+	{64<<32 | 0x7f000000, f64Half},
+}
+
+// Strip 0 of the exponential calls log once on a Float64 value.
+var expHeads = [][]uint64{
+	{0xffffffff},
+	{0xffffffff, 0},
+	{0xffffffff, 1},
+	{0xffffffff, f64Half},
+	{0xffffffff, f64Max},
+	{1<<32 | 0x10000000},
+	{1<<32 | 0x40000000, 0},
+	{1<<32 | 0xffffffff, f64Max},
+	{255<<32 | 0xffffffff, 0},
+	{128<<32 | 0xff000000, f64Half},
+}
+
+func tailRows() []string {
+	p := rand.NewPCG(3, 4)
+	var rows []string
+	for range 4096 {
+		u := p.Uint64()
+		norm := &seq{vals: []uint64{0x7fffffff, u, 0}}
+		n := rand.New(norm).NormFloat64()
+		exp := &seq{vals: []uint64{0xffffffff, u}}
+		e := rand.New(exp).ExpFloat64()
+		if norm.used != 3 || exp.used != 2 {
+			panic("tailRows: unexpected number of values")
+		}
+		rows = append(rows, fmt.Sprintf("{%s, %s},", u64(math.Float64bits(n)), u64(math.Float64bits(e))))
+	}
+	return rows
+}
+
 func write(dir, name string, rows []string) {
 	data := header + strings.Join(rows, "\n") + "\n"
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
@@ -214,6 +335,10 @@ func main() {
 	write(dir, "pcg.inc", pcgRows())
 	write(dir, "marshal.inc", marshalRows())
 	write(dir, "plain.inc", plainRows())
+	write(dir, "dist.inc", distRows())
+	write(dir, "norm.inc", headRows(normHeads, (*rand.Rand).NormFloat64))
+	write(dir, "exp.inc", headRows(expHeads, (*rand.Rand).ExpFloat64))
+	write(dir, "tail.inc", tailRows())
 
 	r := newRand()
 	write(dir, "uint64n.inc", boundedRows(bounds64, all64, func(n uint64) string {

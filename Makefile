@@ -70,7 +70,11 @@ vectors:
 	cd gen && go run ./cmp ../so/cmp/testdata
 	cd gen && go run ./hex ../so/hex/testdata
 	cd gen && go run ./mem ../so/mem/testdata
-	cd gen && go run ./rand ../so/rand/testdata
+	@# NormFloat64 and ExpFloat64 depend on the last bits of math.Exp and math.Log,
+	@# so generate on wasm, which has no assembly versions or fused multiply-add.
+	@mkdir -p build
+	cd gen && GOOS=wasip1 GOARCH=wasm go build -o ../build/gen-rand.wasm ./rand
+	wasmtime run --dir=$(CURDIR)/so/rand/testdata build/gen-rand.wasm $(CURDIR)/so/rand/testdata
 	cd gen && go run ./slices ../so/slices/testdata
 	cd gen && go run ./strconv ../so/strconv
 	cd gen && go run ./strings ../so/strings/testdata
