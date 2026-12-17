@@ -28,7 +28,7 @@ static void test_read_partial(testing_t* t) {
     // Only b.len bytes are written.
     so_byte buf[16];
     memset(buf, 0xee, sizeof(buf));
-    crand_read(so_slice(so_make_slice(so_bytes, buf), 0, 8));
+    crand_read((so_bytes){buf, 8, so_countof(buf)});
     for (so_int i = 8; i < so_countof(buf); i++) testing_want_equal(t, buf[i], 0xee);
 }
 
@@ -85,8 +85,8 @@ static void test_text_buffer(testing_t* t) {
     testing_want_equal(t, buf[crand_text_len], 0xee);
 
     // A shorter one panics.
-    testing_want_panic(t, crand_text(so_slice(so_make_slice(so_bytes, buf), 0, 0)));
-    testing_want_panic(t, crand_text(so_slice(so_make_slice(so_bytes, buf), 0, crand_text_len - 1)));
+    testing_want_panic(t, crand_text((so_bytes){buf, 0, so_countof(buf)}));
+    testing_want_panic(t, crand_text((so_bytes){buf, crand_text_len - 1, so_countof(buf)}));
 }
 
 static const testing_test tests[] = {

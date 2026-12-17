@@ -32,7 +32,7 @@ static void test_encode(testing_t* t) {
         testing_row(t, i);
         const enc_case* c = &enc_cases[i];
         memset(buf, 0xee, sizeof(buf));
-        so_bytes dst = {buf, so_countof(buf), so_countof(buf)};
+        so_bytes dst = so_make_slice(so_bytes, buf);
         so_int n = hex_encode(dst, so_string_bytes(c->dec));
         testing_want_equal(t, n, c->enc.len);
         testing_want_equal(t, so_bytes_string(so_slice(dst, 0, n)), c->enc);
@@ -57,7 +57,7 @@ static void test_decode_round_trip(testing_t* t) {
     for (so_int i = 0; i < so_countof(enc_cases); i++) {
         testing_row(t, i);
         const enc_case* c = &enc_cases[i];
-        so_bytes dst = {buf, so_countof(buf), so_countof(buf)};
+        so_bytes dst = so_make_slice(so_bytes, buf);
         so_int n = -1;
         testing_want_equal(t, hex_decode(dst, so_string_bytes(c->enc), &n), NULL);
         testing_want_equal(t, so_bytes_string(so_slice(dst, 0, n)), c->dec);
@@ -70,7 +70,7 @@ static void test_decode(testing_t* t) {
         testing_row(t, i);
         const dec_case* c = &dec_cases[i];
         memset(buf, 0xee, sizeof(buf));
-        so_bytes dst = {buf, so_countof(buf), so_countof(buf)};
+        so_bytes dst = so_make_slice(so_bytes, buf);
         so_int n = -1;
         testing_want_equal(t, hex_decode(dst, so_string_bytes(c->in), &n), c->err);
         testing_want_equal(t, so_bytes_string(so_slice(dst, 0, n)), c->out);
@@ -122,7 +122,7 @@ static void test_decode_string_no_alloc(testing_t* t) {
 
 static void test_short_dst(testing_t* t) {
     so_byte buf[8];
-    so_bytes dst = {buf, so_countof(buf), so_countof(buf)};
+    so_bytes dst = so_make_slice(so_bytes, buf);
     testing_want_panic(t, hex_encode(so_slice(dst, 0, 7), so_string_bytes(so_str("abcd"))));
     testing_want_panic(t, hex_decode(so_slice(dst, 0, 1), so_string_bytes(so_str("abcd")), NULL));
     // An odd-length input needs only hex_decoded_len bytes.

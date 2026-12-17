@@ -485,7 +485,7 @@ static void test_compare(testing_t* t) {
 static void test_bytes_view(testing_t* t) {
     // Callers with bytes pass a zero-copy view.
     so_byte buf[] = {'g', 'o', 'p', 'h', 'e', 'r'};
-    so_bytes b = {buf, so_countof(buf), so_countof(buf)};
+    so_bytes b = so_make_slice(so_bytes, buf);
     testing_want_equal(t, strings_index(so_bytes_string(b), so_str("he")), 3);
     testing_want_equal(t, strings_index_byte(so_bytes_string(b), 'r'), 5);
 }

@@ -87,7 +87,7 @@ static void test_basic(testing_t* t) {
         check(t, &b, data(0, 20));
 
         empty(t, &b, data(0, 20), (so_bytes){tmp, 5, 5});
-        empty(t, &b, (so_bytes){0}, (so_bytes){tmp, 100, 100});
+        empty(t, &b, (so_bytes){0}, so_make_slice(so_bytes, tmp));
 
         bytes_buffer_write_byte(&b, test_data[1]);
         so_byte c = 0;
@@ -162,7 +162,7 @@ static void test_mixed(testing_t* t) {
 static void test_fixed(testing_t* t) {
     // Initial contents come from buf[:len].
     so_byte mem[10] = {'0', '1', '2', '3'};
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, 4, 10});
+    bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, 4, so_countof(mem)});
     testing_want_equal(t, bytes_buffer_cap(&b), 10);
     testing_want_equal(t, bytes_buffer_string(&b), so_str("0123"));
     testing_want_equal(t, bytes_buffer_available(&b), 6);
@@ -195,9 +195,9 @@ static void test_fixed(testing_t* t) {
 
 static void test_cap(testing_t* t) {
     so_byte mem[10];
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, 10, 10});
+    bytes_buffer b = bytes_fixed_buffer(so_make_slice(so_bytes, mem));
     testing_want_equal(t, bytes_buffer_cap(&b), 10);
-    b = bytes_fixed_buffer((so_bytes){mem, 0, 10});
+    b = bytes_fixed_buffer((so_bytes){mem, 0, so_countof(mem)});
     bytes_buffer_write_string(&b, so_str("test"));
     testing_want_equal(t, bytes_buffer_cap(&b), 10);
 
@@ -277,7 +277,7 @@ static void test_read_from(testing_t* t) {
 
     // A fixed buffer reads into its remaining space.
     so_byte mem[8];
-    b = bytes_fixed_buffer((so_bytes){mem, 0, 8});
+    b = bytes_fixed_buffer((so_bytes){mem, 0, so_countof(mem)});
     r = (step_reader){.s = so_str("abcdefgh"), .step = 3};
     testing_want_equal(t, bytes_buffer_read_from(&b, as_reader(&r), &n), (so_error*)NULL);
     testing_want_equal(t, n, 8);
@@ -431,9 +431,9 @@ static void test_next(testing_t* t) {
             for (so_int k = 0; k <= 6; k++) {
                 testing_row(t, i * 100 + j * 10 + k);
                 // A buffer of length j at offset i, asked for next(k).
-                bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, j, 5});
+                bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, j, so_countof(mem)});
                 so_int n = -1;
-                bytes_buffer_read(&b, (so_bytes){tmp, i, 5}, &n);
+                bytes_buffer_read(&b, (so_bytes){tmp, i, so_countof(tmp)}, &n);
                 testing_want_equal(t, n, i);
                 so_bytes bb = bytes_buffer_next(&b, k);
                 so_int want = k < j - i ? k : j - i;
@@ -443,7 +443,7 @@ static void test_next(testing_t* t) {
             }
         }
     }
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, 5, 5});
+    bytes_buffer b = bytes_fixed_buffer(so_make_slice(so_bytes, mem));
     testing_want_panic(t, bytes_buffer_next(&b, -1));
 }
 

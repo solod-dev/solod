@@ -425,7 +425,7 @@ static void test_min_max(testing_t* t) {
         testing_row(t, i);
         int data[3];
         memcpy(data, cases[i].data, sizeof(data));
-        ints s = {data, cases[i].len, 3};
+        ints s = {data, cases[i].len, so_countof(data)};
         testing_want_equal(t, slices_min(s), cases[i].min);
         testing_want_equal(t, slices_max(s), cases[i].max);
         testing_want_equal(t, slices_min_func(s, compare_key), cases[i].min);

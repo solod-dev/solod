@@ -43,7 +43,7 @@ static void example_encode(testing_t* t) {
 
     // Append runes to a slice with spare capacity.
     so_byte aout[8];
-    so_bytes out = so_slice(so_make_slice(so_bytes, aout), 0, 0);  // len = 0, cap = 8
+    so_bytes out = {aout, 0, so_countof(aout)};  // len = 0, cap = 8
     out = utf8_append_rune(out, 'a');
     out = utf8_append_rune(out, euro);
     testing_want_equal(t, so_bytes_string(out), so_str("a€"));

@@ -34,7 +34,7 @@ static void test_reader(testing_t* t) {
         if (err != NULL) continue;
         if (tests[i].wantpos != 0) testing_want_equal(t, pos, tests[i].wantpos);
         so_byte buf[20];
-        so_bytes b = so_slice(so_make_slice(so_bytes, buf), 0, tests[i].n);
+        so_bytes b = {buf, tests[i].n, so_countof(buf)};
         so_int n = -1;
         testing_want_equal(t, strings_reader_read(&r, b, &n), tests[i].readerr);
         testing_want_equal(t, so_bytes_string(so_slice(b, 0, n)), tests[i].want);
@@ -69,7 +69,7 @@ static void test_read_at(testing_t* t) {
     for (so_int i = 0; i < so_countof(tests); i++) {
         testing_row(t, i);
         so_byte buf[10];
-        so_bytes b = so_slice(so_make_slice(so_bytes, buf), 0, tests[i].n);
+        so_bytes b = {buf, tests[i].n, so_countof(buf)};
         so_int n = -1;
         testing_want_equal(t, strings_reader_read_at(&r, b, tests[i].off, &n), tests[i].wanterr);
         testing_want_equal(t, so_bytes_string(so_slice(b, 0, n)), tests[i].want);
@@ -151,7 +151,7 @@ static void test_reset(testing_t* t) {
     so_byte buf[10];
     so_int n = -1;
     testing_want_equal(t, strings_reader_read(&r, so_make_slice(so_bytes, buf), &n), NULL);
-    testing_want_equal(t, so_bytes_string(so_slice(so_make_slice(so_bytes, buf), 0, n)), so_str("abcdef"));
+    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, so_countof(buf)}), so_str("abcdef"));
     testing_want_equal(t, strings_reader_read(&r, so_make_slice(so_bytes, buf), &n), &io_eof);
 }
 

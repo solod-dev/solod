@@ -298,7 +298,7 @@ so_int strings_index_rune(so_string s, so_rune r) {
     // Search for the last byte of the encoding, then check the bytes
     // before it.
     so_byte buf[utf8_utf_max];
-    so_int n = utf8_encode_rune((so_bytes){buf, utf8_utf_max, utf8_utf_max}, r);
+    so_int n = utf8_encode_rune(so_make_slice(so_bytes, buf), r);
     so_int last = n - 1;
     so_int i = last;
     so_int fails = 0;

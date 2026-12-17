@@ -23,7 +23,7 @@ static void test_write(testing_t* t) {
     strings_builder_write_string(&b, so_str(""));
     want_builder(t, &b, so_str("hello world"));
     so_byte bang[] = {'!', '?'};
-    strings_builder_write(&b, so_slice(so_make_slice(so_bytes, bang), 0, 1));
+    strings_builder_write(&b, (so_bytes){bang, 1, so_countof(bang)});
     want_builder(t, &b, so_str("hello world!"));
     strings_builder_free(&b);
     want_builder(t, &b, so_str(""));

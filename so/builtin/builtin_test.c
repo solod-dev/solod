@@ -88,7 +88,7 @@ static void test_append(testing_t* t) {
 
     // Generic over any slice type.
     so_string strs[2];
-    so_strings ss = {strs, 0, 2};
+    so_strings ss = {strs, 0, so_countof(strs)};
     ss = so_append(ss, so_str("x"), so_str("y"));
     testing_want_equal(t, ss.len, 2);
     testing_want_equal(t, ss.data[1], so_str("y"));

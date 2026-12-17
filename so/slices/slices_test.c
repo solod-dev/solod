@@ -127,7 +127,7 @@ static void test_eval_once(testing_t* t) {
 static void test_clone(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     int vals[] = {1, 2, 3, 4};
-    ints s = {vals, 3, 4};
+    ints s = {vals, 3, so_countof(vals)};
     ints c = slices_clone(a, s);
     testing_want_true(t, c.data != vals);
     testing_want_equal(t, c.len, 3);
@@ -182,7 +182,7 @@ static void test_append(testing_t* t) {
 
     // No allocation when s has room.
     int buf[4] = {1};
-    ints b = {buf, 1, 4};
+    ints b = {buf, 1, so_countof(buf)};
     b = slices_append(a, b, 2, 3);
     testing_want_true(t, b.data == buf);
     testing_want_equal(t, b.len, 3);
