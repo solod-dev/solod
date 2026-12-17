@@ -1,5 +1,6 @@
-// Output and clock for a wasm32-freestanding test build run under a WASI runtime.
+// Output, clock and entropy for a wasm32-freestanding test build run under a WASI runtime.
 #include "so/builtin/builtin.h"
+#include "so/rand/rand.h"
 #include "so/time/time.h"
 
 typedef struct {
@@ -72,4 +73,14 @@ void so_time_sleep(int64_t ns) {
     event ev;
     uint32_t n = 0;
     wasi_poll_oneoff(&sub, &ev, 1, &n);
+}
+
+// --- Entropy ---
+
+__attribute__((import_module("wasi_snapshot_preview1"), import_name("random_get")))
+int32_t
+wasi_random_get(so_byte* buf, uint32_t len);
+
+so_int so_crand_read(so_byte* buf, so_int size) {
+    return wasi_random_get(buf, (uint32_t)size) == 0 ? size : 0;
 }

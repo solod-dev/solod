@@ -47,7 +47,7 @@ else ifeq ($(mode),riscv64)
   RUN := $(call DOCKER_ALPINE,linux/riscv64) $(BIN) $(ARGS)
 else ifeq ($(mode),windows)
   CC := zig cc --target=x86_64-windows-gnu
-  CFLAGS := $(CFLAGS_CORE)
+  CFLAGS := $(CFLAGS_CORE) -lbcrypt
   BIN := $(OUT)/test.exe
   RUN := wine $(BIN) $(ARGS)
 else
@@ -70,6 +70,7 @@ vectors:
 	cd gen && go run ./cmp ../so/cmp/testdata
 	cd gen && go run ./hex ../so/hex/testdata
 	cd gen && go run ./mem ../so/mem/testdata
+	cd gen && go run ./rand ../so/rand/testdata
 	cd gen && go run ./slices ../so/slices/testdata
 	cd gen && go run ./strconv ../so/strconv
 	cd gen && go run ./strings ../so/strings/testdata
