@@ -1,7 +1,8 @@
 // Package bufio implements buffered I/O. It wraps an io_reader or io_writer,
 // creating another object (bufio_reader or bufio_writer) that also
 // implements the interface but provides buffering and some help for textual
-// I/O. Ported from Go's bufio.
+// I/O. bufio_scanner reads input as a sequence of tokens, such as lines or
+// words. Ported from Go's bufio.
 //
 // A buffered object either allocates its buffer with an allocator
 // (bufio_new_reader, bufio_new_writer) and frees it on free, or uses a
@@ -236,3 +237,174 @@ so_error* bufio_writer_write_string(bufio_writer* b, so_string s, so_int* n);
 // bufio_writer_as_writer returns b as an io_writer that writes with
 // bufio_writer_write. b must outlive the writer.
 io_writer bufio_writer_as_writer(bufio_writer* b);
+
+// --- Scanner ---
+
+enum {
+    // bufio_max_scan_token_size is the maximum size used to buffer a token
+    // unless the user sets another one with bufio_new_scanner_size or
+    // bufio_fixed_scanner.
+    // The actual maximum token size may be smaller as the buffer may need
+    // to include, for instance, a newline.
+    bufio_max_scan_token_size = 64 * 1024,
+};
+
+// Errors returned by bufio_scanner_err.
+extern so_error bufio_err_too_long;
+extern so_error bufio_err_negative_advance;
+extern so_error bufio_err_advance_too_far;
+extern so_error bufio_err_bad_read_count;
+
+// bufio_err_final_token is a special sentinel error value. It is intended
+// to be returned by a split function to indicate that the scanning should
+// stop with no error. If the token being delivered with this error is not
+// nil, the token is the last token.
+//
+// The value is useful to stop processing early or when it is necessary to
+// deliver a final empty token (which is different from a nil token).
+extern so_error bufio_err_final_token;
+
+// bufio_split_func is the signature of the split function used to tokenize
+// the input. The arguments are an initial substring of the remaining
+// unprocessed data and a flag, at_eof, that reports whether the reader has
+// no more data to give. The function stores the number of bytes to advance
+// the input in advance and the next token to return to the user, if any,
+// in token, and returns an error, if any. The scanner sets advance to 0 and
+// token to nil before each call.
+//
+// A token is nil if its data pointer is NULL. An empty token with a
+// non-NULL pointer, such as an empty line, is not nil.
+//
+// Scanning stops if the function returns an error, in which case some of
+// the input may be discarded. If that error is bufio_err_final_token,
+// scanning stops with no error. A non-nil token delivered with
+// bufio_err_final_token will be the last token, and a nil token with
+// bufio_err_final_token immediately stops the scanning.
+//
+// Otherwise, the scanner advances the input. If the token is not nil, the
+// scanner returns it to the user. If the token is nil, the scanner reads
+// more data and continues scanning; if there is no more data (if at_eof was
+// true), the scanner returns. If the data does not yet hold a complete
+// token, for instance if it has no newline while scanning lines, a split
+// function can leave advance at 0 and token nil to signal the scanner to
+// read more data into the slice and try again with a longer slice starting
+// at the same point in the input.
+//
+// The function is never called with an empty data slice unless at_eof is
+// true. If at_eof is true, however, data may be non-empty and, as always,
+// holds unprocessed text.
+typedef so_error* (*bufio_split_func)(so_bytes data, bool at_eof, so_int* advance, so_bytes* token);
+
+// bufio_scanner provides a convenient interface for reading data such as a
+// file of newline-delimited lines of text. Successive calls to
+// bufio_scanner_scan step through the tokens of a file, skipping the bytes
+// between the tokens. The specification of a token is defined by a split
+// function; the default split function breaks the input into lines with
+// line termination stripped. Split functions are defined in this package
+// for scanning a file into lines, bytes, UTF-8-encoded runes, and
+// space-delimited words. The client may instead provide a custom split
+// function.
+//
+// Scanning stops unrecoverably at EOF, the first I/O error, or a token too
+// large to fit in the buffer. When a scan stops, the reader may have
+// advanced arbitrarily far past the last token. Programs that need more
+// control over error handling or large tokens, or must run sequential
+// scans on a reader, should use bufio_reader instead.
+//
+// Its fields are private. Do not copy a scanner that is in use.
+typedef struct bufio_scanner {
+    mem_allocator* a;        // allocator for the buffer; NULL if fixed
+    io_reader r;             // reader provided by the client
+    bufio_split_func split;  // function to split the tokens
+    so_int max_token_size;   // maximum size of a token
+    so_bytes token;          // last token returned by split
+    so_bytes buf;            // buffer used as argument to split, buf.len == buf.cap
+    so_int start;            // first non-processed byte in buf
+    so_int end;              // end of data in buf
+    so_error* err;           // sticky error
+    so_int empties;          // count of successive empty tokens
+    bool scan_called;        // scan has been called
+    bool done;               // scan has finished
+} bufio_scanner;
+
+// bufio_new_scanner returns a new scanner to read from r. The split
+// function defaults to bufio_scan_lines, and the maximum token size is
+// bufio_max_scan_token_size. The scanner allocates its buffer with a as
+// needed; free it with bufio_scanner_free.
+bufio_scanner bufio_new_scanner(mem_allocator* a, io_reader r);
+
+// bufio_new_scanner_size is like bufio_new_scanner, but with the given
+// maximum buffer size. The buffer still starts small and grows as needed
+// up to max. If max <= 0, it uses bufio_max_scan_token_size. As with
+// bufio_max_scan_token_size, the actual maximum token size may be smaller
+// as the buffer may need to include, for instance, a newline.
+bufio_scanner bufio_new_scanner_size(mem_allocator* a, io_reader r, so_int max);
+
+// bufio_fixed_scanner returns a scanner that reads from r into the
+// caller's buffer buf. The scanner never allocates: the maximum buffer
+// size is buf.cap, and a token that doesn't fit stops the scanning with
+// bufio_err_too_long. The buffer may need to include, for instance, a
+// newline, so the actual maximum token size may be smaller.
+// 
+// The contents of the buffer are ignored, and bufio_scanner_free is a no-op.
+bufio_scanner bufio_fixed_scanner(so_bytes buf, io_reader r);
+
+// bufio_scanner_free frees the scanner's buffer, if it allocated one. The
+// scanner must not be used after that.
+void bufio_scanner_free(bufio_scanner* s);
+
+// bufio_scanner_split sets the split function for the scanner. The default
+// split function is bufio_scan_lines.
+//
+// It panics if it is called after scanning has started.
+void bufio_scanner_split(bufio_scanner* s, bufio_split_func split);
+
+// bufio_scanner_scan advances the scanner to the next token, which will
+// then be available through bufio_scanner_bytes or bufio_scanner_text. It
+// returns false when there are no more tokens, either by reaching the end
+// of the input or an error. After it returns false, bufio_scanner_err will
+// return any error that occurred during scanning, except that if it was
+// io_eof, bufio_scanner_err will return NULL.
+//
+// It panics if the split function returns too many empty tokens without
+// advancing the input. This is a common error mode for scanners.
+bool bufio_scanner_scan(bufio_scanner* s);
+
+// bufio_scanner_bytes returns the most recent token generated by a call to
+// bufio_scanner_scan. It is a view that may be overwritten by a subsequent
+// call to scan. It does no allocation.
+so_bytes bufio_scanner_bytes(const bufio_scanner* s);
+
+// bufio_scanner_text is like bufio_scanner_bytes but returns the token as a
+// string. It is a view, valid until the next call to scan.
+so_string bufio_scanner_text(const bufio_scanner* s);
+
+// bufio_scanner_err returns the first non-EOF error that was encountered by
+// the scanner.
+so_error* bufio_scanner_err(const bufio_scanner* s);
+
+// bufio_scan_bytes is a split function for a scanner that returns each byte
+// as a token.
+so_error* bufio_scan_bytes(so_bytes data, bool at_eof, so_int* advance, so_bytes* token);
+
+// bufio_scan_runes is a split function for a scanner that returns each
+// UTF-8-encoded rune as a token. The sequence of runes returned is
+// equivalent to that from decoding the input rune by rune, which means that
+// erroneous UTF-8 encodings translate to U+FFFD = "\xef\xbf\xbd". Because
+// of the scan interface, this makes it impossible for the client to
+// distinguish correctly encoded replacement runes from encoding errors.
+so_error* bufio_scan_runes(so_bytes data, bool at_eof, so_int* advance, so_bytes* token);
+
+// bufio_scan_lines is a split function for a scanner that returns each line
+// of text, stripped of any trailing end-of-line marker. The returned line
+// may be empty. The end-of-line marker is one optional carriage return
+// followed by one mandatory newline. In regular expression notation, it is
+// `\r?\n`. The last non-empty line of input will be returned even if it has
+// no newline.
+so_error* bufio_scan_lines(so_bytes data, bool at_eof, so_int* advance, so_bytes* token);
+
+// bufio_scan_words is a split function for a scanner that returns each
+// space-separated word of text, with surrounding spaces deleted. It will
+// never return an empty string. The definition of space is set by
+// unicode_is_space.
+so_error* bufio_scan_words(so_bytes data, bool at_eof, so_int* advance, so_bytes* token);
