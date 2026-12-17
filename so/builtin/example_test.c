@@ -49,6 +49,13 @@ static void example_slices(testing_t* t) {
     so_bytes abcde = so_extend(abc, so_str("de"));
     testing_want_equal(t, so_bytes_string(abcde), so_str("abcde"));
     testing_want_panic(t, so_append(abcde, 'f'));
+
+    // Copy a string (or slice) into a slice. so_copy copies only as
+    // many elements as fit and returns the count.
+    so_byte dst[2];
+    so_int n = so_copy(so_make_slice(so_bytes, dst), so_str("xyz"));
+    testing_want_equal(t, n, 2);
+    testing_want_equal(t, dst[1], 'y');
 }
 
 // A package-level error, compared by identity.

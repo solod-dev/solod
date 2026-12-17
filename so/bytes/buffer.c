@@ -134,8 +134,7 @@ so_error* bytes_buffer_read(bytes_buffer* b, so_bytes p, so_int* n) {
         bytes_buffer_reset(b);
         return p.len == 0 ? NULL : &io_eof;
     }
-    if (m > p.len) m = p.len;
-    if (m > 0) memcpy(p.data, b->buf.data + b->off, (size_t)m);
+    m = so_copy(p, so_slice(b->buf, b->off, b->buf.len));
     b->off += m;
     if (n != NULL) *n = m;
     return NULL;

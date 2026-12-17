@@ -30,9 +30,7 @@ int64_t strings_reader_size(const strings_reader* r) {
 
 // copy_from copies as much of s[i:] into b as fits and returns the count.
 static so_int copy_from(so_bytes b, so_string s, so_int i) {
-    so_int n = s.len - i < b.len ? s.len - i : b.len;
-    if (n > 0) memcpy(b.data, s.data + i, (size_t)n);
-    return n;
+    return so_copy(b, so_string_slice(s, i, s.len));
 }
 
 so_error* strings_reader_read(strings_reader* r, so_bytes b, so_int* n) {

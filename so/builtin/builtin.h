@@ -200,6 +200,19 @@ static inline so_bytes so_string_bytes(so_string s) {
     so_extend__s; \
 })
 
+// so_copy copies elements from src (a slice or string) into dst and returns
+// the number copied, min(dst.len, src.len), like Go's copy(dst, src). The
+// slices may overlap. It does not allocate and never panics.
+#define so_copy(dst, src) ({ \
+    __auto_type so_copy__d = (dst); \
+    __auto_type so_copy__s = (src); \
+    so_int so_copy__n = so_copy__d.len < so_copy__s.len ? so_copy__d.len : so_copy__s.len; \
+    if (so_copy__n > 0) { \
+        memmove(so_copy__d.data, so_copy__s.data, (size_t)so_copy__n * sizeof(*so_copy__d.data)); \
+    } \
+    so_copy__n; \
+})
+
 // --- Errors ---
 
 // so_error is an error value. Errors are package-level sentinels, compared

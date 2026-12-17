@@ -181,8 +181,7 @@ so_error* bufio_reader_read(bufio_reader* b, so_bytes p, so_int* n) {
     }
 
     // Copy as much as we can.
-    *n = p.len < b->w - b->r ? p.len : b->w - b->r;
-    memcpy(p.data, b->buf.data + b->r, (size_t)*n);
+    *n = so_copy(p, so_slice(b->buf, b->r, b->w));
     b->r += *n;
     b->last_byte = b->buf.data[b->r - 1];
     b->last_rune_size = -1;

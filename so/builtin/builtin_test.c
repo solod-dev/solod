@@ -94,6 +94,44 @@ static void test_append(testing_t* t) {
     testing_want_equal(t, ss.data[1], so_str("y"));
 }
 
+static void test_copy(testing_t* t) {
+    so_byte buf[5] = {0};
+    so_bytes s = so_make_slice(so_bytes, buf);
+
+    // From a string; dst is longer.
+    testing_want_equal(t, so_copy(s, so_str("abc")), 3);
+    testing_want_equal(t, so_bytes_string(s), so_str("abc\0\0"));
+
+    // src is longer: copies only dst.len.
+    so_bytes two = {buf, 2, so_countof(buf)};
+    testing_want_equal(t, so_copy(two, so_str("xyz")), 2);
+    testing_want_equal(t, so_bytes_string(s), so_str("xyc\0\0"));
+
+    // Overlapping: shift right, then left.
+    testing_want_equal(t, so_copy(so_slice(s, 1, 5), s), 4);
+    testing_want_equal(t, so_bytes_string(s), so_str("xxyc\0"));
+    testing_want_equal(t, so_copy(s, so_slice(s, 1, 5)), 4);
+    testing_want_equal(t, so_bytes_string(s), so_str("xyc\0\0"));
+
+    // Empty and nil slices copy nothing.
+    so_bytes nil = {0};
+    testing_want_equal(t, so_copy(nil, s), 0);
+    testing_want_equal(t, so_copy(s, nil), 0);
+    testing_want_equal(t, so_copy(s, so_str("")), 0);
+    testing_want_equal(t, so_bytes_string(s), so_str("xyc\0\0"));
+
+    // Generic over any slice type; counts elements, not bytes.
+    so_string src[3] = {so_str("a"), so_str("b"), so_str("c")};
+    so_string dst[2];
+    testing_want_equal(t, so_copy(so_make_slice(so_strings, dst), so_make_slice(so_strings, src)), 2);
+    testing_want_equal(t, dst[1], so_str("b"));
+
+    // Arguments are evaluated exactly once.
+    int n = 0;
+    testing_want_equal(t, so_copy((n++, s), so_str("q")), 1);
+    testing_want_equal(t, n, 1);
+}
+
 static void test_append_once(testing_t* t) {
     // Macro arguments are evaluated exactly once.
     so_byte buf[4];
@@ -133,6 +171,7 @@ static const testing_test tests[] = {
     {"slice", test_slice},
     {"at", test_at},
     {"append", test_append},
+    {"copy", test_copy},
     {"append_once", test_append_once},
     {"error", test_error},
     {"panic", test_panic},
