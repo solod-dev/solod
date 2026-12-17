@@ -6,30 +6,6 @@
 #include "so/bits/bits.h"
 #include "so/crand/crand.h"
 
-int64_t rand_rand_int64(rand_rand* r) {
-    return (int64_t)(rand_source_uint64(r->src) & ~(UINT64_C(1) << 63));
-}
-
-uint32_t rand_rand_uint32(rand_rand* r) {
-    return (uint32_t)(rand_source_uint64(r->src) >> 32);
-}
-
-uint64_t rand_rand_uint64(rand_rand* r) {
-    return rand_source_uint64(r->src);
-}
-
-int32_t rand_rand_int32(rand_rand* r) {
-    return (int32_t)(rand_source_uint64(r->src) >> 33);
-}
-
-so_int rand_rand_int(rand_rand* r) {
-    return (so_int)((so_uint)rand_source_uint64(r->src) << 1 >> 1);
-}
-
-so_uint rand_rand_uint(rand_rand* r) {
-    return (so_uint)rand_source_uint64(r->src);
-}
-
 // uint32n is an identical computation to uint64n but in 32-bit math, for
 // 32-bit targets. It gives the same output sequence as uint64n.
 static uint32_t uint32n(rand_rand* r, uint32_t n) {
@@ -92,24 +68,8 @@ static uint64_t uint64n(rand_rand* r, uint64_t n) {
     return hi;
 }
 
-int64_t rand_rand_int64n(rand_rand* r, int64_t n) {
-    so_assert(n > 0, "rand: invalid argument to int64n");
-    return (int64_t)uint64n(r, (uint64_t)n);
-}
-
-uint64_t rand_rand_uint64n(rand_rand* r, uint64_t n) {
-    so_assert(n != 0, "rand: invalid argument to uint64n");
-    return uint64n(r, n);
-}
-
-int32_t rand_rand_int32n(rand_rand* r, int32_t n) {
-    so_assert(n > 0, "rand: invalid argument to int32n");
-    return (int32_t)uint64n(r, (uint64_t)n);
-}
-
-uint32_t rand_rand_uint32n(rand_rand* r, uint32_t n) {
-    so_assert(n != 0, "rand: invalid argument to uint32n");
-    return (uint32_t)uint64n(r, n);
+so_int rand_rand_int(rand_rand* r) {
+    return (so_int)((so_uint)rand_source_uint64(r->src) << 1 >> 1);
 }
 
 so_int rand_rand_intn(rand_rand* r, so_int n) {
@@ -117,19 +77,59 @@ so_int rand_rand_intn(rand_rand* r, so_int n) {
     return (so_int)uint64n(r, (uint64_t)n);
 }
 
+int32_t rand_rand_int32(rand_rand* r) {
+    return (int32_t)(rand_source_uint64(r->src) >> 33);
+}
+
+int32_t rand_rand_int32n(rand_rand* r, int32_t n) {
+    so_assert(n > 0, "rand: invalid argument to int32n");
+    return (int32_t)uint64n(r, (uint64_t)n);
+}
+
+int64_t rand_rand_int64(rand_rand* r) {
+    return (int64_t)(rand_source_uint64(r->src) & ~(UINT64_C(1) << 63));
+}
+
+int64_t rand_rand_int64n(rand_rand* r, int64_t n) {
+    so_assert(n > 0, "rand: invalid argument to int64n");
+    return (int64_t)uint64n(r, (uint64_t)n);
+}
+
+so_uint rand_rand_uint(rand_rand* r) {
+    return (so_uint)rand_source_uint64(r->src);
+}
+
 so_uint rand_rand_uintn(rand_rand* r, so_uint n) {
     so_assert(n != 0, "rand: invalid argument to uintn");
     return (so_uint)uint64n(r, n);
 }
 
-double rand_rand_float64(rand_rand* r) {
-    // There are exactly 1<<53 doubles in [0,1). Use intn(1<<53) / (1<<53).
-    return (double)(rand_rand_uint64(r) << 11 >> 11) / (double)(UINT64_C(1) << 53);
+uint32_t rand_rand_uint32(rand_rand* r) {
+    return (uint32_t)(rand_source_uint64(r->src) >> 32);
+}
+
+uint32_t rand_rand_uint32n(rand_rand* r, uint32_t n) {
+    so_assert(n != 0, "rand: invalid argument to uint32n");
+    return (uint32_t)uint64n(r, n);
+}
+
+uint64_t rand_rand_uint64(rand_rand* r) {
+    return rand_source_uint64(r->src);
+}
+
+uint64_t rand_rand_uint64n(rand_rand* r, uint64_t n) {
+    so_assert(n != 0, "rand: invalid argument to uint64n");
+    return uint64n(r, n);
 }
 
 float rand_rand_float32(rand_rand* r) {
     // There are exactly 1<<24 floats in [0,1). Use intn(1<<24) / (1<<24).
     return (float)(rand_rand_uint32(r) << 8 >> 8) / (float)(1 << 24);
+}
+
+double rand_rand_float64(rand_rand* r) {
+    // There are exactly 1<<53 doubles in [0,1). Use intn(1<<53) / (1<<53).
+    return (double)(rand_rand_uint64(r) << 11 >> 11) / (double)(UINT64_C(1) << 53);
 }
 
 // --- Top-level functions ---
@@ -176,66 +176,66 @@ static rand_rand* global(void) {
     return &global_rand;
 }
 
-int64_t rand_int64(void) {
-    return rand_rand_int64(global());
-}
-
-uint32_t rand_uint32(void) {
-    return rand_rand_uint32(global());
-}
-
-uint64_t rand_uint64(void) {
-    return rand_rand_uint64(global());
-}
-
-int32_t rand_int32(void) {
-    return rand_rand_int32(global());
-}
-
 so_int rand_int(void) {
     return rand_rand_int(global());
-}
-
-so_uint rand_uint(void) {
-    return rand_rand_uint(global());
-}
-
-int64_t rand_int64n(int64_t n) {
-    return rand_rand_int64n(global(), n);
-}
-
-uint64_t rand_uint64n(uint64_t n) {
-    return rand_rand_uint64n(global(), n);
-}
-
-int32_t rand_int32n(int32_t n) {
-    return rand_rand_int32n(global(), n);
-}
-
-uint32_t rand_uint32n(uint32_t n) {
-    return rand_rand_uint32n(global(), n);
 }
 
 so_int rand_intn(so_int n) {
     return rand_rand_intn(global(), n);
 }
 
+int32_t rand_int32(void) {
+    return rand_rand_int32(global());
+}
+
+int32_t rand_int32n(int32_t n) {
+    return rand_rand_int32n(global(), n);
+}
+
+int64_t rand_int64(void) {
+    return rand_rand_int64(global());
+}
+
+int64_t rand_int64n(int64_t n) {
+    return rand_rand_int64n(global(), n);
+}
+
+so_uint rand_uint(void) {
+    return rand_rand_uint(global());
+}
+
 so_uint rand_uintn(so_uint n) {
     return rand_rand_uintn(global(), n);
 }
 
-double rand_float64(void) {
-    return rand_rand_float64(global());
+uint32_t rand_uint32(void) {
+    return rand_rand_uint32(global());
+}
+
+uint32_t rand_uint32n(uint32_t n) {
+    return rand_rand_uint32n(global(), n);
+}
+
+uint64_t rand_uint64(void) {
+    return rand_rand_uint64(global());
+}
+
+uint64_t rand_uint64n(uint64_t n) {
+    return rand_rand_uint64n(global(), n);
 }
 
 float rand_float32(void) {
     return rand_rand_float32(global());
 }
 
-double rand_norm_float64(void) {
-    return rand_rand_norm_float64(global());
+double rand_float64(void) {
+    return rand_rand_float64(global());
 }
 
 double rand_exp_float64(void) {
     return rand_rand_exp_float64(global());
+}
+
+double rand_norm_float64(void) {
+    return rand_rand_norm_float64(global());
 }

@@ -53,65 +53,57 @@ static inline rand_rand rand_new(rand_source src) {
     return (rand_rand){src};
 }
 
-// rand_rand_int64 returns a non-negative pseudo-random 63-bit integer as an
-// int64_t.
-int64_t rand_rand_int64(rand_rand* r);
-
-// rand_rand_uint32 returns a pseudo-random 32-bit value as a uint32_t.
-uint32_t rand_rand_uint32(rand_rand* r);
-
-// rand_rand_uint64 returns a pseudo-random 64-bit value as a uint64_t.
-uint64_t rand_rand_uint64(rand_rand* r);
-
-// rand_rand_int32 returns a non-negative pseudo-random 31-bit integer as an
-// int32_t.
-int32_t rand_rand_int32(rand_rand* r);
-
 // rand_rand_int returns a non-negative pseudo-random so_int.
 so_int rand_rand_int(rand_rand* r);
-
-// rand_rand_uint returns a pseudo-random so_uint.
-so_uint rand_rand_uint(rand_rand* r);
-
-// rand_rand_int64n returns, as an int64_t, a non-negative pseudo-random
-// number in the half-open interval [0,n). It panics if n <= 0.
-int64_t rand_rand_int64n(rand_rand* r, int64_t n);
-
-// rand_rand_uint64n returns, as a uint64_t, a pseudo-random number in the
-// half-open interval [0,n). It panics if n == 0.
-uint64_t rand_rand_uint64n(rand_rand* r, uint64_t n);
-
-// rand_rand_int32n returns, as an int32_t, a non-negative pseudo-random
-// number in the half-open interval [0,n). It panics if n <= 0.
-int32_t rand_rand_int32n(rand_rand* r, int32_t n);
-
-// rand_rand_uint32n returns, as a uint32_t, a pseudo-random number in the
-// half-open interval [0,n). It panics if n == 0.
-uint32_t rand_rand_uint32n(rand_rand* r, uint32_t n);
 
 // rand_rand_intn returns, as an so_int, a non-negative pseudo-random number
 // in the half-open interval [0,n). It panics if n <= 0.
 so_int rand_rand_intn(rand_rand* r, so_int n);
 
+// rand_rand_int32 returns a non-negative pseudo-random 31-bit integer as an
+// int32_t.
+int32_t rand_rand_int32(rand_rand* r);
+
+// rand_rand_int32n returns, as an int32_t, a non-negative pseudo-random
+// number in the half-open interval [0,n). It panics if n <= 0.
+int32_t rand_rand_int32n(rand_rand* r, int32_t n);
+
+// rand_rand_int64 returns a non-negative pseudo-random 63-bit integer as an
+// int64_t.
+int64_t rand_rand_int64(rand_rand* r);
+
+// rand_rand_int64n returns, as an int64_t, a non-negative pseudo-random
+// number in the half-open interval [0,n). It panics if n <= 0.
+int64_t rand_rand_int64n(rand_rand* r, int64_t n);
+
+// rand_rand_uint returns a pseudo-random so_uint.
+so_uint rand_rand_uint(rand_rand* r);
+
 // rand_rand_uintn returns, as an so_uint, a pseudo-random number in the
 // half-open interval [0,n). It panics if n == 0.
 so_uint rand_rand_uintn(rand_rand* r, so_uint n);
 
-// rand_rand_float64 returns, as a double, a pseudo-random number in the
-// half-open interval [0.0,1.0).
-double rand_rand_float64(rand_rand* r);
+// rand_rand_uint32 returns a pseudo-random 32-bit value as a uint32_t.
+uint32_t rand_rand_uint32(rand_rand* r);
+
+// rand_rand_uint32n returns, as a uint32_t, a pseudo-random number in the
+// half-open interval [0,n). It panics if n == 0.
+uint32_t rand_rand_uint32n(rand_rand* r, uint32_t n);
+
+// rand_rand_uint64 returns a pseudo-random 64-bit value as a uint64_t.
+uint64_t rand_rand_uint64(rand_rand* r);
+
+// rand_rand_uint64n returns, as a uint64_t, a pseudo-random number in the
+// half-open interval [0,n). It panics if n == 0.
+uint64_t rand_rand_uint64n(rand_rand* r, uint64_t n);
 
 // rand_rand_float32 returns, as a float, a pseudo-random number in the
 // half-open interval [0.0,1.0).
 float rand_rand_float32(rand_rand* r);
 
-// rand_rand_norm_float64 returns a normally distributed double in the range
-// [-DBL_MAX, +DBL_MAX] with standard normal distribution (mean = 0,
-// stddev = 1). To produce a different normal distribution, callers can
-// adjust the output using:
-//
-//     sample = rand_rand_norm_float64(r) * desired_stddev + desired_mean
-double rand_rand_norm_float64(rand_rand* r);
+// rand_rand_float64 returns, as a double, a pseudo-random number in the
+// half-open interval [0.0,1.0).
+double rand_rand_float64(rand_rand* r);
 
 // rand_rand_exp_float64 returns an exponentially distributed double in the
 // range (0, +DBL_MAX] with an exponential distribution whose rate parameter
@@ -120,6 +112,14 @@ double rand_rand_norm_float64(rand_rand* r);
 //
 //     sample = rand_rand_exp_float64(r) / desired_rate_parameter
 double rand_rand_exp_float64(rand_rand* r);
+
+// rand_rand_norm_float64 returns a normally distributed double in the range
+// [-DBL_MAX, +DBL_MAX] with standard normal distribution (mean = 0,
+// stddev = 1). To produce a different normal distribution, callers can
+// adjust the output using:
+//
+//     sample = rand_rand_norm_float64(r) * desired_stddev + desired_mean
+double rand_rand_norm_float64(rand_rand* r);
 
 // --- PCG ---
 
@@ -170,19 +170,68 @@ so_error* rand_pcg_unmarshal_binary(rand_pcg* p, so_bytes data);
 // These functions use the generator of the calling thread. They behave like
 // the rand_rand functions of the same name.
 
-int64_t rand_int64(void);
-uint32_t rand_uint32(void);
-uint64_t rand_uint64(void);
-int32_t rand_int32(void);
+// rand_int returns a non-negative pseudo-random so_int
+// from the default source.
 so_int rand_int(void);
-so_uint rand_uint(void);
-int64_t rand_int64n(int64_t n);
-uint64_t rand_uint64n(uint64_t n);
-int32_t rand_int32n(int32_t n);
-uint32_t rand_uint32n(uint32_t n);
+
+// rand_intn returns, as an so_int, a non-negative pseudo-random number
+// in the half-open interval [0,n), from the default source. It panics if n <= 0.
 so_int rand_intn(so_int n);
+
+// rand_int32 returns a non-negative pseudo-random 31-bit integer as an int32_t
+// from the default source.
+int32_t rand_int32(void);
+
+// rand_int32n returns, as an int32_t, a non-negative pseudo-random
+// number in the half-open interval [0,n), from the default source. It panics if n <= 0.
+int32_t rand_int32n(int32_t n);
+
+// rand_int64 returns a non-negative pseudo-random 63-bit integer as an int64_t
+// from the default source.
+int64_t rand_int64(void);
+
+// rand_int64n returns, as an int64_t, a non-negative pseudo-random number
+// in the half-open interval [0,n), from the default source. It panics if n <= 0.
+int64_t rand_int64n(int64_t n);
+
+// rand_uint returns a pseudo-random so_uint
+// from the default source.
+so_uint rand_uint(void);
+
+// rand_uintn returns, as an so_uint, a pseudo-random number in the
+// half-open interval [0,n), from the default source. It panics if n == 0.
 so_uint rand_uintn(so_uint n);
-double rand_float64(void);
+
+// rand_uint32 returns a pseudo-random 32-bit value as a uint32_t
+// from the default source.
+uint32_t rand_uint32(void);
+
+// rand_uint32n returns, as a uint32_t, a pseudo-random number in the
+// half-open interval [0,n), from the default source. It panics if n == 0.
+uint32_t rand_uint32n(uint32_t n);
+
+// rand_uint64 returns a pseudo-random 64-bit value as a uint64_t
+// from the default source.
+uint64_t rand_uint64(void);
+
+// rand_uint64n returns, as a uint64_t, a pseudo-random number in the
+// half-open interval [0,n), from the default source. It panics if n == 0.
+uint64_t rand_uint64n(uint64_t n);
+
+// rand_float32 returns, as a float, a pseudo-random number in the
+// half-open interval [0.0,1.0), from the default source.
 float rand_float32(void);
-double rand_norm_float64(void);
+
+// rand_float64 returns, as a double, a pseudo-random number in the
+// half-open interval [0.0,1.0), from the default source.
+double rand_float64(void);
+
+// rand_exp_float64 returns an exponentially distributed double in the
+// range (0, +DBL_MAX] with an exponential distribution whose rate parameter
+// (lambda) is 1 and whose mean is 1/lambda (1) from the default source.
 double rand_exp_float64(void);
+
+// rand_norm_float64 returns a normally distributed double in the range
+// [-DBL_MAX, +DBL_MAX] with standard normal distribution (mean = 0,
+// stddev = 1) from the default source.
+double rand_norm_float64(void);
