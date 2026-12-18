@@ -10,6 +10,7 @@
 // of a value first, then write the padding and the value's parts.
 
 #include "so/fmt/fmt.h"
+#include "so/strconv/strconv.h"
 #include "so/unicode/unicode.h"
 #include "so/utf8/utf8.h"
 
@@ -381,6 +382,160 @@ static void fmt_sx(printer* p, so_string s, const char* digits) {
     }
 }
 
+// The exact expansion of a float64 is finite: at most 1074 decimal digits
+// after the point (%f), 767 significant decimal digits (%e, %g) and 13
+// hexadecimal digits after the point (%x). Every further digit is zero, so
+// format_float formats with the precision clamped a bit above these limits and
+// writes the remaining zeros itself, instead of buffering them.
+enum {
+    float_f_prec = 1100,
+    float_e_prec = 800,
+    float_x_prec = 16,
+};
+
+// is_exponent reports whether c starts the exponent of a float formatted
+// with verb. Hexadecimal digits include 'e', so %x only has 'p'.
+static bool is_exponent(so_byte c, char verb) {
+    if (c == 'p' || c == 'P') {
+        return true;
+    }
+    return (c == 'e' || c == 'E') && verb != 'x' && verb != 'X';
+}
+
+// format_float formats a float. The default precision for each verb is
+// specified as the last argument; -1 means use the smallest number of
+// digits necessary to represent the value uniquely.
+static void format_float(printer* p, double v, char verb, so_int prec) {
+    // Explicit precision in format specifier overrules default precision.
+    if (p->prec_present) {
+        prec = p->prec;
+    }
+    so_int limit = -1;
+    switch (verb) {
+        case 'f':
+            limit = float_f_prec;
+            break;
+        case 'e':
+        case 'E':
+        case 'g':
+        case 'G':
+            limit = float_e_prec;
+            break;
+        case 'x':
+        case 'X':
+            limit = float_x_prec;
+            break;
+    }
+    so_int fprec = prec;
+    so_int zeros = 0;  // zeros to write between the digits and the exponent
+    if (limit >= 0 && prec > limit) {
+        fprec = limit;
+        // %g removes trailing zeros, so it needs none back.
+        if (verb != 'g' && verb != 'G') {
+            zeros = prec - limit;
+        }
+    }
+
+    // Format number, reserving space for leading + sign if needed.
+    // The longest result is %f of a large number: sign, 309 integer digits,
+    // a point and the fraction.
+    so_byte buf[1 + 1 + 309 + 1 + float_f_prec];
+    so_bytes b = strconv_append_float((so_bytes){buf, 1, so_countof(buf)}, v, verb, fprec, 64);
+    so_byte* num = b.data;
+    so_int n = b.len;
+    if (num[1] == '-' || num[1] == '+') {
+        num++;
+        n--;
+    } else {
+        num[0] = '+';
+    }
+    // The space flag means to add a leading space instead of a "+" sign
+    // unless the sign is explicitly asked for by the plus flag.
+    if (p->space && num[0] == '+' && !p->plus) {
+        num[0] = ' ';
+    }
+    // Special handling for infinities and NaN,
+    // which don't look like a number so shouldn't be padded with zeros.
+    if (num[1] == 'I' || num[1] == 'N') {
+        bool zero = p->zero;
+        p->zero = false;
+        // Remove sign before NaN if not asked for.
+        if (num[1] == 'N' && !p->space && !p->plus) {
+            num++;
+            n--;
+        }
+        pad(p, (so_string){num, n});
+        p->zero = zero;
+        return;
+    }
+
+    // The exponent, if any, starts at num[t].
+    so_int t = 1;
+    while (t < n && !is_exponent(num[t], verb)) {
+        t++;
+    }
+    // The sharp flag forces printing a decimal point for non-binary formats
+    // and retains trailing zeros, which we may need to restore.
+    bool point = false;  // a decimal point to add
+    if (p->sharp && verb != 'b') {
+        so_int digits = 0;
+        if (verb == 'g' || verb == 'G' || verb == 'x') {
+            // If no precision is set explicitly use a precision of 6.
+            digits = prec == -1 ? 6 : prec;
+        }
+        bool has_point = false;
+        bool saw_nonzero = false;
+        // Starting from i = 1 to skip the sign.
+        for (so_int i = 1; i < t; i++) {
+            if (num[i] == '.') {
+                has_point = true;
+                continue;
+            }
+            if (num[i] != '0') {
+                saw_nonzero = true;
+            }
+            // Count significant digits after the first non-zero digit.
+            if (saw_nonzero) {
+                digits--;
+            }
+        }
+        if (saw_nonzero) {
+            digits -= zeros;  // the zeros not formatted are digits too
+        }
+        if (!has_point) {
+            // Leading digit 0 should contribute once to digits.
+            if (t == 2 && num[1] == '0') {
+                digits--;
+            }
+            point = true;
+        }
+        if (digits > 0) {
+            zeros += digits;
+        }
+    }
+
+    // We want a sign if asked for and if the sign is not positive.
+    so_int skip = p->plus || num[0] != '+' ? 0 : 1;
+    so_int width = n - skip + (point ? 1 : 0) + zeros;
+    if (skip == 0 && p->zero && !p->minus && p->wid_present && p->wid > width) {
+        // If we're zero padding to the left we want the sign before the
+        // leading zeros. Achieve this by writing the sign out and then
+        // padding the unsigned number.
+        write_byte(p, num[0]);
+        write_padding(p, p->wid - width);
+        skip = 1;
+    } else {
+        pad_left(p, width);
+    }
+    write_bytes(p, num + skip, t - skip);
+    if (point) {
+        write_byte(p, '.');
+    }
+    write_repeat(p, '0', zeros);
+    write_bytes(p, num + t, n - t);
+    pad_right(p, width);
+}
+
 // --- Printing (print.go) ---
 
 static void print_arg(printer* p, fmt_arg arg, so_rune verb);
@@ -391,6 +546,8 @@ static const char* kind_name(fmt_kind k) {
             return "int";
         case fmt_kind_uint:
             return "uint";
+        case fmt_kind_float:
+            return "float64";
         case fmt_kind_string:
             return "string";
         case fmt_kind_bool:
@@ -454,6 +611,31 @@ static void fmt_int_verb(printer* p, fmt_arg arg, uint64_t v, bool is_signed, so
             break;
         case 'U':
             fmt_unicode(p, v);
+            break;
+        default:
+            bad_verb(p, arg, verb);
+    }
+}
+
+static void fmt_float_verb(printer* p, fmt_arg arg, so_rune verb) {
+    switch (verb) {
+        case 'v':
+            format_float(p, arg.f, 'g', -1);
+            break;
+        case 'b':
+        case 'g':
+        case 'G':
+        case 'x':
+        case 'X':
+            format_float(p, arg.f, (char)verb, -1);
+            break;
+        case 'f':
+        case 'e':
+        case 'E':
+            format_float(p, arg.f, (char)verb, 6);
+            break;
+        case 'F':
+            format_float(p, arg.f, 'f', 6);
             break;
         default:
             bad_verb(p, arg, verb);
@@ -533,6 +715,9 @@ static void print_arg(printer* p, fmt_arg arg, so_rune verb) {
             break;
         case fmt_kind_uint:
             fmt_int_verb(p, arg, arg.u, false, verb);
+            break;
+        case fmt_kind_float:
+            fmt_float_verb(p, arg, verb);
             break;
         case fmt_kind_string:
             fmt_string(p, arg, arg.s, verb);

@@ -13,7 +13,7 @@ static const sprintf_case sprintf_cases[] = {
 };
 
 static void test_sprintf(testing_t* t) {
-    so_byte buf[512];
+    so_byte buf[4096];
     for (so_int i = 0; i < so_countof(sprintf_cases); i++) {
         testing_row(t, i);
         const sprintf_case* c = &sprintf_cases[i];
@@ -83,6 +83,22 @@ static void test_fprintf_long(testing_t* t) {
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, cw.n, 1000);
     testing_want_true(t, cw.ok);
+
+    // And a float precision far past the exact digits of a float64.
+    mem_allocator* a = testing_allocator(t);
+    bytes_buffer b = bytes_new_buffer(a);
+    err = fmt_fprintf(bytes_buffer_as_writer(&b), "%.1000000e", fmt_float(1.5));
+    testing_want_equal(t, err, NULL);
+    so_string s = bytes_buffer_string(&b);
+    testing_want_equal(t, s.len, 1000006);
+    testing_want_equal(t, so_string_slice(s, 0, 3), so_str("1.5"));
+    testing_want_equal(t, so_string_slice(s, s.len - 4, s.len), so_str("e+00"));
+    so_int zeros = 0;
+    while (s.data[3 + zeros] == '0') {
+        zeros++;
+    }
+    testing_want_equal(t, zeros, 999999);
+    bytes_buffer_free(&b);
 }
 
 static so_error err_test = errors_new("test error");

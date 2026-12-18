@@ -1,5 +1,5 @@
 // Package fmt implements formatted output with functions analogous to C's
-// printf, using Go's verbs and producing the bytes Go produces.
+// printf, using Go's verbs.
 //
 // C variadic arguments carry no types, so every argument is wrapped in a
 // fmt_arg that records its kind:
@@ -31,6 +31,26 @@
 //	%X	base 16, with upper-case letters for A-F
 //	%U	Unicode format: U+1234; same as "U+%04X"
 //
+// Floating-point (fmt_float):
+//
+//	%b	decimalless scientific notation with exponent a power of two,
+//		e.g. -123456p-78
+//	%e	scientific notation, e.g. -1.234456e+78
+//	%E	scientific notation, e.g. -1.234456E+78
+//	%f	decimal point but no exponent, e.g. 123.456
+//	%F	synonym for %f
+//	%g	%e for large exponents, %f otherwise
+//	%G	%E for large exponents, %F otherwise
+//	%x	hexadecimal notation (with decimal power of two exponent),
+//		e.g. -0x1.23abcp+20
+//	%X	upper-case hexadecimal notation, e.g. -0X1.23ABCP+20
+//
+// The default precision is the smallest number of digits necessary to
+// represent the value uniquely, except for %e, %f and %F, where it is 6.
+// For %g and %G, the precision is the maximum number of significant digits
+// (trailing zeros are removed). The '#' flag keeps the decimal point and,
+// for %g and %G, trailing zeros.
+//
 // String (fmt_str) and error (fmt_err, its message):
 //
 //	%s	the uninterpreted bytes of the string
@@ -42,15 +62,15 @@
 //	%p	base 16 notation, with leading 0x
 //	%b, %d, %o, %x and %X also work, formatting the address as an integer.
 //
-// The default format for %v is %t for booleans, %d for integers, %s for
-// strings and errors, and %p for pointers (<nil> for NULL).
+// The default format for %v is %t for booleans, %d for integers, %g for floats,
+// %s for strings and errors, and %p for pointers (<nil> for NULL).
 //
 // Width is an optional decimal with precision after a period ("%8.3d"),
 // or '*' to take them from the next argument, which must be an integer.
 // The flags are '+', '-', '#', ' ' and '0'. An explicit index "%[n]d"
 // (one-based) selects the argument to format.
 //
-// Not supported: floats (yet), %q, %T and %w, and the Go-syntax %#v
+// Not supported: complex numbers, %q, %T and %w, and the Go-syntax %#v
 // (the '#' flag is ignored with %v).
 //
 // # Format errors
@@ -67,7 +87,7 @@
 //	Invalid or invalid use of argument index: %!verb(BADINDEX)
 //	Missing verb at the end: %!(NOVERB)
 //
-// The kind names are int, uint, string, bool, pointer and error.
+// The kind names are int, uint, float64, string, bool, pointer and error.
 #pragma once
 #include "so/builtin/builtin.h"
 #include "so/io/io.h"
@@ -76,6 +96,7 @@
 typedef enum fmt_kind {
     fmt_kind_int = 1,
     fmt_kind_uint,
+    fmt_kind_float,
     fmt_kind_string,
     fmt_kind_bool,
     fmt_kind_ptr,
@@ -89,6 +110,7 @@ typedef struct fmt_arg {
     union {
         int64_t i;
         uint64_t u;
+        double f;
         so_string s;
         bool b;
         const void* p;
@@ -107,6 +129,11 @@ static inline fmt_arg fmt_int(int64_t v) {
 // fmt_uint wraps an unsigned integer.
 static inline fmt_arg fmt_uint(uint64_t v) {
     return (fmt_arg){.kind = fmt_kind_uint, .u = v};
+}
+
+// fmt_float wraps a double.
+static inline fmt_arg fmt_float(double v) {
+    return (fmt_arg){.kind = fmt_kind_float, .f = v};
 }
 
 // fmt_str wraps a string. For a byte slice, use fmt_str(so_bytes_string(b)).

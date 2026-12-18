@@ -45,6 +45,13 @@ static void example_verbs(testing_t* t) {
     testing_want_equal(t, fmt_sprintf(b, "%t %v", fmt_bool(true), fmt_err(&io_eof)),
                        so_str("true EOF"));
 
+    // Floats: shortest by default, or with a fixed precision.
+    fmt_arg f = fmt_float(1234.5678);
+    testing_want_equal(t, fmt_sprintf(b, "%v %.2f %e %G", f, f, f, f),
+                       so_str("1234.5678 1234.57 1.234568e+03 1234.5678"));
+    testing_want_equal(t, fmt_sprintf(b, "[%+08.3f] [%-8.1f] [%x]", fmt_float(-3.14159), fmt_float(2.5), fmt_float(1.0)),
+                       so_str("[-003.142] [2.5     ] [0x1p+00]"));
+
     // Width and precision from arguments, and explicit argument indexes.
     testing_want_equal(t, fmt_sprintf(b, "[%*.*d]", fmt_int(8), fmt_int(4), n), so_str("[    0042]"));
     testing_want_equal(t, fmt_sprintf(b, "%[2]d %[1]d %[2]x", fmt_int(1), fmt_int(255)),
