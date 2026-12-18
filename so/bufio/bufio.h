@@ -345,7 +345,7 @@ bufio_scanner bufio_new_scanner_size(mem_allocator* a, io_reader r, so_int max);
 // size is buf.cap, and a token that doesn't fit stops the scanning with
 // bufio_err_too_long. The buffer may need to include, for instance, a
 // newline, so the actual maximum token size may be smaller.
-// 
+//
 // The contents of the buffer are ignored, and bufio_scanner_free is a no-op.
 bufio_scanner bufio_fixed_scanner(so_bytes buf, io_reader r);
 

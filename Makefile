@@ -68,6 +68,7 @@ vectors:
 	cd gen && go run ./bits ../so/bits/testdata
 	cd gen && go run ./bytes ../so/bytes/testdata
 	cd gen && go run ./cmp ../so/cmp/testdata
+	cd gen && go run ./fmt ../so/fmt/testdata
 	cd gen && go run ./hex ../so/hex/testdata
 	cd gen && go run ./mem ../so/mem/testdata
 	@# NormFloat64 and ExpFloat64 depend on the last bits of math.Exp and math.Log,
