@@ -3,7 +3,7 @@
 #include "so/testing/testing.h"
 
 static void example_sprintf(testing_t* t) {
-    // Sprintf formats into a caller's buffer and returns a view of it.
+    // sprintf formats into a caller's buffer and returns a view of it.
     so_byte abuf[64];
     so_bytes buf = so_make_slice(so_bytes, abuf);
     so_string name = so_str("Kim");
@@ -13,7 +13,7 @@ static void example_sprintf(testing_t* t) {
 }
 
 static void example_fprintf(testing_t* t) {
-    // Fprintf writes to any io_writer.
+    // fprintf writes to any io_writer.
     bytes_buffer b = bytes_new_buffer(&mem_system);
     io_writer w = bytes_buffer_as_writer(&b);
     so_error* err = fmt_fprintf(w, "%-6s|%6d|%06.2x|\n", fmt_str(so_str("one")), fmt_int(1), fmt_uint(255));
@@ -23,6 +23,17 @@ static void example_fprintf(testing_t* t) {
     testing_want_equal(t, bytes_buffer_string(&b), so_str("one   |     1|    ff|\n"
                                                           "twelve|   -12|  BEEF|\n"));
     bytes_buffer_free(&b);
+}
+
+static void example_println(testing_t* t) {
+    // sprint and sprintln format each argument with %v. println always
+    // separates arguments with spaces; print only between non-strings.
+    so_byte abuf[64];
+    so_bytes buf = so_make_slice(so_bytes, abuf);
+    fmt_arg name = fmt_str(so_str("Kim")), age = fmt_int(22);
+    testing_want_equal(t, fmt_sprintln(buf, name, fmt_str(so_str("is")), age), so_str("Kim is 22\n"));
+    testing_want_equal(t, fmt_sprint(buf, name, fmt_str(so_str(" is ")), age), so_str("Kim is 22"));
+    testing_want_equal(t, fmt_sprint(buf, fmt_int(1), fmt_int(2), fmt_str(so_str("!"))), so_str("1 2!"));
 }
 
 static void example_verbs(testing_t* t) {
@@ -75,6 +86,7 @@ static void example_errors(testing_t* t) {
 static const testing_test tests[] = {
     {"sprintf", example_sprintf},
     {"fprintf", example_fprintf},
+    {"println", example_println},
     {"verbs", example_verbs},
     {"errors", example_errors},
 };

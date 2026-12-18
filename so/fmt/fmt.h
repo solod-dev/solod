@@ -9,6 +9,10 @@
 // A verb that doesn't suit the argument's kind prints an error instead of
 // undefined behavior, as in Go (see below).
 //
+// The print and println families format each argument with %v:
+//
+//	fmt_println(fmt_str(so_str("x =")), fmt_int(x));  // x = 42
+//
 // # Verbs
 //
 // General:
@@ -178,3 +182,31 @@ so_error* fmt_vfprintf(io_writer w, const char* format, fmt_args args);
 // into buf.cap bytes, it is silently truncated.
 #define fmt_sprintf(buf, format, ...) fmt_vsprintf(buf, format, fmt_args_of(__VA_ARGS__))
 so_string fmt_vsprintf(so_bytes buf, const char* format, fmt_args args);
+
+// fmt_print formats its arguments with %v and writes to the standard
+// output. Spaces are added between arguments when neither is a string.
+// It returns any write error encountered.
+#define fmt_print(...) fmt_vprint(fmt_args_of(__VA_ARGS__))
+so_error* fmt_vprint(fmt_args args);
+
+// fmt_fprint is like fmt_print, but writes to w.
+#define fmt_fprint(w, ...) fmt_vfprint(w, fmt_args_of(__VA_ARGS__))
+so_error* fmt_vfprint(io_writer w, fmt_args args);
+
+// fmt_sprint is like fmt_print, but writes into buf like fmt_sprintf.
+#define fmt_sprint(buf, ...) fmt_vsprint(buf, fmt_args_of(__VA_ARGS__))
+so_string fmt_vsprint(so_bytes buf, fmt_args args);
+
+// fmt_println formats its arguments with %v and writes to the standard
+// output. Spaces are always added between arguments and a newline is
+// appended. It returns any write error encountered.
+#define fmt_println(...) fmt_vprintln(fmt_args_of(__VA_ARGS__))
+so_error* fmt_vprintln(fmt_args args);
+
+// fmt_fprintln is like fmt_println, but writes to w.
+#define fmt_fprintln(w, ...) fmt_vfprintln(w, fmt_args_of(__VA_ARGS__))
+so_error* fmt_vfprintln(io_writer w, fmt_args args);
+
+// fmt_sprintln is like fmt_println, but writes into buf like fmt_sprintf.
+#define fmt_sprintln(buf, ...) fmt_vsprintln(buf, fmt_args_of(__VA_ARGS__))
+so_string fmt_vsprintln(so_bytes buf, fmt_args args);

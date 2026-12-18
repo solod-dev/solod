@@ -973,6 +973,73 @@ static void do_printf(printer* p, const char* format, fmt_args args) {
 
 // --- API ---
 
+// do_print formats each argument with %v, adding a space between two
+// arguments when neither is a string.
+static void do_print(printer* p, fmt_args args) {
+    bool prev_string = false;
+    for (so_int i = 0; i < args.len; i++) {
+        fmt_arg arg = args.data[i];
+        bool is_string = arg.kind == fmt_kind_string;
+        if (i > 0 && !is_string && !prev_string) {
+            write_byte(p, ' ');
+        }
+        print_arg(p, arg, 'v');
+        prev_string = is_string;
+    }
+}
+
+// do_println formats each argument with %v, always adding a space between
+// arguments and a newline at the end.
+static void do_println(printer* p, fmt_args args) {
+    for (so_int i = 0; i < args.len; i++) {
+        if (i > 0) {
+            write_byte(p, ' ');
+        }
+        print_arg(p, args.data[i], 'v');
+    }
+    write_byte(p, '\n');
+}
+
+so_error* fmt_vprint(fmt_args args) {
+    printer p = {.out = out_std};
+    do_print(&p, args);
+    flush(&p);
+    return p.err;
+}
+
+so_error* fmt_vfprint(io_writer w, fmt_args args) {
+    printer p = {.out = out_writer, .w = w};
+    do_print(&p, args);
+    flush(&p);
+    return p.err;
+}
+
+so_string fmt_vsprint(so_bytes buf, fmt_args args) {
+    printer p = {.out = out_buf, .dst = {buf.data, 0, buf.cap}};
+    do_print(&p, args);
+    return (so_string){p.dst.data, p.dst.len};
+}
+
+so_error* fmt_vprintln(fmt_args args) {
+    printer p = {.out = out_std};
+    do_println(&p, args);
+    flush(&p);
+    return p.err;
+}
+
+so_error* fmt_vfprintln(io_writer w, fmt_args args) {
+    printer p = {.out = out_writer, .w = w};
+    do_println(&p, args);
+    flush(&p);
+    return p.err;
+}
+
+so_string fmt_vsprintln(so_bytes buf, fmt_args args) {
+    printer p = {.out = out_buf, .dst = {buf.data, 0, buf.cap}};
+    do_println(&p, args);
+    return (so_string){p.dst.data, p.dst.len};
+}
+
 so_error* fmt_vprintf(const char* format, fmt_args args) {
     printer p = {.out = out_std};
     do_printf(&p, format, args);

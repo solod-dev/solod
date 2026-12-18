@@ -38,6 +38,61 @@ static void test_fprintf(testing_t* t) {
     bytes_buffer_free(&b);
 }
 
+typedef struct sprint_case {
+    fmt_args args;
+    so_string print;
+    so_string println;
+} sprint_case;
+
+static const sprint_case sprint_cases[] = {
+#include "so/fmt/testdata/sprint.inc"
+};
+
+static void test_sprint(testing_t* t) {
+    so_byte buf[256];
+    for (so_int i = 0; i < so_countof(sprint_cases); i++) {
+        testing_row(t, i);
+        const sprint_case* c = &sprint_cases[i];
+        testing_want_equal(t, fmt_vsprint(so_make_slice(so_bytes, buf), c->args), c->print);
+        testing_want_equal(t, fmt_vsprintln(so_make_slice(so_bytes, buf), c->args), c->println);
+    }
+}
+
+static void test_fprint(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    bytes_buffer b = bytes_new_buffer(a);
+    io_writer w = bytes_buffer_as_writer(&b);
+    for (so_int i = 0; i < so_countof(sprint_cases); i++) {
+        testing_row(t, i);
+        const sprint_case* c = &sprint_cases[i];
+        bytes_buffer_reset(&b);
+        testing_want_equal(t, fmt_vfprint(w, c->args), NULL);
+        testing_want_equal(t, bytes_buffer_string(&b), c->print);
+        bytes_buffer_reset(&b);
+        testing_want_equal(t, fmt_vfprintln(w, c->args), NULL);
+        testing_want_equal(t, bytes_buffer_string(&b), c->println);
+    }
+    bytes_buffer_free(&b);
+}
+
+static void test_sprint_args(testing_t* t) {
+    so_byte buf[64];
+    so_bytes b = so_make_slice(so_bytes, buf);
+    // An error is not a string, so print separates it from other values.
+    fmt_arg e = fmt_err(&io_eof);
+    testing_want_equal(t, fmt_sprint(b, e, e, fmt_int(1)), so_str("EOF EOF 1"));
+    testing_want_equal(t, fmt_sprint(b, fmt_str(so_str("x")), e), so_str("xEOF"));
+    testing_want_equal(t, fmt_sprintln(b, e, fmt_str(so_str("x"))), so_str("EOF x\n"));
+    // Pointers print as with %v.
+    testing_want_equal(t, fmt_sprint(b, fmt_ptr((void*)0xbeef), fmt_ptr(NULL)), so_str("0xbeef <nil>"));
+    // No arguments.
+    testing_want_equal(t, fmt_sprint(b), so_str(""));
+    testing_want_equal(t, fmt_sprintln(b), so_str("\n"));
+    // Truncated to the buffer's capacity.
+    so_bytes small = {buf, 0, 4};
+    testing_want_equal(t, fmt_sprintln(small, fmt_int(12), fmt_int(34)), so_str("12 3"));
+}
+
 // count_writer counts the bytes written and checks that each is c.
 typedef struct count_writer {
     so_int n;
@@ -265,6 +320,20 @@ static void test_printf(testing_t* t) {
     testing_want_equal(t, fmt_printf("%.0s", fmt_str(so_str("invisible"))), NULL);
 }
 
+static void test_fprint_error(testing_t* t) {
+    fail_writer fw = {.limit = 3, .err = &err_test};
+    io_writer w = {&fw, fail_write};
+    testing_want_equal(t, fmt_fprintln(w, fmt_int(12), fmt_int(34)), &err_test);
+    testing_want_equal(t, fmt_fprint(w, fmt_int(12), fmt_int(34)), &err_test);
+}
+
+static void test_print(testing_t* t) {
+    // Only check the result: the output goes to the standard output.
+    testing_want_equal(t, fmt_print(), NULL);
+    testing_want_equal(t, fmt_print(fmt_str(so_str(""))), NULL);
+    testing_want_equal(t, fmt_println(fmt_str(so_str("fmt_println: ok"))), NULL);
+}
+
 static const testing_test tests[] = {
     {"sprintf", test_sprintf},
     {"fprintf", test_fprintf},
@@ -276,6 +345,11 @@ static const testing_test tests[] = {
     {"pointer", test_pointer},
     {"bad_kind", test_bad_kind},
     {"printf", test_printf},
+    {"sprint", test_sprint},
+    {"fprint", test_fprint},
+    {"sprint_args", test_sprint_args},
+    {"fprint_error", test_fprint_error},
+    {"print", test_print},
 };
 
 const testing_suite fmt_tests = {"fmt", tests, so_countof(tests)};

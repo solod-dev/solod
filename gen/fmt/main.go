@@ -265,6 +265,29 @@ func write(dir, name string, rows []string) {
 	}
 }
 
+// printTests are argument lists for Sprint and Sprintln.
+var printTests = [][]any{
+	{},
+	{"a"},
+	{1},
+	{nil},
+	{1, 2},
+	{"a", "b"},
+	{"a", 1},
+	{1, "a"},
+	{"a", 1, 2, "b"},
+	{"<", 1, ">:", 1, 2, 3, "!"},
+	{1, true, uint(2), 2.5, nil},
+	{"", ""},
+	{"", 1, ""},
+	{nil, nil},
+	{nil, "a", nil},
+	{true, false},
+	{1.5, "x", math.Copysign(0, -1), 1e21},
+	{"x", "\n", "y"},
+	{"日本", 7, "語"},
+}
+
 func main() {
 	dir := os.Args[1]
 
@@ -284,4 +307,20 @@ func main() {
 		rows = append(rows, fmt.Sprintf("{%s, %s, %s},", cquote(tt.format), args, cstr(out)))
 	}
 	write(dir, "sprintf.inc", rows)
+
+	// Sprint and Sprintln: {args, print, println}.
+	rows = nil
+	for _, args := range printTests {
+		cargs := "{NULL, 0, 0}"
+		if len(args) > 0 {
+			var as []string
+			for _, a := range args {
+				as = append(as, carg(a))
+			}
+			n := len(as)
+			cargs = fmt.Sprintf("{(fmt_arg[]){%s}, %d, %d}", strings.Join(as, ", "), n, n)
+		}
+		rows = append(rows, fmt.Sprintf("{%s, %s, %s},", cargs, cstr(fmt.Sprint(args...)), cstr(fmt.Sprintln(args...))))
+	}
+	write(dir, "sprint.inc", rows)
 }
