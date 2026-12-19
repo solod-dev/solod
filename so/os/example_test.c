@@ -6,9 +6,16 @@
 #include "so/testing/testing.h"
 
 static void example_write_file(testing_t* t) {
+    // Make a temporary directory for the example's files.
+    so_byte dir_buf[os_max_path_len];
+    so_string dir;
+    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, dir_buf), so_str(""), so_str("example"), &dir);
+    testing_want_equal(t, err, NULL);
+
     // Write a whole file at once, then read it back.
-    so_string name = so_str("build/os_example_write.tmp");
-    so_error* err = os_write_file(name, so_string_bytes(so_str("Hello, Gophers!")), 0644);
+    so_byte name_buf[os_max_path_len];
+    so_string name = fmt_sprintf(so_make_slice(so_bytes, name_buf), "%s/hello.txt", fmt_str(dir));
+    err = os_write_file(name, so_string_bytes(so_str("Hello, Gophers!")), 0644);
     testing_want_equal(t, err, NULL);
 
     // The data is allocated; the caller frees it.
@@ -19,13 +26,18 @@ static void example_write_file(testing_t* t) {
     mem_delete_slice(&mem_system, data);
 
     os_remove(name);
+    os_remove(dir);
 }
 
 static void example_open_file(testing_t* t) {
-    // Open a file for appending, creating it if needed.
-    so_string name = so_str("build/os_example_append.tmp");
+    // Create a new temporary file, then reopen it for appending.
+    so_byte name_buf[os_max_path_len];
+    so_string name;
     os_file f;
-    so_error* err = os_open_file(name, os_o_append | os_o_create | os_o_wronly, 0644, &f);
+    so_error* err = os_create_temp(so_make_slice(so_bytes, name_buf), so_str(""), so_str("pigs_*.txt"), &f, &name);
+    testing_want_equal(t, err, NULL);
+    os_file_close(&f);
+    err = os_open_file(name, os_o_append | os_o_wronly, 0644, &f);
     testing_want_equal(t, err, NULL);
 
     // Files are io_writers, so fmt can print to them.
@@ -47,10 +59,42 @@ static void example_open_file(testing_t* t) {
     os_remove(name);
 }
 
+static void example_create_temp(testing_t* t) {
+    // Replace a file safely: write a temporary file next to it, then
+    // rename it over the original.
+    so_byte dir_buf[os_max_path_len];
+    so_string dir;
+    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, dir_buf), so_str(""), so_str("example"), &dir);
+    testing_want_equal(t, err, NULL);
+    so_byte name_buf[os_max_path_len];
+    so_string name = fmt_sprintf(so_make_slice(so_bytes, name_buf), "%s/config.txt", fmt_str(dir));
+    os_write_file(name, so_string_bytes(so_str("old")), 0644);
+
+    so_byte tmp_buf[os_max_path_len];
+    so_string tmp_name;
+    os_file f;
+    err = os_create_temp(so_make_slice(so_bytes, tmp_buf), dir, so_str("config_*.tmp"), &f, &tmp_name);
+    testing_want_equal(t, err, NULL);
+    os_file_write_string(&f, so_str("new"), NULL);
+    os_file_close(&f);
+    err = os_rename(tmp_name, name);
+    testing_want_equal(t, err, NULL);
+
+    so_bytes data;
+    os_read_file(&mem_system, name, &data);
+    testing_want_equal(t, so_bytes_string(data), so_str("new"));
+    mem_delete_slice(&mem_system, data);
+
+    os_remove(name);
+    os_remove(dir);
+}
+
 static void example_err_not_exist(testing_t* t) {
     // Errors are sentinels, compared by identity.
     os_file f;
-    so_error* err = os_open(so_str("build/no-such-file.tmp"), &f);
+    so_error* err = os_open(so_str("no-such-dir/no-such-file"), &f);
+    testing_want_equal(t, err, &os_err_not_exist);
+    err = os_mkdir(so_str("no-such-dir/dir"), 0755);
     testing_want_equal(t, err, &os_err_not_exist);
 }
 
@@ -64,6 +108,7 @@ static void example_stdout(testing_t* t) {
 static const testing_test tests[] = {
     {"write_file", example_write_file},
     {"open_file", example_open_file},
+    {"create_temp", example_create_temp},
     {"err_not_exist", example_err_not_exist},
     {"stdout", example_stdout},
 };

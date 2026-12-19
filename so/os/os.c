@@ -7,14 +7,18 @@
 #define _FILE_OFFSET_BITS 64  // 64-bit offsets on 32-bit glibc
 
 #include "so/os/os.h"
+#include "so/crand/crand.h"
+#include "so/strconv/strconv.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 
 #if defined(_WIN32)
+#include <direct.h>
 #include <io.h>
-#include <stdio.h>
-#include <sys/stat.h>
 #include <wchar.h>
 #include <windows.h>
 #else
@@ -139,6 +143,53 @@ static int sys_rmdir(const char* path) {
     return _wrmdir(wpath) != 0 ? errno : 0;
 }
 
+// win_errno converts a Windows error code to an errno value.
+static int win_errno(DWORD e) {
+    switch (e) {
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND:
+            return ENOENT;
+        case ERROR_ACCESS_DENIED:
+        case ERROR_SHARING_VIOLATION:
+            return EACCES;
+        case ERROR_ALREADY_EXISTS:
+        case ERROR_FILE_EXISTS:
+            return EEXIST;
+        case ERROR_DIR_NOT_EMPTY:
+            return ENOTEMPTY;
+        case ERROR_INVALID_NAME:
+        case ERROR_INVALID_PARAMETER:
+        case ERROR_FILENAME_EXCED_RANGE:
+            return EINVAL;
+        default:
+            return EIO;
+    }
+}
+
+static int sys_rename(const char* from, const char* to) {
+    wchar_t wfrom[os_max_path_len + 1], wto[os_max_path_len + 1];
+    if (!wide_path(from, wfrom) || !wide_path(to, wto)) return EINVAL;
+    // Unlike _wrename, MoveFileExW replaces an existing file, as on POSIX.
+    return MoveFileExW(wfrom, wto, MOVEFILE_REPLACE_EXISTING) ? 0 : win_errno(GetLastError());
+}
+
+static int sys_mkdir(const char* path, os_file_mode perm) {
+    wchar_t wpath[os_max_path_len + 1];
+    if (!wide_path(path, wpath)) return EINVAL;
+    return _wmkdir(wpath) != 0 ? errno : 0;
+}
+
+static so_string sys_temp_dir(so_bytes buf) {
+    wchar_t wdir[os_max_path_len + 1];
+    DWORD n = GetTempPathW(so_countof(wdir), wdir);
+    if (n == 0 || n >= so_countof(wdir)) return (so_string){0};
+    // Drop the trailing backslash, but keep the root of a drive (C:\).
+    if (!(n == 3 && wdir[1] == L':') && wdir[n - 1] == L'\\') n--;
+    int m = WideCharToMultiByte(CP_UTF8, 0, wdir, (int)n, (char*)buf.data, os_max_path_len, NULL, NULL);
+    if (m <= 0) return (so_string){0};
+    return (so_string){buf.data, m};
+}
+
 #else  // POSIX
 
 static int sys_open(const char* path, int flag, os_file_mode perm, int* fd) {
@@ -207,6 +258,23 @@ static int sys_unlink(const char* path) {
 
 static int sys_rmdir(const char* path) {
     return rmdir(path) != 0 ? errno : 0;
+}
+
+static int sys_rename(const char* from, const char* to) {
+    return rename(from, to) != 0 ? errno : 0;
+}
+
+static int sys_mkdir(const char* path, os_file_mode perm) {
+    return mkdir(path, (mode_t)(perm & os_mode_perm)) != 0 ? errno : 0;
+}
+
+static so_string sys_temp_dir(so_bytes buf) {
+    const char* dir = getenv("TMPDIR");
+    if (dir == NULL || dir[0] == '\0') dir = "/tmp";
+    size_t n = strlen(dir);
+    if (n > os_max_path_len) return (so_string){0};
+    memcpy(buf.data, dir, n);
+    return (so_string){buf.data, (so_int)n};
 }
 
 #endif  // POSIX
@@ -396,6 +464,112 @@ so_error* os_remove(so_string name) {
     // file returns ENOTDIR, so use that to decide which error is real.
     if (e1 != ENOTDIR) e = e1;
     return map_errno(e);
+}
+
+so_error* os_rename(so_string oldpath, so_string newpath) {
+    char from[os_max_path_len + 1], to[os_max_path_len + 1];
+    if (!c_path(oldpath, from) || !c_path(newpath, to)) return &os_err_invalid;
+    int e = sys_rename(from, to);
+    return e != 0 ? map_errno(e) : NULL;
+}
+
+so_error* os_mkdir(so_string name, os_file_mode perm) {
+    char path[os_max_path_len + 1];
+    if (!c_path(name, path)) return &os_err_invalid;
+    int e = sys_mkdir(path, perm);
+    return e != 0 ? map_errno(e) : NULL;
+}
+
+// --- Temporary files ---
+
+#if defined(_WIN32)
+#define path_separator '\\'
+#else
+#define path_separator '/'
+#endif
+
+// is_path_separator reports whether c is a directory separator character.
+static bool is_path_separator(so_byte c) {
+#if defined(_WIN32)
+    return c == '\\' || c == '/';
+#else
+    return c == '/';
+#endif
+}
+
+so_string os_temp_dir(so_bytes buf) {
+    so_assert(buf.len >= os_max_path_len, "os_temp_dir: buffer too small");
+    return sys_temp_dir(buf);
+}
+
+// append_name appends s to the name of n bytes in buf. It returns false if
+// s doesn't fit.
+static bool append_name(so_bytes buf, so_int* n, so_string s) {
+    if (s.len > buf.len - *n) return false;
+    if (s.len > 0) memmove(buf.data + *n, s.data, (size_t)s.len);
+    *n += s.len;
+    return true;
+}
+
+// make_temp creates a new file (if f is not NULL) or directory (if f is
+// NULL) named after dir and pattern, and stores the name in name.
+static so_error* make_temp(so_bytes buf, so_string dir, so_string pattern, os_file* f, so_string* name) {
+    *name = (so_string){0};
+    if (f != NULL) *f = (os_file){0};
+
+    // Split the pattern into prefix and suffix at the last '*'.
+    so_int star = -1;
+    for (so_int i = 0; i < pattern.len; i++) {
+        if (is_path_separator(pattern.data[i])) return &os_err_invalid;
+        if (pattern.data[i] == '*') star = i;
+    }
+    so_string prefix = pattern, suffix = {0};
+    if (star >= 0) {
+        prefix = (so_string){pattern.data, star};
+        suffix = (so_string){pattern.data + star + 1, pattern.len - star - 1};
+    }
+
+    // Build dir + separator + prefix at the start of buf. The directory may
+    // already be in buf (from os_temp_dir), so append_name moves bytes
+    // with memmove.
+    so_int base = 0;
+    if (dir.len == 0) {
+        if (buf.len < os_max_path_len) return &os_err_invalid;
+        dir = os_temp_dir(buf);
+        if (dir.len == 0) return &os_err_invalid;
+    }
+    if (!append_name(buf, &base, dir)) return &os_err_invalid;
+    if (!is_path_separator(buf.data[base - 1])) {
+        char sep[] = {path_separator};
+        if (!append_name(buf, &base, (so_string){(const so_byte*)sep, 1})) return &os_err_invalid;
+    }
+    if (!append_name(buf, &base, prefix)) return &os_err_invalid;
+
+    // Try random names until one doesn't exist yet.
+    for (int i = 0; i < 10000; i++) {
+        so_byte r[4];
+        crand_read(so_make_slice(so_bytes, r));
+        uint32_t u = (uint32_t)r[0] | (uint32_t)r[1] << 8 | (uint32_t)r[2] << 16 | (uint32_t)r[3] << 24;
+        so_byte digits[10];
+        so_string rnd = strconv_format_uint(so_make_slice(so_bytes, digits), u, 10);
+        so_int n = base;
+        if (!append_name(buf, &n, rnd) || !append_name(buf, &n, suffix)) return &os_err_invalid;
+        so_string try_name = {buf.data, n};
+        so_error* err = f != NULL ? os_open_file(try_name, os_o_rdwr | os_o_create | os_o_excl, 0600, f)
+                                  : os_mkdir(try_name, 0700);
+        if (err == &os_err_exist) continue;
+        if (err == NULL) *name = try_name;
+        return err;
+    }
+    return &os_err_exist;
+}
+
+so_error* os_create_temp(so_bytes buf, so_string dir, so_string pattern, os_file* f, so_string* name) {
+    return make_temp(buf, dir, pattern, f, name);
+}
+
+so_error* os_mkdir_temp(so_bytes buf, so_string dir, so_string pattern, so_string* name) {
+    return make_temp(buf, dir, pattern, NULL, name);
 }
 
 #endif  // __STDC_HOSTED__

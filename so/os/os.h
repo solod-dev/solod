@@ -140,5 +140,42 @@ so_error* os_write_file(so_string name, so_bytes data, os_file_mode perm);
 
 // --- Paths ---
 
+// os_mkdir creates a new directory with the specified name and permission
+// bits (before umask). On Windows, perm is ignored.
+so_error* os_mkdir(so_string name, os_file_mode perm);
+
 // os_remove removes the named file or (empty) directory.
 so_error* os_remove(so_string name);
+
+// os_rename renames (moves) oldpath to newpath. If newpath already exists
+// and is not a directory, it is replaced. OS-specific restrictions may
+// apply when oldpath and newpath are in different directories.
+so_error* os_rename(so_string oldpath, so_string newpath);
+
+// --- Temporary files ---
+
+// os_temp_dir writes the default directory for temporary files into buf
+// and returns a view of it. buf.len must be at least os_max_path_len.
+//
+// On Unix systems, it returns $TMPDIR if non-empty, else /tmp. On Windows,
+// it uses GetTempPath. The directory is neither guaranteed to exist nor
+// to have accessible permissions. It returns an empty string if the
+// directory can't be determined or is longer than os_max_path_len.
+so_string os_temp_dir(so_bytes buf);
+
+// os_create_temp creates a new temporary file in the directory dir, opens
+// it for reading and writing, and stores it in f. It writes the file name
+// into buf and stores a view of it in name. The name is pattern with a
+// random string in place of the last '*' (or appended to pattern if it
+// has no '*'). If dir is empty, it uses os_temp_dir(buf); dir may be a
+// view into buf. The file is created with mode 0600 (before umask). The
+// caller removes the file when it is no longer needed.
+//
+// It returns os_err_invalid if pattern contains a path separator or if
+// the name doesn't fit into buf (buf.len of os_max_path_len is always
+// enough for a valid name).
+so_error* os_create_temp(so_bytes buf, so_string dir, so_string pattern, os_file* f, so_string* name);
+
+// os_mkdir_temp is like os_create_temp, but creates a new temporary
+// directory with mode 0700 (before umask) instead of a file.
+so_error* os_mkdir_temp(so_bytes buf, so_string dir, so_string pattern, so_string* name);
