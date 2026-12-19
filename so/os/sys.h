@@ -1,0 +1,28 @@
+// System calls: the platform layer of package os, defined in
+// sys_posix.c and sys_windows.c. Internal to the package.
+//
+// Paths are NUL-terminated UTF-8 strings. The functions return 0 on
+// success and an errno value on failure.
+#pragma once
+
+#include "so/os/os.h"
+
+int os__sys_open(const char* path, int flag, os_file_mode perm, int* fd);
+int os__sys_read(int fd, so_byte* buf, so_int len, so_int* n);
+int os__sys_write(int fd, const so_byte* buf, so_int len, so_int* n);
+int os__sys_seek(int fd, int64_t offset, int whence, int64_t* abs);
+int os__sys_sync(int fd);
+int os__sys_close(int fd);
+
+// os__sys_remove removes the file or empty directory at path.
+int os__sys_remove(const char* path);
+int os__sys_rename(const char* from, const char* to);
+int os__sys_mkdir(const char* path, os_file_mode perm);
+
+// os__sys_temp_dir stores the temporary directory in buf, which holds at
+// least os_max_path_len bytes. It returns an empty string on failure.
+so_string os__sys_temp_dir(so_bytes buf);
+
+// os__sys_stat fills fi (except for the name) for the file at path. It
+// follows a symbolic link at path if follow is true.
+int os__sys_stat(const char* path, bool follow, os_file_info* fi);
