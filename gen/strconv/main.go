@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // inputs are strings for the parse functions.
@@ -178,6 +179,33 @@ func main() {
 
 	write(dir, "atof.inc", atof())
 	write(dir, "ftoa.inc", ftoa())
+	write(dir, "quote.inc", quote())
+}
+
+// quoteInputs are the inputs of quote. Their runes beyond Latin-1 must be
+// printable, where so/strconv's IsPrint agrees with Go's.
+var quoteInputs = []string{
+	"", "a", "hello, world", "\"", "\\", "'", "`", "?", "a\"b\\c",
+	"\a\b\f\n\r\t\v", "\x00", "\x01\x1f", "\x7f", "\x00\x00x",
+	"\u0080", "\u009f", "\u00a0", "\u00a1", "\u00ad", "\u00ff", "caf\u00e9",
+	"\u0100", "\u263a", "日本語", "\U0001f600", "\U0001d11e\U0002a6d6",
+	"\xff", "\xc3", "\xc3(", "\xe2\x82", "\xed\xa0\x80", "\xf4\x90\x80\x80",
+	"\xc0\xaf", "a\xffb\xfe", "\xef\xbf\xbd", "x=1 y=\"two words\"",
+	"line one\nline two", "tab\there", "\\n is not a newline",
+}
+
+// quote returns the cases {s, quoted}.
+func quote() []string {
+	var rows []string
+	for _, s := range quoteInputs {
+		for _, r := range s {
+			if r > 0xff && !strconv.IsPrint(r) && r != utf8.RuneError {
+				panic(fmt.Sprintf("quote input %q has non-printable %U", s, r))
+			}
+		}
+		rows = append(rows, fmt.Sprintf("{%s, %s},", cstr(s), cstr(strconv.Quote(s))))
+	}
+	return rows
 }
 
 // pow10tab returns 128-bit mantissas of powers of 10 from 1e-348 to 1e347,

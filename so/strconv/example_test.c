@@ -83,11 +83,24 @@ static void example_bools(testing_t* t) {
     testing_want_equal(t, strconv_format_bool(false), so_str("false"));
 }
 
+static void example_quote(testing_t* t) {
+    // Quote a string as a Go string literal, escaping quotes, control
+    // characters and invalid UTF-8.
+    so_byte buf[64];
+    so_string s = strconv_quote(so_make_slice(so_bytes, buf), so_str("say \"hi\"\n\xff"));
+    testing_want_equal(t, s, so_str("\"say \\\"hi\\\"\\n\\xff\""));
+
+    // Printable non-ASCII runes are kept as they are.
+    s = strconv_quote(so_make_slice(so_bytes, buf), so_str("caf\u00e9"));
+    testing_want_equal(t, s, so_str("\"caf\u00e9\""));
+}
+
 static const testing_test tests[] = {
     {"integers", example_integers},
     {"append", example_append},
     {"floats", example_floats},
     {"bools", example_bools},
+    {"quote", example_quote},
 };
 
 const testing_suite strconv_examples = {"strconv_examples", tests, so_countof(tests)};

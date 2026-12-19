@@ -58,6 +58,13 @@ static const ftoa_case ftoa_cases[] = {
 #include "so/strconv/testdata/ftoa.inc"
 };
 
+typedef struct {
+    so_string s, quoted;
+} quote_case;
+static const quote_case quote_cases[] = {
+#include "so/strconv/testdata/quote.inc"
+};
+
 static double from_bits64(uint64_t b) {
     double f;
     memcpy(&f, &b, sizeof(f));
@@ -337,6 +344,49 @@ static void test_format_float_panics(testing_t* t) {
     testing_want_panic(t, strconv_format_float(dst, 1.5, 'f', 100, 64));
 }
 
+static void test_quote(testing_t* t) {
+    so_byte buf[64];
+    for (so_int i = 0; i < so_countof(quote_cases); i++) {
+        testing_row(t, i);
+        const quote_case* c = &quote_cases[i];
+        testing_want_equal(t, strconv_quote(so_make_slice(so_bytes, buf), c->s), c->quoted);
+        so_bytes b = strconv_append_quote((so_bytes){buf, 2, so_countof(buf)}, c->s);
+        testing_want_equal(t, so_string_slice(so_bytes_string(b), 2, b.len), c->quoted);
+    }
+}
+
+static void test_quote_max_len(testing_t* t) {
+    // The longest escapes take 4 bytes for every byte of the input.
+    so_string inputs[] = {so_str("\xff\xfe"), so_str("\x01\x7f"), so_str("\302\200\302\255")};
+    so_byte buf[4 * 4 + 2];
+    for (so_int i = 0; i < so_countof(inputs); i++) {
+        testing_row(t, i);
+        so_bytes dst = {buf, 0, 4 * inputs[i].len + 2};
+        testing_want_true(t, strconv_quote(dst, inputs[i]).len <= dst.cap);
+    }
+    testing_want_panic(t, strconv_quote((so_bytes){buf, 0, 3}, so_str("ab")));
+}
+
+static void test_is_print(testing_t* t) {
+    // Latin-1 matches Go.
+    for (so_rune r = 0; r <= 0xFF; r++) {
+        bool want = (0x20 <= r && r <= 0x7E) || (0xA1 <= r && r <= 0xFF && r != 0xAD);
+        testing_want_equal(t, strconv_is_print(r), want);
+    }
+    testing_want_true(t, strconv_is_print(0x263A));
+    testing_want_true(t, strconv_is_print(0x1F600));
+    testing_want_true(t, !strconv_is_print(-1));
+    testing_want_true(t, !strconv_is_print(0xD800));  // surrogate
+    testing_want_true(t, !strconv_is_print(0x110000));
+
+    // Unlike Go, all valid runes beyond Latin-1 are printable, so they are
+    // not escaped.
+    so_byte buf[32];
+    testing_want_true(t, strconv_is_print(0x2028));
+    testing_want_equal(t, strconv_quote(so_make_slice(so_bytes, buf), so_str("\u200b\u2028")),
+                       so_str("\"\u200b\u2028\""));  // Go: "\u200b\u2028"
+}
+
 static const testing_test tests[] = {
     {"append", test_append},
     {"atoi", test_atoi},
@@ -352,6 +402,9 @@ static const testing_test tests[] = {
     {"parse_float", test_parse_float},
     {"parse_int_size", test_parse_int_size},
     {"parse", test_parse},
+    {"quote", test_quote},
+    {"quote_max_len", test_quote_max_len},
+    {"is_print", test_is_print},
 };
 
 const testing_suite strconv_tests = {"strconv", tests, so_countof(tests)};
