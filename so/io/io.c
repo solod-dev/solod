@@ -5,9 +5,11 @@
 #include "so/io/io.h"
 
 so_error io_eof = errors_new("EOF");
+so_error io_err_invalid_write = errors_new("io: Write returned impossible count");
 so_error io_err_no_progress = errors_new("io: multiple Read calls return no data or error");
 so_error io_err_offset = errors_new("io: invalid offset");
 so_error io_err_short_write = errors_new("io: short write");
+so_error io_err_unexpected_eof = errors_new("io: unexpected EOF");
 so_error io_err_unread = errors_new("io: cannot unread previous read operation");
 so_error io_err_whence = errors_new("io: invalid whence");
 
@@ -25,4 +27,62 @@ so_error* io_write_string(io_writer w, so_string s, so_int* n) {
     // Writers must not modify p, so viewing s as bytes is safe.
     so_bytes p = {(so_byte*)s.data, s.len, s.len};
     return io_writer_write(w, p, n);
+}
+
+so_error* io_copy(io_writer dst, io_reader src, int64_t* n) {
+    so_byte buf[io_default_buf_size];
+    return io_copy_buffer(dst, src, so_make_slice(so_bytes, buf), n);
+}
+
+so_error* io_copy_buffer(io_writer dst, io_reader src, so_bytes buf, int64_t* n) {
+    so_assert(buf.len > 0, "io_copy_buffer: empty buffer");
+    int64_t written = 0;
+    so_error* err = NULL;
+    for (;;) {
+        so_int nr = 0;
+        so_error* er = io_reader_read(src, buf, &nr);
+        if (nr < 0 || nr > buf.len) so_panic("io: reader returned invalid count from read");
+        if (nr > 0) {
+            so_int nw = 0;
+            so_error* ew = io_writer_write(dst, (so_bytes){buf.data, nr, nr}, &nw);
+            if (nw < 0 || nw > nr) {
+                nw = 0;
+                if (ew == NULL) ew = &io_err_invalid_write;
+            }
+            written += nw;
+            if (ew != NULL) {
+                err = ew;
+                break;
+            }
+            if (nw != nr) {
+                err = &io_err_short_write;
+                break;
+            }
+        }
+        if (er != NULL) {
+            if (er != &io_eof) err = er;
+            break;
+        }
+    }
+    if (n != NULL) *n = written;
+    return err;
+}
+
+so_error* io_read_full(io_reader r, so_bytes buf, so_int* n) {
+    so_int total = 0;
+    so_error* err = NULL;
+    while (total < buf.len && err == NULL) {
+        so_int nn = 0;
+        so_bytes rest = {buf.data + total, buf.len - total, buf.len - total};
+        err = io_reader_read(r, rest, &nn);
+        if (nn < 0 || nn > rest.len) so_panic("io: reader returned invalid count from read");
+        total += nn;
+    }
+    if (total == buf.len) {
+        err = NULL;
+    } else if (total > 0 && err == &io_eof) {
+        err = &io_err_unexpected_eof;
+    }
+    if (n != NULL) *n = total;
+    return err;
 }

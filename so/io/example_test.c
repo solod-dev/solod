@@ -82,9 +82,56 @@ static void example_writer(testing_t* t) {
     testing_want_equal(t, c.total, 11);
 }
 
+static void example_copy(testing_t* t) {
+    repeat_reader rr = {'z', 100};
+    io_reader r = {.self = &rr, .read = repeat_reader_read};
+    counter c = {0};
+    io_writer w = {.self = &c, .write = counter_write};
+
+    // Copy everything from r to w.
+    int64_t n = 0;
+    so_error* err = io_copy(w, r, &n);
+    testing_want_equal(t, err, NULL);  // NULL, not io_eof
+    testing_want_equal(t, n, 100);
+    testing_want_equal(t, c.total, 100);
+
+    // Same, but staging the data through a small buffer of our own.
+    rr.n = 100;
+    so_byte abuf[16];
+    err = io_copy_buffer(w, r, so_make_slice(so_bytes, abuf), &n);
+    testing_want_equal(t, err, NULL);
+    testing_want_equal(t, n, 100);
+    testing_want_equal(t, c.total, 200);
+}
+
+static void example_read_full(testing_t* t) {
+    repeat_reader rr = {'z', 6};
+    io_reader r = {.self = &rr, .read = repeat_reader_read};
+
+    // Read exactly four bytes.
+    so_byte abuf[4];
+    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_int n = 0;
+    so_error* err = io_read_full(r, buf, &n);
+    testing_want_equal(t, err, NULL);
+    testing_want_equal(t, so_bytes_string(buf), so_str("zzzz"));
+
+    // Only two bytes are left, so the next read is unexpectedly short.
+    err = io_read_full(r, buf, &n);
+    testing_want_equal(t, err, &io_err_unexpected_eof);
+    testing_want_equal(t, n, 2);
+
+    // Nothing is left at all.
+    err = io_read_full(r, buf, &n);
+    testing_want_equal(t, err, &io_eof);
+    testing_want_equal(t, n, 0);
+}
+
 static const testing_test tests[] = {
     {"reader", example_reader},
     {"writer", example_writer},
+    {"copy", example_copy},
+    {"read_full", example_read_full},
 };
 
 const testing_suite io_examples = {"io_examples", tests, so_countof(tests)};

@@ -1,5 +1,4 @@
-// Package io provides basic interfaces to I/O primitives. Ported from Go's
-// io, with only the parts other packages need so far.
+// Package io provides basic interfaces to I/O primitives. Ported from Go's io.
 //
 // An interface is a struct of self plus method pointers, passed by value.
 // Call its methods through the wrappers (io_reader_read). They accept NULL
@@ -16,9 +15,15 @@ enum {
     io_seek_end = 2,      // seek relative to the end
 };
 
+// io_default_buf_size is the size of the buffer io_copy uses.
+enum { io_default_buf_size = 8 * 1024 };
+
 // io_eof is the error returned by read when no more input is available.
 // Functions should return io_eof only to signal a graceful end of input.
 extern so_error io_eof;
+
+// io_err_invalid_write means that a write returned an impossible count.
+extern so_error io_err_invalid_write;
 
 // io_err_no_progress is returned by some clients of an io_reader when
 // many calls to read have failed to return any data or error, usually the
@@ -32,6 +37,10 @@ extern so_error io_err_offset;
 // io_err_short_write means that a write accepted fewer bytes than requested
 // but failed to return an explicit error.
 extern so_error io_err_short_write;
+
+// io_err_unexpected_eof means that io_eof was encountered in the middle of
+// reading a fixed-size block or data structure.
+extern so_error io_err_unexpected_eof;
 
 // io_err_unread is returned by unread operations
 // when they can't perform for some reason.
@@ -73,3 +82,28 @@ so_error* io_writer_write(io_writer w, so_bytes p, so_int* n);
 // io_write_string writes the contents of the string s to w, which accepts a
 // slice of bytes. w's write method is called exactly once. n may be NULL.
 so_error* io_write_string(io_writer w, so_string s, so_int* n);
+
+// io_copy copies from src to dst until either io_eof is reached on src or
+// an error occurs. It stores the number of bytes copied in n (if not NULL)
+// and returns the first error encountered while copying, if any.
+//
+// A successful copy returns NULL, not io_eof. It returns io_err_short_write
+// if dst accepted fewer bytes without an error, and io_err_invalid_write if
+// dst reported an impossible count. src must not report an invalid count.
+//
+// io_copy uses a buffer of size io_default_buf_size bytes on the stack to
+// copy the data. Use io_copy_buffer to provide the buffer instead.
+so_error* io_copy(io_writer dst, io_reader src, int64_t* n);
+
+// io_copy_buffer is identical to io_copy except that it stages through the
+// provided buffer rather than using a temporary one. buf must not be empty.
+so_error* io_copy_buffer(io_writer dst, io_reader src, so_bytes buf, int64_t* n);
+
+// io_read_full reads exactly buf.len bytes from r into buf. It stores the
+// number of bytes read in n (if not NULL) and returns an error if fewer
+// bytes were read. The error is io_eof only if no bytes were read. If io_eof
+// happens after reading some but not all the bytes, io_read_full returns
+// io_err_unexpected_eof. On return, n == buf.len if and only if the error
+// is NULL. If r returns an error having read at least buf.len bytes, the
+// error is dropped. r must not report an invalid count.
+so_error* io_read_full(io_reader r, so_bytes buf, so_int* n);
