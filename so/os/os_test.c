@@ -776,6 +776,103 @@ static void test_read_dir_errors(testing_t* t) {
     sandbox_free(t, &sb);
 }
 
+static void test_env(testing_t* t) {
+    so_string key = so_str("SO_OS_TEST_ENV");
+    so_byte buf[64];
+    so_bytes b = so_make_slice(so_bytes, buf);
+    so_string value;
+    testing_want_equal(t, os_unsetenv(key), NULL);
+    testing_want_equal(t, os_lookup_env(b, key, &value), &os_err_not_exist);
+    testing_want_equal(t, os_getenv(b, key), so_str(""));
+
+    testing_want_equal(t, os_setenv(key, so_str("привет, world")), NULL);
+    testing_want_equal(t, os_lookup_env(b, key, &value), NULL);
+    testing_want_equal(t, value, so_str("привет, world"));
+    testing_want_true(t, value.data == buf);
+    testing_want_equal(t, os_getenv(b, key), so_str("привет, world"));
+    // Setting again replaces the value.
+    testing_want_equal(t, os_setenv(key, so_str("x=1")), NULL);
+    testing_want_equal(t, os_getenv(b, key), so_str("x=1"));
+
+    // An empty value is set, unlike a missing one.
+    testing_want_equal(t, os_setenv(key, so_str("")), NULL);
+    value.len = 1;
+    testing_want_equal(t, os_lookup_env(b, key, &value), NULL);
+    testing_want_equal(t, value.len, 0);
+
+    // A value that doesn't fit.
+    testing_want_equal(t, os_setenv(key, so_str("hello")), NULL);
+    testing_want_equal(t, os_lookup_env((so_bytes){buf, 4, so_countof(buf)}, key, &value), &io_err_short_buffer);
+    testing_want_equal(t, value.len, 0);
+    testing_want_equal(t, os_getenv((so_bytes){buf, 4, so_countof(buf)}, key), so_str(""));
+    testing_want_equal(t, os_getenv((so_bytes){buf, 5, so_countof(buf)}, key), so_str("hello"));
+
+    testing_want_equal(t, os_unsetenv(key), NULL);
+    testing_want_equal(t, os_lookup_env(b, key, &value), &os_err_not_exist);
+    // Unsetting a missing variable is fine.
+    testing_want_equal(t, os_unsetenv(key), NULL);
+}
+
+static void test_env_long(testing_t* t) {
+    // Longer than a path, and the longest value allowed.
+    so_string key = so_str("SO_OS_TEST_ENV_LONG");
+    static so_byte long_buf[os_max_env_len + 1];
+    static so_byte buf[os_max_env_len];
+    memset(long_buf, 'v', sizeof(long_buf));
+    so_int lens[] = {5000, os_max_env_len};
+    for (size_t i = 0; i < so_countof(lens); i++) {
+        testing_row(t, (so_int)i);
+        so_string long_value = {long_buf, lens[i]};
+        testing_want_equal(t, os_setenv(key, long_value), NULL);
+        so_string got = os_getenv(so_make_slice(so_bytes, buf), key);
+        // Compare the lengths first: a long value makes a long message.
+        if (testing_want_equal(t, got.len, long_value.len)) testing_want_true(t, so_string_eq(got, long_value));
+    }
+    testing_row(t, -1);
+    so_string too_long = {long_buf, os_max_env_len + 1};
+    testing_want_equal(t, os_setenv(key, too_long), &os_err_invalid);
+    testing_want_equal(t, os_unsetenv(key), NULL);
+}
+
+static void test_env_invalid(testing_t* t) {
+    so_byte buf[16];
+    so_string value;
+    so_byte nul[] = {'a', 0, 'b'};
+    so_string with_nul = so_bytes_string(so_make_slice(so_bytes, nul));
+    so_string keys[] = {so_str(""), so_str("A=B"), so_str("=A"), with_nul};
+    for (size_t i = 0; i < so_countof(keys); i++) {
+        testing_row(t, (so_int)i);
+        testing_want_equal(t, os_setenv(keys[i], so_str("x")), &os_err_invalid);
+        testing_want_equal(t, os_unsetenv(keys[i]), &os_err_invalid);
+        testing_want_equal(t, os_lookup_env(so_make_slice(so_bytes, buf), keys[i], &value), &os_err_not_exist);
+    }
+    testing_row(t, -1);
+    testing_want_equal(t, os_setenv(so_str("SO_OS_TEST_ENV"), with_nul), &os_err_invalid);
+}
+
+static void test_getpid(testing_t* t) {
+    int pid = os_getpid();
+    testing_want_true(t, pid > 0);
+    testing_want_equal(t, os_getpid(), pid);
+}
+
+static void test_getwd(testing_t* t) {
+    so_byte buf[os_max_path_len];
+    so_string dir;
+    if (!testing_want_equal(t, os_getwd(so_make_slice(so_bytes, buf), &dir), NULL)) return;
+#if defined(_WIN32)
+    testing_want_true(t, dir.len >= 3 && dir.data[1] == ':' && dir.data[2] == '\\');
+#else
+    testing_want_true(t, dir.len >= 1 && dir.data[0] == '/');
+#endif
+    // It is the same directory as ".".
+    os_file_info wd, dot;
+    testing_want_equal(t, os_stat(dir, &wd), NULL);
+    testing_want_equal(t, os_stat(so_str("."), &dot), NULL);
+    testing_want_true(t, os_file_mode_is_dir(wd.mode));
+    testing_want_true(t, os_same_file(wd, dot));
+}
+
 static void test_std(testing_t* t) {
     // Empty writes don't show in the test output.
     os_file files[] = {os_stdout(), os_stderr()};
@@ -812,6 +909,11 @@ static const testing_test tests[] = {
     {"read_dir", test_read_dir},
     {"read_dir_many", test_read_dir_many},
     {"read_dir_errors", test_read_dir_errors},
+    {"env", test_env},
+    {"env_long", test_env_long},
+    {"env_invalid", test_env_invalid},
+    {"getpid", test_getpid},
+    {"getwd", test_getwd},
     {"std", test_std},
 };
 

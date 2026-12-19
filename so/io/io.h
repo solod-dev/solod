@@ -34,6 +34,10 @@ extern so_error io_err_no_progress;
 // when the offset argument is invalid.
 extern so_error io_err_offset;
 
+// io_err_short_buffer means that a read required a longer buffer than
+// was provided.
+extern so_error io_err_short_buffer;
+
 // io_err_short_write means that a write accepted fewer bytes than requested
 // but failed to return an explicit error.
 extern so_error io_err_short_write;

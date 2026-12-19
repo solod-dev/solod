@@ -11,6 +11,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 so_error os_err_closed = errors_new("os: file already closed");
 so_error os_err_exist = errors_new("os: file already exists");
@@ -47,14 +48,20 @@ static so_error* map_errno(int e) {
     }
 }
 
+// c_string copies s into buf as a NUL-terminated string. It returns false
+// if s is longer than max or contains a NUL byte.
+static bool c_string(so_string s, char* buf, so_int max) {
+    if (s.len > max) return false;
+    if (s.len > 0 && memchr(s.data, 0, (size_t)s.len) != NULL) return false;
+    if (s.len > 0) memcpy(buf, s.data, (size_t)s.len);
+    buf[s.len] = '\0';
+    return true;
+}
+
 // c_path copies name into buf as a NUL-terminated string. It returns false
 // if name is too long or contains a NUL byte.
 static bool c_path(so_string name, char buf[os_max_path_len + 1]) {
-    if (name.len > os_max_path_len) return false;
-    if (name.len > 0 && memchr(name.data, 0, (size_t)name.len) != NULL) return false;
-    if (name.len > 0) memcpy(buf, name.data, (size_t)name.len);
-    buf[name.len] = '\0';
-    return true;
+    return c_string(name, buf, os_max_path_len);
 }
 
 #if defined(_WIN32)
@@ -365,6 +372,66 @@ so_error* os_rename(so_string oldpath, so_string newpath) {
     }
     int e = os__sys_rename(from, to);
     return e != 0 ? map_errno(e) : NULL;
+}
+
+// --- Environment ---
+
+// env_key copies key into buf as a NUL-terminated string. It returns false
+// if key is not a valid name for a variable.
+static bool env_key(so_string key, char buf[os_max_path_len + 1]) {
+    if (key.len == 0 || memchr(key.data, '=', (size_t)key.len) != NULL) return false;
+    return c_string(key, buf, os_max_path_len);
+}
+
+so_error* os_lookup_env(so_bytes buf, so_string key, so_string* value) {
+    *value = (so_string){0};
+    char ckey[os_max_path_len + 1];
+    // No variable has an invalid name.
+    if (!env_key(key, ckey)) return &os_err_not_exist;
+    int e = os__sys_lookup_env(ckey, buf, value);
+    if (e == 0) return NULL;
+    *value = (so_string){0};
+    return e == ERANGE ? &io_err_short_buffer : map_errno(e);
+}
+
+so_string os_getenv(so_bytes buf, so_string key) {
+    so_string value;
+    os_lookup_env(buf, key, &value);
+    return value;
+}
+
+so_error* os_setenv(so_string key, so_string value) {
+    char ckey[os_max_path_len + 1];
+    static char cvalue[os_max_env_len + 1];  // too large for the stack
+    if (!env_key(key, ckey) || !c_string(value, cvalue, os_max_env_len)) return &os_err_invalid;
+    int e = os__sys_setenv(ckey, cvalue);
+    return e != 0 ? map_errno(e) : NULL;
+}
+
+so_error* os_unsetenv(so_string key) {
+    char ckey[os_max_path_len + 1];
+    if (!env_key(key, ckey)) return &os_err_invalid;
+    int e = os__sys_setenv(ckey, NULL);
+    return e != 0 ? map_errno(e) : NULL;
+}
+
+// --- Process ---
+
+int os_getpid(void) {
+    return os__sys_getpid();
+}
+
+so_error* os_getwd(so_bytes buf, so_string* dir) {
+    so_assert(buf.len >= os_max_path_len, "os_getwd: buffer too small");
+    *dir = (so_string){0};
+    int e = os__sys_getwd(buf, dir);
+    if (e == 0) return NULL;
+    *dir = (so_string){0};
+    return e == ERANGE ? &os_err_invalid : map_errno(e);
+}
+
+_Noreturn void os_exit(int code) {
+    exit(code);
 }
 
 // --- Temporary files ---

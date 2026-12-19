@@ -8,6 +8,7 @@ so_error io_eof = errors_new("EOF");
 so_error io_err_invalid_write = errors_new("io: Write returned impossible count");
 so_error io_err_no_progress = errors_new("io: multiple Read calls return no data or error");
 so_error io_err_offset = errors_new("io: invalid offset");
+so_error io_err_short_buffer = errors_new("io: short buffer");
 so_error io_err_short_write = errors_new("io: short write");
 so_error io_err_unexpected_eof = errors_new("io: unexpected EOF");
 so_error io_err_unread = errors_new("io: cannot unread previous read operation");

@@ -140,12 +140,37 @@ static void example_stdout(testing_t* t) {
     testing_want_equal(t, err, NULL);
 }
 
+static void example_env(testing_t* t) {
+    // Values are copied into the caller's buffer.
+    so_byte buf[64];
+    so_error* err = os_setenv(so_str("SO_EXAMPLE_NAME"), so_str("gopher"));
+    testing_want_equal(t, err, NULL);
+    so_string name = os_getenv(so_make_slice(so_bytes, buf), so_str("SO_EXAMPLE_NAME"));
+    testing_want_equal(t, name, so_str("gopher"));
+
+    // os_lookup_env tells an unset variable from an empty one.
+    os_unsetenv(so_str("SO_EXAMPLE_NAME"));
+    err = os_lookup_env(so_make_slice(so_bytes, buf), so_str("SO_EXAMPLE_NAME"), &name);
+    testing_want_equal(t, err, &os_err_not_exist);
+}
+
+static void example_getwd(testing_t* t) {
+    // The buffer must hold at least os_max_path_len bytes.
+    so_byte buf[os_max_path_len];
+    so_string dir;
+    so_error* err = os_getwd(so_make_slice(so_bytes, buf), &dir);
+    testing_want_equal(t, err, NULL);
+    testing_want_true(t, dir.len > 0);
+}
+
 static const testing_test tests[] = {
     {"write_file", example_write_file},
     {"open_file", example_open_file},
     {"create_temp", example_create_temp},
     {"read_dir", example_read_dir},
     {"err_not_exist", example_err_not_exist},
+    {"env", example_env},
+    {"getwd", example_getwd},
     {"stdout", example_stdout},
 };
 

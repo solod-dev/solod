@@ -27,6 +27,21 @@ so_string os__sys_temp_dir(so_bytes buf);
 // follows a symbolic link at path if follow is true.
 int os__sys_stat(const char* path, bool follow, os_file_info* fi);
 
+// os__sys_lookup_env writes the value of the variable named by key into
+// buf and stores a view of it in value. It returns ENOENT if the variable
+// is not set and ERANGE if the value doesn't fit into buf.
+int os__sys_lookup_env(const char* key, so_bytes buf, so_string* value);
+
+// os__sys_setenv sets the variable named by key, or unsets it if value is
+// NULL.
+int os__sys_setenv(const char* key, const char* value);
+
+int os__sys_getpid(void);
+
+// os__sys_getwd writes the current directory into buf, which holds at
+// least os_max_path_len bytes. It returns ERANGE if it doesn't fit.
+int os__sys_getwd(so_bytes buf, so_string* dir);
+
 // os__sys_open_dir opens the directory at path and stores it in d, which is
 // zero on entry.
 int os__sys_open_dir(const char* path, os_dir* d);

@@ -266,6 +266,53 @@ so_error* os_remove(so_string name);
 // newpath are in different directories.
 so_error* os_rename(so_string oldpath, so_string newpath);
 
+// --- Environment ---
+
+// os_max_env_len is the maximum length of a value os_setenv accepts, in
+// bytes. Windows limits the values of environment variables to 32767
+// UTF-16 code units, including the terminating NUL.
+enum { os_max_env_len = 32766 };
+
+// os_lookup_env writes the value of the environment variable named by the
+// key into buf and stores a view of it in value. It returns NULL if the
+// variable is set (the value may be empty), os_err_not_exist if it is not
+// set, and io_err_short_buffer if the value doesn't fit into buf.
+//
+// The environment is shared by the whole process: don't change it while
+// other threads use it.
+so_error* os_lookup_env(so_bytes buf, so_string key, so_string* value);
+
+// os_getenv is like os_lookup_env, but returns the value. It returns an
+// empty string if the variable is not set or its value doesn't fit into
+// buf. Use os_lookup_env to tell these cases apart.
+so_string os_getenv(so_bytes buf, so_string key);
+
+// os_setenv sets the value of the environment variable named by the key.
+// A key that is empty or contains '=' gives os_err_invalid, as does a
+// value longer than os_max_env_len.
+so_error* os_setenv(so_string key, so_string value);
+
+// os_unsetenv unsets a single environment variable. Unsetting a variable
+// that is not set is not an error.
+so_error* os_unsetenv(so_string key);
+
+// --- Process ---
+
+// os_getpid returns the process id of the caller.
+int os_getpid(void);
+
+// os_getwd writes the absolute name of the current working directory
+// into buf and stores a view of it in dir. buf.len must be at least
+// os_max_path_len. If the directory is longer than that, it returns
+// os_err_invalid.
+so_error* os_getwd(so_bytes buf, so_string* dir);
+
+// os_exit causes the current program to exit with the given status code.
+// Conventionally, code zero indicates success, non-zero an error. Like C's
+// exit, it runs the atexit functions and flushes C streams. Files opened
+// with os are unbuffered and need no flushing.
+_Noreturn void os_exit(int code);
+
 // --- Temporary files ---
 
 // os_temp_dir writes the default directory for temporary files into buf

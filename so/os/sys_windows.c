@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <io.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <wchar.h>
 #include <windows.h>
@@ -209,6 +210,56 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     fi->mod_time = filetime_time(info.ftLastWriteTime);
     fi->dev = info.dwVolumeSerialNumber;
     fi->ino = ((uint64_t)info.nFileIndexHigh << 32) | info.nFileIndexLow;
+    return 0;
+}
+
+int os__sys_lookup_env(const char* key, so_bytes buf, so_string* value) {
+    wchar_t wkey[os_max_path_len + 1];
+    static wchar_t wvalue[os_max_env_len + 1];  // too large for the stack
+    if (!wide_path(key, wkey)) return ENOENT;
+    // An empty value and an unset variable both give 0: only the latter
+    // sets the error.
+    SetLastError(0);
+    DWORD n = GetEnvironmentVariableW(wkey, wvalue, so_countof(wvalue));
+    if (n == 0) {
+        DWORD e = GetLastError();
+        if (e == ERROR_ENVVAR_NOT_FOUND) return ENOENT;
+        if (e != 0) return win_errno(e);
+        *value = (so_string){buf.data, 0};
+        return 0;
+    }
+    // Every UTF-16 code unit takes at least one byte in UTF-8.
+    if (n >= so_countof(wvalue) || n > buf.len) return ERANGE;
+    int cap = buf.len > INT_MAX ? INT_MAX : (int)buf.len;
+    int m = WideCharToMultiByte(CP_UTF8, 0, wvalue, (int)n, (char*)buf.data, cap, NULL, NULL);
+    if (m <= 0) return GetLastError() == ERROR_INSUFFICIENT_BUFFER ? ERANGE : EINVAL;
+    *value = (so_string){buf.data, m};
+    return 0;
+}
+
+int os__sys_setenv(const char* key, const char* value) {
+    wchar_t wkey[os_max_path_len + 1];
+    static wchar_t wvalue[os_max_env_len + 1];  // too large for the stack
+    if (!wide_path(key, wkey)) return EINVAL;
+    if (value != NULL &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, wvalue, so_countof(wvalue)) == 0) {
+        return EINVAL;
+    }
+    return SetEnvironmentVariableW(wkey, value != NULL ? wvalue : NULL) ? 0 : win_errno(GetLastError());
+}
+
+int os__sys_getpid(void) {
+    return (int)GetCurrentProcessId();
+}
+
+int os__sys_getwd(so_bytes buf, so_string* dir) {
+    wchar_t wdir[os_max_path_len + 1];
+    DWORD n = GetCurrentDirectoryW(so_countof(wdir), wdir);
+    if (n == 0) return win_errno(GetLastError());
+    if (n >= so_countof(wdir)) return ERANGE;
+    int m = WideCharToMultiByte(CP_UTF8, 0, wdir, (int)n, (char*)buf.data, os_max_path_len, NULL, NULL);
+    if (m <= 0) return ERANGE;
+    *dir = (so_string){buf.data, m};
     return 0;
 }
 

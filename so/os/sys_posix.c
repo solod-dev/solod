@@ -160,6 +160,34 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     return 0;
 }
 
+int os__sys_lookup_env(const char* key, so_bytes buf, so_string* value) {
+    const char* v = getenv(key);
+    if (v == NULL) return ENOENT;
+    size_t n = strlen(v);
+    if (n > (size_t)buf.len) return ERANGE;
+    if (n > 0) memcpy(buf.data, v, n);
+    *value = (so_string){buf.data, (so_int)n};
+    return 0;
+}
+
+int os__sys_setenv(const char* key, const char* value) {
+    int r = value != NULL ? setenv(key, value, 1) : unsetenv(key);
+    return r != 0 ? errno : 0;
+}
+
+int os__sys_getpid(void) {
+    return (int)getpid();
+}
+
+int os__sys_getwd(so_bytes buf, so_string* dir) {
+    char cdir[os_max_path_len + 1];
+    if (getcwd(cdir, sizeof(cdir)) == NULL) return errno;
+    size_t n = strlen(cdir);
+    memcpy(buf.data, cdir, n);
+    *dir = (so_string){buf.data, (so_int)n};
+    return 0;
+}
+
 int os__sys_open_dir(const char* path, os_dir* d) {
     DIR* dir = opendir(path);
     if (dir == NULL) return errno;
