@@ -287,6 +287,52 @@ bool os_same_file(os_file_info fi1, os_file_info fi2) {
     return fi1.dev == fi2.dev && fi1.ino == fi2.ino;
 }
 
+// --- Directories ---
+
+so_error* os_open_dir(so_string name, os_dir* d) {
+    *d = (os_dir){0};
+    char path[os_max_path_len + 1];
+    if (!c_path(name, path)) return &os_err_invalid;
+    int e = os__sys_open_dir(path, d);
+    if (e != 0) {
+        *d = (os_dir){0};
+        return map_errno(e);
+    }
+    d->open = true;
+    return NULL;
+}
+
+bool os_dir_next(os_dir* d, os_dir_entry* e) {
+    *e = (os_dir_entry){0};
+    if (!d->open) {
+        d->err = d->closed ? &os_err_closed : &os_err_invalid;
+        return false;
+    }
+    if (d->done) return false;
+    bool ok = false;
+    int err = os__sys_read_dir(d, &ok);
+    if (err != 0 || !ok) {
+        d->done = true;
+        if (err != 0) d->err = map_errno(err);
+        return false;
+    }
+    e->name = (so_string){d->name, d->name_len};
+    e->type = d->type;
+    return true;
+}
+
+so_error* os_dir_err(const os_dir* d) {
+    return d->err;
+}
+
+so_error* os_dir_close(os_dir* d) {
+    if (!d->open) return d->closed ? &os_err_closed : &os_err_invalid;
+    d->open = false;
+    d->closed = true;
+    int e = os__sys_close_dir(d);
+    return e != 0 ? map_errno(e) : NULL;
+}
+
 // --- Paths ---
 
 so_error* os_mkdir(so_string name, os_file_mode perm) {

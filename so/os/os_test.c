@@ -3,6 +3,7 @@
 #include "so/fmt/fmt.h"
 #include "so/io/io.h"
 #include "so/os/os.h"
+#include "so/strconv/strconv.h"
 #include "so/testing/testing.h"
 
 #if !defined(_WIN32)
@@ -612,6 +613,169 @@ static void test_rename_dir(testing_t* t) {
     sandbox_free(t, &sb);
 }
 
+// dir_want is an entry a test expects to read from a directory.
+typedef struct {
+    so_string name;
+    os_file_mode type;
+    so_int seen;
+} dir_want;
+
+// check_dir reads the directory and checks that it has exactly the wanted
+// entries, in any order.
+static void check_dir(testing_t* t, so_string name, dir_want* want, size_t nwant) {
+    os_dir d;
+    if (!testing_want_equal(t, os_open_dir(name, &d), NULL)) return;
+    os_dir_entry e;
+    while (os_dir_next(&d, &e)) {
+        size_t i = 0;
+        while (i < nwant && !so_string_eq(want[i].name, e.name)) i++;
+        if (i == nwant) {
+            // An unexpected entry: show its name.
+            testing_want_equal(t, e.name, so_str(""));
+            continue;
+        }
+        want[i].seen++;
+        testing_want_equal(t, e.type, want[i].type);
+    }
+    testing_want_equal(t, os_dir_err(&d), NULL);
+    // The end is sticky.
+    testing_want_true(t, !os_dir_next(&d, &e));
+    testing_want_equal(t, e.name.len, 0);
+    testing_want_equal(t, os_dir_close(&d), NULL);
+    for (size_t i = 0; i < nwant; i++) {
+        testing_row(t, (so_int)i);
+        testing_want_equal(t, want[i].seen, 1);
+    }
+}
+
+static void test_read_dir(testing_t* t) {
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    // An empty directory.
+    check_dir(t, sb.dir, NULL, 0);
+
+    testing_want_equal(t, os_write_file(sandbox_path(&sb, 0, "file.txt"), (so_bytes){0}, 0644), NULL);
+    testing_want_equal(t, os_write_file(sandbox_path(&sb, 0, ".hidden"), (so_bytes){0}, 0644), NULL);
+    testing_want_equal(t, os_write_file(sandbox_path(&sb, 0, "привет"), (so_bytes){0}, 0644), NULL);
+    testing_want_equal(t, os_mkdir(sandbox_path(&sb, 0, "sub"), 0755), NULL);
+    testing_want_equal(t, os_write_file(sandbox_path(&sb, 0, "sub/inner"), (so_bytes){0}, 0644), NULL);
+    // A long name: 100 two-byte runes.
+    so_byte long_buf[200];
+    for (size_t i = 0; i < so_countof(long_buf); i += 2) {
+        long_buf[i] = 0xd0;
+        long_buf[i + 1] = 0xb6;  // ж
+    }
+    so_string long_name = so_bytes_string(so_make_slice(so_bytes, long_buf));
+    so_byte long_path_buf[os_max_path_len];
+    so_string long_path =
+        fmt_sprintf(so_make_slice(so_bytes, long_path_buf), "%s/%s", fmt_str(sb.dir), fmt_str(long_name));
+    testing_want_equal(t, os_write_file(long_path, (so_bytes){0}, 0644), NULL);
+#if !defined(_WIN32)
+    char clink[os_max_path_len + 1];
+    so_string link = sandbox_path(&sb, 1, "link");
+    memcpy(clink, link.data, (size_t)link.len);
+    clink[link.len] = '\0';
+    testing_want_equal(t, symlink("sub", clink), 0);
+#endif
+
+    dir_want want[] = {
+        {so_str("file.txt"), 0, 0},
+        {so_str(".hidden"), 0, 0},
+        {so_str("привет"), 0, 0},
+        {so_str("sub"), os_mode_dir, 0},
+        {long_name, 0, 0},
+#if !defined(_WIN32)
+        {so_str("link"), os_mode_symlink, 0},
+#endif
+    };
+    check_dir(t, sb.dir, want, so_countof(want));
+    // Trailing separators are fine.
+    dir_want want_sub[] = {{so_str("inner"), 0, 0}};
+    check_dir(t, sandbox_path(&sb, 2, "sub/"), want_sub, so_countof(want_sub));
+
+#if !defined(_WIN32)
+    testing_want_equal(t, os_remove(link), NULL);
+#endif
+    testing_want_equal(t, os_remove(long_path), NULL);
+    testing_want_equal(t, os_remove(sandbox_path(&sb, 0, "sub/inner")), NULL);
+    testing_want_equal(t, os_remove(sandbox_path(&sb, 0, "sub")), NULL);
+    testing_want_equal(t, os_remove(sandbox_path(&sb, 0, "привет")), NULL);
+    testing_want_equal(t, os_remove(sandbox_path(&sb, 0, ".hidden")), NULL);
+    testing_want_equal(t, os_remove(sandbox_path(&sb, 0, "file.txt")), NULL);
+    sandbox_free(t, &sb);
+}
+
+static void test_read_dir_many(testing_t* t) {
+    // More entries than one system call returns.
+    enum { n = 300 };
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    for (int i = 0; i < n; i++) {
+        so_byte name[16];
+        so_string s = fmt_sprintf(so_make_slice(so_bytes, name), "f%03d", fmt_int(i));
+        so_byte path[os_max_path_len];
+        so_string p = fmt_sprintf(so_make_slice(so_bytes, path), "%s/%s", fmt_str(sb.dir), fmt_str(s));
+        testing_want_equal(t, os_write_file(p, (so_bytes){0}, 0644), NULL);
+    }
+    bool seen[n] = {0};
+    so_int count = 0;
+    os_dir d;
+    testing_want_equal(t, os_open_dir(sb.dir, &d), NULL);
+    os_dir_entry e;
+    while (os_dir_next(&d, &e)) {
+        count++;
+        so_int i = 0;
+        so_error* err = strconv_atoi(so_string_slice(e.name, 1, e.name.len), &i);
+        if (testing_want_equal(t, err, NULL) && testing_want_true(t, 0 <= i && i < n)) {
+            testing_want_true(t, !seen[i]);
+            seen[i] = true;
+        }
+    }
+    testing_want_equal(t, os_dir_err(&d), NULL);
+    testing_want_equal(t, os_dir_close(&d), NULL);
+    testing_want_equal(t, count, n);
+
+    for (int i = 0; i < n; i++) {
+        so_byte path[os_max_path_len];
+        so_string p = fmt_sprintf(so_make_slice(so_bytes, path), "%s/f%03d", fmt_str(sb.dir), fmt_int(i));
+        testing_want_equal(t, os_remove(p), NULL);
+    }
+    sandbox_free(t, &sb);
+}
+
+static void test_read_dir_errors(testing_t* t) {
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    so_string file = sandbox_path(&sb, 0, "file");
+    testing_want_equal(t, os_write_file(file, (so_bytes){0}, 0644), NULL);
+
+    os_dir d;
+    d.open = true;  // os_open_dir clears d on errors
+    testing_want_equal(t, os_open_dir(sandbox_path(&sb, 1, "missing"), &d), &os_err_not_exist);
+    testing_want_true(t, !d.open);
+    testing_want_equal(t, os_open_dir(file, &d), &os_err_not_dir);
+    testing_want_equal(t, os_open_dir(so_str(""), &d), &os_err_not_exist);
+    so_byte nul[] = {'a', 0, 'b'};
+    testing_want_equal(t, os_open_dir(so_bytes_string(so_make_slice(so_bytes, nul)), &d), &os_err_invalid);
+
+    // The zero os_dir is not open.
+    os_dir_entry e;
+    os_dir zero = {0};
+    testing_want_true(t, !os_dir_next(&zero, &e));
+    testing_want_equal(t, os_dir_err(&zero), &os_err_invalid);
+    testing_want_equal(t, os_dir_close(&zero), &os_err_invalid);
+
+    // A closed os_dir.
+    testing_want_equal(t, os_open_dir(sb.dir, &d), NULL);
+    testing_want_equal(t, os_dir_close(&d), NULL);
+    testing_want_true(t, !os_dir_next(&d, &e));
+    testing_want_equal(t, os_dir_err(&d), &os_err_closed);
+    testing_want_equal(t, os_dir_close(&d), &os_err_closed);
+
+    testing_want_equal(t, os_remove(file), NULL);
+    sandbox_free(t, &sb);
+}
+
 static void test_std(testing_t* t) {
     // Empty writes don't show in the test output.
     os_file files[] = {os_stdout(), os_stderr()};
@@ -645,6 +809,9 @@ static const testing_test tests[] = {
 #endif
     {"same_file", test_same_file},
     {"rename_dir", test_rename_dir},
+    {"read_dir", test_read_dir},
+    {"read_dir_many", test_read_dir_many},
+    {"read_dir_errors", test_read_dir_errors},
     {"std", test_std},
 };
 

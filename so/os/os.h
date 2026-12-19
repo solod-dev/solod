@@ -20,6 +20,11 @@
 // os_max_path_len is the maximum length of a file name, in bytes.
 enum { os_max_path_len = 4095 };
 
+// os_max_name_len is the maximum length of one element of a file name, in
+// bytes: 255 on POSIX systems, while 255 UTF-16 code units on Windows take
+// up to 765 bytes in UTF-8.
+enum { os_max_name_len = 765 };
+
 // --- Errors ---
 
 // Errors returned by the functions of the package. An operating system
@@ -199,6 +204,52 @@ so_error* os_lstat(so_string name, os_file_info* fi);
 // example, on Unix this means that the device and inode fields of the two
 // underlying structures are identical.
 bool os_same_file(os_file_info fi1, os_file_info fi2);
+
+// --- Directories ---
+
+// os_dir_entry is an entry read from a directory.
+typedef struct os_dir_entry {
+    so_string name;     // base name of the entry, a view valid until the next os_dir_next
+    os_file_mode type;  // type bits of the entry (os_mode_type)
+} os_dir_entry;
+
+// os_dir is an open directory being read. The zero os_dir is not open:
+// os_dir_next returns false with os_err_invalid, and os_dir_close returns
+// os_err_invalid. After os_dir_close, they give os_err_closed.
+//
+// Its fields are private. Do not copy an os_dir that is in use.
+typedef struct os_dir {
+    void* handle;                   // DIR* on POSIX, search HANDLE on Windows
+    bool open;                      // os_open_dir succeeded
+    bool closed;                    // os_dir_close was called
+    bool done;                      // os_dir_next has finished
+    bool pending;                   // name holds an entry not returned yet (Windows)
+    so_error* err;                  // sticky error
+    os_file_mode type;              // type of the entry in name
+    so_int name_len;                // length of the entry in name
+    so_byte name[os_max_name_len];  // name of the last entry read
+} os_dir;
+
+// os_open_dir opens the named directory for reading and stores it in d.
+// If name is not a directory, it returns os_err_not_dir.
+so_error* os_open_dir(so_string name, os_dir* d);
+
+// os_dir_next reads the next entry of d into e and returns true. It returns
+// false when there are no more entries, either by reaching the end of the
+// directory or an error. After it returns false, os_dir_err returns the
+// error, if any.
+//
+// The entries come in the order of the directory, which is not sorted.
+// The "." and ".." entries are skipped. A file added to or removed from
+// the directory while it is being read may or may not be returned.
+bool os_dir_next(os_dir* d, os_dir_entry* e);
+
+// os_dir_err returns the error that stopped os_dir_next, or NULL if it
+// reached the end of the directory or has not stopped yet.
+so_error* os_dir_err(const os_dir* d);
+
+// os_dir_close closes the directory d.
+so_error* os_dir_close(os_dir* d);
 
 // --- Paths ---
 

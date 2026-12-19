@@ -26,3 +26,12 @@ so_string os__sys_temp_dir(so_bytes buf);
 // os__sys_stat fills fi (except for the name) for the file at path. It
 // follows a symbolic link at path if follow is true.
 int os__sys_stat(const char* path, bool follow, os_file_info* fi);
+
+// os__sys_open_dir opens the directory at path and stores it in d, which is
+// zero on entry.
+int os__sys_open_dir(const char* path, os_dir* d);
+
+// os__sys_read_dir reads the next entry of d into its name and type, skipping
+// "." and "..". At the end of d, it sets ok to false.
+int os__sys_read_dir(os_dir* d, bool* ok);
+int os__sys_close_dir(os_dir* d);

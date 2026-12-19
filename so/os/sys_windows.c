@@ -154,6 +154,28 @@ static time_time filetime_time(FILETIME ft) {
     return time_unix(t / 10000000, t % 10000000 * 100);
 }
 
+// is_surrogate reports whether the reparse tag is a name surrogate: a link
+// to another file, such as a symbolic link or a mount point.
+static bool is_surrogate(DWORD tag) {
+    return (tag & 0x20000000) != 0;
+}
+
+// win_mode returns the mode bits for the file attributes and reparse tag
+// of a file (0 if it is not a reparse point).
+static os_file_mode win_mode(DWORD attrs, DWORD tag) {
+    os_file_mode m = (attrs & FILE_ATTRIBUTE_READONLY) ? 0444 : 0666;
+    // Windows reports the directory attribute for links to directories,
+    // but, as on POSIX, a link is not a directory. The same goes for other
+    // name surrogates, such as mount points.
+    if (!is_surrogate(tag) && (attrs & FILE_ATTRIBUTE_DIRECTORY)) m |= os_mode_dir | 0111;
+    if (tag == IO_REPARSE_TAG_SYMLINK) {
+        m |= os_mode_symlink;
+    } else if (is_surrogate(tag)) {
+        m |= os_mode_irregular;
+    }
+    return m;
+}
+
 int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     wchar_t wpath[os_max_path_len + 1];
     if (!wide_path(path, wpath)) return EINVAL;
@@ -176,20 +198,10 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     }
     CloseHandle(h);
 
-    os_file_mode m = (info.dwFileAttributes & FILE_ATTRIBUTE_READONLY) ? 0444 : 0666;
-    // Windows reports the directory attribute for links to directories,
-    // but, as on POSIX, a link is not a directory. The same goes for other
-    // name surrogates, such as mount points.
-    bool surrogate = (tag & 0x20000000) != 0;
-    if (!surrogate) {
-        if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) m |= os_mode_dir | 0111;
+    os_file_mode m = win_mode(info.dwFileAttributes, tag);
+    if (!is_surrogate(tag)) {
         if (type == FILE_TYPE_PIPE) m |= os_mode_named_pipe;
         if (type == FILE_TYPE_CHAR) m |= os_mode_device | os_mode_char_device;
-    }
-    if (tag == IO_REPARSE_TAG_SYMLINK) {
-        m |= os_mode_symlink;
-    } else if (surrogate) {
-        m |= os_mode_irregular;
     }
 
     fi->size = (int64_t)(((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow);
@@ -198,6 +210,71 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     fi->dev = info.dwVolumeSerialNumber;
     fi->ino = ((uint64_t)info.nFileIndexHigh << 32) | info.nFileIndexLow;
     return 0;
+}
+
+// set_entry stores the found file in d as the next entry to return,
+// unless it is "." or "..".
+static int set_entry(os_dir* d, const WIN32_FIND_DATAW* data) {
+    const wchar_t* name = data->cFileName;
+    if (name[0] == L'.' && (name[1] == L'\0' || (name[1] == L'.' && name[2] == L'\0'))) return 0;
+    int n = WideCharToMultiByte(CP_UTF8, 0, name, (int)wcslen(name), (char*)d->name, os_max_name_len, NULL, NULL);
+    if (n <= 0) return ENAMETOOLONG;
+    // The reparse tag is in dwReserved0 for reparse points.
+    DWORD tag = (data->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ? data->dwReserved0 : 0;
+    d->type = win_mode(data->dwFileAttributes, tag) & os_mode_type;
+    d->name_len = n;
+    d->pending = true;
+    return 0;
+}
+
+int os__sys_open_dir(const char* path, os_dir* d) {
+    // Room for the pattern path\*.
+    wchar_t wpath[os_max_path_len + 3];
+    if (!wide_path(path, wpath)) return EINVAL;
+    // FindFirstFileW doesn't tell a missing directory from a file, so check.
+    DWORD attrs = GetFileAttributesW(wpath);
+    if (attrs == INVALID_FILE_ATTRIBUTES) return win_errno(GetLastError());
+    if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) return ENOTDIR;
+    size_t n = wcslen(wpath);
+    if (n > 0 && wpath[n - 1] != L'\\' && wpath[n - 1] != L'/') wpath[n++] = L'\\';
+    wpath[n++] = L'*';
+    wpath[n] = L'\0';
+    // FindFirstFileW returns the first entry, kept for os__sys_read_dir.
+    WIN32_FIND_DATAW data;
+    HANDLE h = FindFirstFileW(wpath, &data);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        // The root directory of an empty drive has no entries at all.
+        return e == ERROR_FILE_NOT_FOUND ? 0 : win_errno(e);
+    }
+    d->handle = h;
+    int e = set_entry(d, &data);
+    if (e != 0) FindClose(h);
+    return e;
+}
+
+int os__sys_read_dir(os_dir* d, bool* ok) {
+    *ok = false;
+    if (d->handle == NULL) return 0;
+    for (;;) {
+        if (d->pending) {
+            d->pending = false;
+            *ok = true;
+            return 0;
+        }
+        WIN32_FIND_DATAW data;
+        if (!FindNextFileW(d->handle, &data)) {
+            DWORD e = GetLastError();
+            return e == ERROR_NO_MORE_FILES ? 0 : win_errno(e);
+        }
+        int e = set_entry(d, &data);
+        if (e != 0) return e;
+    }
+}
+
+int os__sys_close_dir(os_dir* d) {
+    if (d->handle == NULL) return 0;
+    return FindClose(d->handle) ? 0 : win_errno(GetLastError());
 }
 
 #endif  // __STDC_HOSTED__ && _WIN32

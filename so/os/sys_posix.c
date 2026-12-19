@@ -10,6 +10,7 @@
 
 #include "so/os/sys.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -157,6 +158,75 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     fi->dev = (uint64_t)st.st_dev;
     fi->ino = (uint64_t)st.st_ino;
     return 0;
+}
+
+int os__sys_open_dir(const char* path, os_dir* d) {
+    DIR* dir = opendir(path);
+    if (dir == NULL) return errno;
+    d->handle = dir;
+    return 0;
+}
+
+// dirent_type returns the type bits for the d_type of a directory entry,
+// and false if it is unknown.
+static bool dirent_type(unsigned char t, os_file_mode* m) {
+    switch (t) {
+        case DT_REG:
+            *m = 0;
+            return true;
+        case DT_DIR:
+            *m = os_mode_dir;
+            return true;
+        case DT_LNK:
+            *m = os_mode_symlink;
+            return true;
+        case DT_FIFO:
+            *m = os_mode_named_pipe;
+            return true;
+        case DT_SOCK:
+            *m = os_mode_socket;
+            return true;
+        case DT_BLK:
+            *m = os_mode_device;
+            return true;
+        case DT_CHR:
+            *m = os_mode_device | os_mode_char_device;
+            return true;
+        default:
+            return false;
+    }
+}
+
+int os__sys_read_dir(os_dir* d, bool* ok) {
+    DIR* dir = d->handle;
+    *ok = false;
+    for (;;) {
+        errno = 0;
+        struct dirent* ent = readdir(dir);
+        if (ent == NULL) return errno;
+        const char* name = ent->d_name;
+        if (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) continue;
+        if (!dirent_type(ent->d_type, &d->type)) {
+            // Some file systems don't report the type: ask for it.
+            struct stat st;
+            if (fstatat(dirfd(dir), name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+                // The file was removed since the directory was read.
+                if (errno == ENOENT) continue;
+                return errno;
+            }
+            d->type = file_mode(st.st_mode) & os_mode_type;
+        }
+        size_t n = strlen(name);
+        if (n > os_max_name_len) return ENAMETOOLONG;
+        memcpy(d->name, name, n);
+        d->name_len = (so_int)n;
+        *ok = true;
+        return 0;
+    }
+}
+
+int os__sys_close_dir(os_dir* d) {
+    return closedir(d->handle) != 0 ? errno : 0;
 }
 
 #endif  // __STDC_HOSTED__ && !_WIN32

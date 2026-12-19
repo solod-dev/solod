@@ -89,6 +89,41 @@ static void example_create_temp(testing_t* t) {
     os_remove(dir);
 }
 
+static void example_read_dir(testing_t* t) {
+    so_byte dir_buf[os_max_path_len];
+    so_string dir;
+    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, dir_buf), so_str(""), so_str("example"), &dir);
+    testing_want_equal(t, err, NULL);
+    so_byte path_buf[os_max_path_len];
+    so_bytes path = so_make_slice(so_bytes, path_buf);
+    os_write_file(fmt_sprintf(path, "%s/a.txt", fmt_str(dir)), (so_bytes){0}, 0644);
+    os_write_file(fmt_sprintf(path, "%s/b.txt", fmt_str(dir)), (so_bytes){0}, 0644);
+    os_mkdir(fmt_sprintf(path, "%s/sub", fmt_str(dir)), 0755);
+
+    // Read the entries one at a time, without allocating. The order of
+    // the entries is up to the system.
+    os_dir d;
+    err = os_open_dir(dir, &d);
+    testing_want_equal(t, err, NULL);
+    so_int files = 0, dirs = 0;
+    os_dir_entry e;
+    while (os_dir_next(&d, &e)) {
+        if (os_file_mode_is_dir(e.type)) {
+            dirs++;
+        } else {
+            files++;
+        }
+        // e.name is valid until the next call: copy it to keep it.
+        os_remove(fmt_sprintf(path, "%s/%s", fmt_str(dir), fmt_str(e.name)));
+    }
+    testing_want_equal(t, os_dir_err(&d), NULL);
+    os_dir_close(&d);
+    testing_want_equal(t, files, 2);
+    testing_want_equal(t, dirs, 1);
+
+    os_remove(dir);
+}
+
 static void example_err_not_exist(testing_t* t) {
     // Errors are sentinels, compared by identity.
     os_file f;
@@ -109,6 +144,7 @@ static const testing_test tests[] = {
     {"write_file", example_write_file},
     {"open_file", example_open_file},
     {"create_temp", example_create_temp},
+    {"read_dir", example_read_dir},
     {"err_not_exist", example_err_not_exist},
     {"stdout", example_stdout},
 };
