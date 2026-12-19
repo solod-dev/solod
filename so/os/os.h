@@ -11,6 +11,7 @@
 #include "so/builtin/builtin.h"
 #include "so/io/io.h"
 #include "so/mem/mem.h"
+#include "so/time/time.h"
 
 #if !__STDC_HOSTED__
 #error "os: hosted environment required"
@@ -34,13 +35,50 @@ extern so_error os_err_io;          // any other error
 
 // --- File modes ---
 
-// os_file_mode represents a file's mode and permission bits. Only the
-// permission bits are defined so far. On Windows, only the owner write
-// bit (0200) matters: a file created without it is read-only.
+// os_file_mode represents a file's mode and permission bits. The bits have
+// the same definition on all systems, so that information about files can
+// be moved from one system to another portably. The type bits are the most
+// significant bits; the low 9 bits are the Unix permissions.
+//
+// On Windows, only the owner write bit (0200) matters when creating a
+// file: a file created without it is read-only. os_stat reports 0444 for
+// read-only files and 0666 for others, plus 0111 for directories.
 typedef uint32_t os_file_mode;
 
+#define os_mode_dir ((os_file_mode)1 << 31)          // d: is a directory
+#define os_mode_symlink ((os_file_mode)1 << 30)      // L: symbolic link
+#define os_mode_named_pipe ((os_file_mode)1 << 29)   // p: named pipe (FIFO)
+#define os_mode_socket ((os_file_mode)1 << 28)       // S: Unix domain socket
+#define os_mode_device ((os_file_mode)1 << 27)       // D: device file
+#define os_mode_char_device ((os_file_mode)1 << 26)  // c: Unix character device, when os_mode_device is set
+#define os_mode_setuid ((os_file_mode)1 << 25)       // u: setuid
+#define os_mode_setgid ((os_file_mode)1 << 24)       // g: setgid
+#define os_mode_sticky ((os_file_mode)1 << 23)       // t: sticky
+#define os_mode_irregular ((os_file_mode)1 << 22)    // ?: non-regular file; nothing else is known about this file
+
+// os_mode_type is the mask for the type bits. For regular files, none
+// will be set.
+#define os_mode_type \
+    (os_mode_dir | os_mode_symlink | os_mode_named_pipe | os_mode_socket | os_mode_device | os_mode_char_device | \
+     os_mode_irregular)
+
 // os_mode_perm is the Unix permission bits.
-enum { os_mode_perm = 0777 };
+#define os_mode_perm ((os_file_mode)0777)
+
+// os_file_mode_is_dir reports whether m describes a directory.
+static inline bool os_file_mode_is_dir(os_file_mode m) {
+    return (m & os_mode_dir) != 0;
+}
+
+// os_file_mode_is_regular reports whether m describes a regular file.
+static inline bool os_file_mode_is_regular(os_file_mode m) {
+    return (m & os_mode_type) == 0;
+}
+
+// os_file_mode_perm returns the Unix permission bits in m.
+static inline os_file_mode os_file_mode_perm(os_file_mode m) {
+    return m & os_mode_perm;
+}
 
 // --- Open flags ---
 
@@ -138,6 +176,30 @@ so_error* os_read_file(mem_allocator* a, so_string name, so_bytes* data);
 // written.
 so_error* os_write_file(so_string name, so_bytes data, os_file_mode perm);
 
+// --- File info ---
+
+// os_file_info describes a file and is returned by os_stat and os_lstat.
+typedef struct os_file_info {
+    so_string name;      // base name of the file, a view into the name passed to os_stat
+    int64_t size;        // length in bytes for regular files; system-dependent for others
+    os_file_mode mode;   // file mode bits
+    time_time mod_time;  // modification time
+    uint64_t dev, ino;   // device and file number (volume and file index on Windows)
+} os_file_info;
+
+// os_stat stores information about the named file in fi. If the file is
+// a symbolic link, fi describes the file it points to.
+so_error* os_stat(so_string name, os_file_info* fi);
+
+// os_lstat is like os_stat, but if the file is a symbolic link, fi
+// describes the link itself. os_lstat makes no attempt to follow the link.
+so_error* os_lstat(so_string name, os_file_info* fi);
+
+// os_same_file reports whether fi1 and fi2 describe the same file. For
+// example, on Unix this means that the device and inode fields of the two
+// underlying structures are identical.
+bool os_same_file(os_file_info fi1, os_file_info fi2);
+
 // --- Paths ---
 
 // os_mkdir creates a new directory with the specified name and permission
@@ -148,8 +210,9 @@ so_error* os_mkdir(so_string name, os_file_mode perm);
 so_error* os_remove(so_string name);
 
 // os_rename renames (moves) oldpath to newpath. If newpath already exists
-// and is not a directory, it is replaced. OS-specific restrictions may
-// apply when oldpath and newpath are in different directories.
+// and is not a directory, it is replaced; if it is a directory, os_rename
+// returns os_err_exist. OS-specific restrictions may apply when oldpath and
+// newpath are in different directories.
 so_error* os_rename(so_string oldpath, so_string newpath);
 
 // --- Temporary files ---

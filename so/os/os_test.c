@@ -5,17 +5,23 @@
 #include "so/os/os.h"
 #include "so/testing/testing.h"
 
+#if !defined(_WIN32)
+#include <unistd.h>  // symlink
+#endif
+
 // sandbox is a temporary directory for the files of one test.
 typedef struct {
     so_byte dir_buf[os_max_path_len];
     so_string dir;
-    so_byte names[2][os_max_path_len];  // slots for sandbox_path
+    so_byte names[3][os_max_path_len];  // slots for sandbox_path
 } sandbox;
 
 // sandbox_init creates the sandbox directory.
 static bool sandbox_init(testing_t* t, sandbox* sb) {
     so_bytes buf = so_make_slice(so_bytes, sb->dir_buf);
-    return testing_want_equal(t, os_mkdir_temp(buf, so_str(""), so_str("os_test_*"), &sb->dir), NULL);
+    if (!testing_want_equal(t, os_mkdir_temp(buf, so_str(""), so_str("os_test_*"), &sb->dir), NULL)) return false;
+    // Paths in the sandbox must never resolve outside of it.
+    return testing_want_true(t, sb->dir.len > 1);
 }
 
 // sandbox_path returns the path of the named file in the sandbox. The
@@ -418,6 +424,194 @@ static void test_mkdir_temp(testing_t* t) {
     sandbox_free(t, &sb);
 }
 
+static void test_file_mode(testing_t* t) {
+    testing_want_true(t, os_file_mode_is_regular(0644));
+    testing_want_true(t, !os_file_mode_is_dir(0644));
+    testing_want_true(t, os_file_mode_is_dir(os_mode_dir | 0755));
+    testing_want_true(t, !os_file_mode_is_regular(os_mode_dir | 0755));
+    testing_want_true(t, !os_file_mode_is_regular(os_mode_symlink | 0777));
+    testing_want_true(t, !os_file_mode_is_regular(os_mode_irregular));
+    // The special bits don't change the type.
+    testing_want_true(t, os_file_mode_is_regular(os_mode_setuid | os_mode_setgid | os_mode_sticky | 0755));
+    testing_want_equal(t, os_file_mode_perm(os_mode_dir | os_mode_sticky | 01777), (os_file_mode)0777);
+}
+
+static void test_stat(testing_t* t) {
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    so_string file = sandbox_path(&sb, 0, "file.txt");
+    so_string dir = sandbox_path(&sb, 1, "dir");
+    time_time before = time_unix(time_time_unix(time_now()) - 2, 0);
+    testing_want_equal(t, os_write_file(file, so_string_bytes(so_str("hello")), 0644), NULL);
+    testing_want_equal(t, os_mkdir(dir, 0755), NULL);
+
+    os_file_info fi;
+    if (testing_want_equal(t, os_stat(file, &fi), NULL)) {
+        testing_want_equal(t, fi.name, so_str("file.txt"));
+        testing_want_true(t, fi.name.data == file.data + file.len - fi.name.len);
+        testing_want_equal(t, fi.size, 5);
+        testing_want_true(t, os_file_mode_is_regular(fi.mode));
+#if defined(_WIN32)
+        testing_want_equal(t, fi.mode, (os_file_mode)0666);
+#else
+        testing_want_equal(t, fi.mode, (os_file_mode)0644);  // the test umask is 022 or less
+#endif
+        testing_want_true(t, time_time_after(fi.mod_time, before));
+        testing_want_true(t, time_since(fi.mod_time) < time_minute);
+    }
+
+    // A directory, with trailing separators.
+    if (testing_want_equal(t, os_stat(sandbox_path(&sb, 2, "dir//"), &fi), NULL)) {
+        testing_want_equal(t, fi.name, so_str("dir"));
+        testing_want_true(t, os_file_mode_is_dir(fi.mode));
+        testing_want_true(t, !os_file_mode_is_regular(fi.mode));
+#if !defined(_WIN32)
+        testing_want_equal(t, os_file_mode_perm(fi.mode), (os_file_mode)0755);
+#endif
+    }
+    testing_want_equal(t, os_lstat(dir, &fi), NULL);
+    testing_want_true(t, os_file_mode_is_dir(fi.mode));
+
+    // A read-only file.
+    so_string ro = sandbox_path(&sb, 2, "ro");
+    testing_want_equal(t, os_write_file(ro, (so_bytes){0}, 0444), NULL);
+    if (testing_want_equal(t, os_stat(ro, &fi), NULL)) {
+        testing_want_equal(t, fi.mode, (os_file_mode)0444);
+        testing_want_equal(t, fi.size, 0);
+    }
+    testing_want_equal(t, os_remove(ro), NULL);
+
+    // Errors leave fi zero.
+    fi.size = 1;
+    testing_want_equal(t, os_stat(sandbox_path(&sb, 2, "missing"), &fi), &os_err_not_exist);
+    testing_want_equal(t, fi.size, 0);
+    testing_want_equal(t, fi.name.len, 0);
+    testing_want_equal(t, os_lstat(sandbox_path(&sb, 2, "missing"), &fi), &os_err_not_exist);
+#if !defined(_WIN32)
+    testing_want_equal(t, os_stat(sandbox_path(&sb, 2, "file.txt/x"), &fi), &os_err_not_dir);
+#endif
+    so_byte nul[] = {'a', 0, 'b'};
+    testing_want_equal(t, os_stat(so_bytes_string(so_make_slice(so_bytes, nul)), &fi), &os_err_invalid);
+
+    testing_want_equal(t, os_remove(file), NULL);
+    testing_want_equal(t, os_remove(dir), NULL);
+    sandbox_free(t, &sb);
+}
+
+static void test_stat_name(testing_t* t) {
+    // The name is the last element of the path, without trailing separators.
+    struct {
+        so_string path, name;
+    } tests[] = {
+        {so_str("."), so_str(".")},
+        {so_str("./"), so_str(".")},
+        {so_str("/"), so_str("/")},
+#if !defined(_WIN32)
+        {so_str("//"), so_str("/")},  // a UNC path prefix on Windows
+#else
+        {so_str("C:"), so_str(".")},
+        {so_str("C:\\"), so_str("\\")},
+        {so_str(".\\"), so_str(".")},
+#endif
+    };
+    for (size_t i = 0; i < so_countof(tests); i++) {
+        os_file_info fi;
+        if (!testing_want_equal(t, os_stat(tests[i].path, &fi), NULL)) continue;
+        testing_want_equal(t, fi.name, tests[i].name);
+        testing_want_true(t, os_file_mode_is_dir(fi.mode));
+    }
+}
+
+#if !defined(_WIN32)
+static void test_symlink(testing_t* t) {
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    so_string file = sandbox_path(&sb, 0, "file");
+    so_string link = sandbox_path(&sb, 1, "link");
+    testing_want_equal(t, os_write_file(file, so_string_bytes(so_str("data")), 0644), NULL);
+    char clink[os_max_path_len + 1];
+    memcpy(clink, link.data, (size_t)link.len);
+    clink[link.len] = '\0';
+    if (!testing_want_equal(t, symlink("file", clink), 0)) return;
+
+    os_file_info lfi, sfi, ffi;
+    testing_want_equal(t, os_lstat(link, &lfi), NULL);
+    testing_want_equal(t, lfi.name, so_str("link"));
+    testing_want_true(t, (lfi.mode & os_mode_type) == os_mode_symlink);
+    testing_want_equal(t, os_stat(link, &sfi), NULL);
+    testing_want_equal(t, sfi.name, so_str("link"));
+    testing_want_true(t, os_file_mode_is_regular(sfi.mode));
+    testing_want_equal(t, sfi.size, 4);
+    testing_want_equal(t, os_stat(file, &ffi), NULL);
+    testing_want_true(t, os_same_file(sfi, ffi));
+    testing_want_true(t, !os_same_file(lfi, ffi));
+
+    // A dangling link.
+    testing_want_equal(t, os_remove(file), NULL);
+    testing_want_equal(t, os_stat(link, &sfi), &os_err_not_exist);
+    testing_want_equal(t, os_lstat(link, &lfi), NULL);
+    // os_remove removes the link, not its target.
+    testing_want_equal(t, os_write_file(file, (so_bytes){0}, 0644), NULL);
+    testing_want_equal(t, os_remove(link), NULL);
+    testing_want_equal(t, os_lstat(link, &lfi), &os_err_not_exist);
+    testing_want_equal(t, os_stat(file, &ffi), NULL);
+    testing_want_equal(t, os_remove(file), NULL);
+    sandbox_free(t, &sb);
+}
+#endif
+
+static void test_same_file(testing_t* t) {
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    so_string a = sandbox_path(&sb, 0, "a");
+    so_string b = sandbox_path(&sb, 1, "b");
+    testing_want_equal(t, os_write_file(a, (so_bytes){0}, 0644), NULL);
+    testing_want_equal(t, os_write_file(b, (so_bytes){0}, 0644), NULL);
+    os_file_info fa, fa2, fb;
+    testing_want_equal(t, os_stat(a, &fa), NULL);
+    testing_want_equal(t, os_stat(sandbox_path(&sb, 2, "./a"), &fa2), NULL);
+    testing_want_equal(t, os_stat(b, &fb), NULL);
+    testing_want_true(t, os_same_file(fa, fa2));
+    testing_want_true(t, !os_same_file(fa, fb));
+    // Renaming keeps the file.
+    testing_want_equal(t, os_rename(b, a), NULL);
+    testing_want_equal(t, os_stat(a, &fa2), NULL);
+    testing_want_true(t, os_same_file(fa2, fb));
+    testing_want_equal(t, os_remove(a), NULL);
+    sandbox_free(t, &sb);
+}
+
+static void test_rename_dir(testing_t* t) {
+    sandbox sb;
+    if (!sandbox_init(t, &sb)) return;
+    so_string dir = sandbox_path(&sb, 0, "dir");
+    so_string other = sandbox_path(&sb, 1, "other");
+    so_string file = sandbox_path(&sb, 2, "file");
+    testing_want_equal(t, os_mkdir(dir, 0755), NULL);
+    testing_want_equal(t, os_mkdir(other, 0755), NULL);
+    testing_want_equal(t, os_write_file(file, (so_bytes){0}, 0644), NULL);
+
+    // A directory, even an empty one, is not replaced.
+    testing_want_equal(t, os_rename(file, dir), &os_err_exist);
+    testing_want_equal(t, os_rename(other, dir), &os_err_exist);
+    testing_want_equal(t, os_rename(dir, dir), &os_err_exist);
+    // The error for a missing old path comes first.
+    testing_want_equal(t, os_rename(sandbox_path(&sb, 2, "missing"), dir), &os_err_not_exist);
+
+    // A directory can be renamed.
+    so_string moved = sandbox_path(&sb, 2, "moved");
+    testing_want_equal(t, os_rename(other, moved), NULL);
+    os_file_info fi;
+    testing_want_equal(t, os_stat(moved, &fi), NULL);
+    testing_want_true(t, os_file_mode_is_dir(fi.mode));
+    testing_want_equal(t, os_stat(other, &fi), &os_err_not_exist);
+
+    testing_want_equal(t, os_remove(moved), NULL);
+    testing_want_equal(t, os_remove(dir), NULL);
+    testing_want_equal(t, os_remove(sandbox_path(&sb, 2, "file")), NULL);
+    sandbox_free(t, &sb);
+}
+
 static void test_std(testing_t* t) {
     // Empty writes don't show in the test output.
     os_file files[] = {os_stdout(), os_stderr()};
@@ -443,6 +637,14 @@ static const testing_test tests[] = {
     {"temp_dir", test_temp_dir},
     {"create_temp", test_create_temp},
     {"mkdir_temp", test_mkdir_temp},
+    {"file_mode", test_file_mode},
+    {"stat", test_stat},
+    {"stat_name", test_stat_name},
+#if !defined(_WIN32)
+    {"symlink", test_symlink},
+#endif
+    {"same_file", test_same_file},
+    {"rename_dir", test_rename_dir},
     {"std", test_std},
 };
 

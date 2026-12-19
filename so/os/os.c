@@ -70,6 +70,21 @@ static bool c_path(so_string name, char buf[os_max_path_len + 1]) {
     return true;
 }
 
+#if defined(_WIN32)
+#define path_separator '\\'
+#else
+#define path_separator '/'
+#endif
+
+// is_path_separator reports whether c is a directory separator character.
+static bool is_path_separator(so_byte c) {
+#if defined(_WIN32)
+    return c == '\\' || c == '/';
+#else
+    return c == '/';
+#endif
+}
+
 // --- System calls ---
 //
 // The sys_ functions return 0 on success and an errno value on failure.
@@ -131,18 +146,6 @@ static int sys_close(int fd) {
     return _close(fd) != 0 ? errno : 0;
 }
 
-static int sys_unlink(const char* path) {
-    wchar_t wpath[os_max_path_len + 1];
-    if (!wide_path(path, wpath)) return EINVAL;
-    return _wunlink(wpath) != 0 ? errno : 0;
-}
-
-static int sys_rmdir(const char* path) {
-    wchar_t wpath[os_max_path_len + 1];
-    if (!wide_path(path, wpath)) return EINVAL;
-    return _wrmdir(wpath) != 0 ? errno : 0;
-}
-
 // win_errno converts a Windows error code to an errno value.
 static int win_errno(DWORD e) {
     switch (e) {
@@ -157,6 +160,8 @@ static int win_errno(DWORD e) {
             return EEXIST;
         case ERROR_DIR_NOT_EMPTY:
             return ENOTEMPTY;
+        case ERROR_DIRECTORY:
+            return ENOTDIR;
         case ERROR_INVALID_NAME:
         case ERROR_INVALID_PARAMETER:
         case ERROR_FILENAME_EXCED_RANGE:
@@ -164,6 +169,33 @@ static int win_errno(DWORD e) {
         default:
             return EIO;
     }
+}
+
+// sys_remove removes the file or empty directory at path.
+static int sys_remove(const char* path) {
+    wchar_t wpath[os_max_path_len + 1];
+    if (!wide_path(path, wpath)) return EINVAL;
+    // Try to remove it as a file, then as a directory.
+    if (DeleteFileW(wpath)) return 0;
+    DWORD e = GetLastError();
+    if (RemoveDirectoryW(wpath)) return 0;
+    DWORD e1 = GetLastError();
+    // Both failed: figure out which error to return.
+    if (e1 != e) {
+        DWORD attrs = GetFileAttributesW(wpath);
+        if (attrs == INVALID_FILE_ATTRIBUTES) {
+            e = GetLastError();
+        } else if (attrs & FILE_ATTRIBUTE_DIRECTORY) {
+            e = e1;
+        } else if (attrs & FILE_ATTRIBUTE_READONLY) {
+            // A read-only file can't be deleted: clear the attribute first.
+            if (SetFileAttributesW(wpath, attrs & ~(DWORD)FILE_ATTRIBUTE_READONLY)) {
+                if (DeleteFileW(wpath)) return 0;
+                e = GetLastError();
+            }
+        }
+    }
+    return win_errno(e);
 }
 
 static int sys_rename(const char* from, const char* to) {
@@ -190,7 +222,101 @@ static so_string sys_temp_dir(so_bytes buf) {
     return (so_string){buf.data, m};
 }
 
+// filetime_time converts a Windows file time (100-nanosecond intervals
+// since January 1, 1601 UTC) to a time.
+static time_time filetime_time(FILETIME ft) {
+    int64_t t = (int64_t)(((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
+    t -= 116444736000000000;  // from 1601 to 1970
+    return time_unix(t / 10000000, t % 10000000 * 100);
+}
+
+// sys_stat fills fi (except for the name) for the file at path. It follows
+// a symbolic link at path if follow is true.
+static int sys_stat(const char* path, bool follow, os_file_info* fi) {
+    wchar_t wpath[os_max_path_len + 1];
+    if (!wide_path(path, wpath)) return EINVAL;
+    // Backup semantics are needed to open directories.
+    DWORD flags = FILE_FLAG_BACKUP_SEMANTICS | (follow ? 0 : FILE_FLAG_OPEN_REPARSE_POINT);
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    HANDLE h = CreateFileW(wpath, FILE_READ_ATTRIBUTES, share, NULL, OPEN_EXISTING, flags, NULL);
+    if (h == INVALID_HANDLE_VALUE) return win_errno(GetLastError());
+    BY_HANDLE_FILE_INFORMATION info;
+    if (!GetFileInformationByHandle(h, &info)) {
+        int e = win_errno(GetLastError());
+        CloseHandle(h);
+        return e;
+    }
+    DWORD type = GetFileType(h);
+    DWORD tag = 0;
+    if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+        FILE_ATTRIBUTE_TAG_INFO ti;
+        if (GetFileInformationByHandleEx(h, FileAttributeTagInfo, &ti, sizeof(ti))) tag = ti.ReparseTag;
+    }
+    CloseHandle(h);
+
+    os_file_mode m = (info.dwFileAttributes & FILE_ATTRIBUTE_READONLY) ? 0444 : 0666;
+    // Windows reports the directory attribute for links to directories,
+    // but, as on POSIX, a link is not a directory. The same goes for other
+    // name surrogates, such as mount points.
+    bool surrogate = (tag & 0x20000000) != 0;
+    if (!surrogate) {
+        if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) m |= os_mode_dir | 0111;
+        if (type == FILE_TYPE_PIPE) m |= os_mode_named_pipe;
+        if (type == FILE_TYPE_CHAR) m |= os_mode_device | os_mode_char_device;
+    }
+    if (tag == IO_REPARSE_TAG_SYMLINK) {
+        m |= os_mode_symlink;
+    } else if (surrogate) {
+        m |= os_mode_irregular;
+    }
+
+    fi->size = (int64_t)(((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow);
+    fi->mode = m;
+    fi->mod_time = filetime_time(info.ftLastWriteTime);
+    fi->dev = info.dwVolumeSerialNumber;
+    fi->ino = ((uint64_t)info.nFileIndexHigh << 32) | info.nFileIndexLow;
+    return 0;
+}
+
 #else  // POSIX
+
+// posix_mode converts mode bits to POSIX mode_t bits.
+static mode_t posix_mode(os_file_mode m) {
+    mode_t pm = (mode_t)(m & os_mode_perm);
+    if (m & os_mode_setuid) pm |= S_ISUID;
+    if (m & os_mode_setgid) pm |= S_ISGID;
+    if (m & os_mode_sticky) pm |= S_ISVTX;
+    return pm;
+}
+
+// file_mode converts POSIX mode_t bits to mode bits.
+static os_file_mode file_mode(mode_t pm) {
+    os_file_mode m = (os_file_mode)(pm & 0777);
+    switch (pm & S_IFMT) {
+        case S_IFDIR:
+            m |= os_mode_dir;
+            break;
+        case S_IFLNK:
+            m |= os_mode_symlink;
+            break;
+        case S_IFIFO:
+            m |= os_mode_named_pipe;
+            break;
+        case S_IFSOCK:
+            m |= os_mode_socket;
+            break;
+        case S_IFBLK:
+            m |= os_mode_device;
+            break;
+        case S_IFCHR:
+            m |= os_mode_device | os_mode_char_device;
+            break;
+    }
+    if (pm & S_ISUID) m |= os_mode_setuid;
+    if (pm & S_ISGID) m |= os_mode_setgid;
+    if (pm & S_ISVTX) m |= os_mode_sticky;
+    return m;
+}
 
 static int sys_open(const char* path, int flag, os_file_mode perm, int* fd) {
     int oflag = O_CLOEXEC;
@@ -210,7 +336,7 @@ static int sys_open(const char* path, int flag, os_file_mode perm, int* fd) {
     if (flag & os_o_excl) oflag |= O_EXCL;
     if (flag & os_o_trunc) oflag |= O_TRUNC;
     do {
-        *fd = open(path, oflag, (unsigned)(perm & os_mode_perm));
+        *fd = open(path, oflag, (unsigned)posix_mode(perm));
     } while (*fd < 0 && errno == EINTR);
     return *fd < 0 ? errno : 0;
 }
@@ -252,12 +378,17 @@ static int sys_close(int fd) {
     return close(fd) != 0 ? errno : 0;
 }
 
-static int sys_unlink(const char* path) {
-    return unlink(path) != 0 ? errno : 0;
-}
-
-static int sys_rmdir(const char* path) {
-    return rmdir(path) != 0 ? errno : 0;
+// sys_remove removes the file or empty directory at path.
+static int sys_remove(const char* path) {
+    // Try to remove it as a file, then as a directory.
+    if (unlink(path) == 0) return 0;
+    int e = errno;
+    if (rmdir(path) == 0) return 0;
+    int e1 = errno;
+    // Both failed: figure out which error to return. Systems differ on
+    // what unlink of a directory returns, but they agree that rmdir of a
+    // file returns ENOTDIR, so use that to decide which error is real.
+    return e1 != ENOTDIR ? e1 : e;
 }
 
 static int sys_rename(const char* from, const char* to) {
@@ -265,7 +396,7 @@ static int sys_rename(const char* from, const char* to) {
 }
 
 static int sys_mkdir(const char* path, os_file_mode perm) {
-    return mkdir(path, (mode_t)(perm & os_mode_perm)) != 0 ? errno : 0;
+    return mkdir(path, posix_mode(perm)) != 0 ? errno : 0;
 }
 
 static so_string sys_temp_dir(so_bytes buf) {
@@ -275,6 +406,23 @@ static so_string sys_temp_dir(so_bytes buf) {
     if (n > os_max_path_len) return (so_string){0};
     memcpy(buf.data, dir, n);
     return (so_string){buf.data, (so_int)n};
+}
+
+// sys_stat fills fi (except for the name) for the file at path. It follows
+// a symbolic link at path if follow is true.
+static int sys_stat(const char* path, bool follow, os_file_info* fi) {
+    struct stat st;
+    if ((follow ? stat(path, &st) : lstat(path, &st)) != 0) return errno;
+    fi->size = (int64_t)st.st_size;
+    fi->mode = file_mode(st.st_mode);
+#if defined(__APPLE__)
+    fi->mod_time = time_unix((int64_t)st.st_mtimespec.tv_sec, (int64_t)st.st_mtimespec.tv_nsec);
+#else
+    fi->mod_time = time_unix((int64_t)st.st_mtim.tv_sec, (int64_t)st.st_mtim.tv_nsec);
+#endif
+    fi->dev = (uint64_t)st.st_dev;
+    fi->ino = (uint64_t)st.st_ino;
+    return 0;
 }
 
 #endif  // POSIX
@@ -449,29 +597,52 @@ so_error* os_write_file(so_string name, so_bytes data, os_file_mode perm) {
     return err != NULL ? err : close_err;
 }
 
-// --- Paths ---
+// --- File info ---
 
-so_error* os_remove(so_string name) {
+// base_name returns the last element of name. Trailing separators are
+// removed first.
+static so_string base_name(so_string name) {
+#if defined(_WIN32)
+    // Remove the drive letter.
+    if (name.len == 2 && name.data[1] == ':') return so_str(".");
+    if (name.len > 2 && name.data[1] == ':') name = so_string_slice(name, 2, name.len);
+#endif
+    so_int i = name.len - 1;
+    // Remove trailing separators.
+    for (; i > 0 && is_path_separator(name.data[i]); i--) name.len = i;
+    // Remove the leading directory name.
+    for (i--; i >= 0; i--) {
+        if (is_path_separator(name.data[i])) return so_string_slice(name, i + 1, name.len);
+    }
+    return name;
+}
+
+static so_error* stat_file(so_string name, bool follow, os_file_info* fi) {
+    *fi = (os_file_info){0};
     char path[os_max_path_len + 1];
     if (!c_path(name, path)) return &os_err_invalid;
-    // Try to remove it as a file, then as a directory.
-    int e = sys_unlink(path);
-    if (e == 0) return NULL;
-    int e1 = sys_rmdir(path);
-    if (e1 == 0) return NULL;
-    // Both failed: figure out which error to return. Systems differ on
-    // what unlink of a directory returns, but they agree that rmdir of a
-    // file returns ENOTDIR, so use that to decide which error is real.
-    if (e1 != ENOTDIR) e = e1;
-    return map_errno(e);
+    int e = sys_stat(path, follow, fi);
+    if (e != 0) {
+        *fi = (os_file_info){0};
+        return map_errno(e);
+    }
+    fi->name = base_name(name);
+    return NULL;
 }
 
-so_error* os_rename(so_string oldpath, so_string newpath) {
-    char from[os_max_path_len + 1], to[os_max_path_len + 1];
-    if (!c_path(oldpath, from) || !c_path(newpath, to)) return &os_err_invalid;
-    int e = sys_rename(from, to);
-    return e != 0 ? map_errno(e) : NULL;
+so_error* os_stat(so_string name, os_file_info* fi) {
+    return stat_file(name, true, fi);
 }
+
+so_error* os_lstat(so_string name, os_file_info* fi) {
+    return stat_file(name, false, fi);
+}
+
+bool os_same_file(os_file_info fi1, os_file_info fi2) {
+    return fi1.dev == fi2.dev && fi1.ino == fi2.ino;
+}
+
+// --- Paths ---
 
 so_error* os_mkdir(so_string name, os_file_mode perm) {
     char path[os_max_path_len + 1];
@@ -480,22 +651,32 @@ so_error* os_mkdir(so_string name, os_file_mode perm) {
     return e != 0 ? map_errno(e) : NULL;
 }
 
-// --- Temporary files ---
-
-#if defined(_WIN32)
-#define path_separator '\\'
-#else
-#define path_separator '/'
-#endif
-
-// is_path_separator reports whether c is a directory separator character.
-static bool is_path_separator(so_byte c) {
-#if defined(_WIN32)
-    return c == '\\' || c == '/';
-#else
-    return c == '/';
-#endif
+so_error* os_remove(so_string name) {
+    char path[os_max_path_len + 1];
+    if (!c_path(name, path)) return &os_err_invalid;
+    int e = sys_remove(path);
+    return e != 0 ? map_errno(e) : NULL;
 }
+
+so_error* os_rename(so_string oldpath, so_string newpath) {
+    char from[os_max_path_len + 1], to[os_max_path_len + 1];
+    if (!c_path(oldpath, from) || !c_path(newpath, to)) return &os_err_invalid;
+    // POSIX rename replaces an empty directory, and Windows fails with
+    // access denied. Refuse to rename onto a directory everywhere, as Go
+    // does on Unix.
+    os_file_info nfi, ofi;
+    if (os_lstat(newpath, &nfi) == NULL && os_file_mode_is_dir(nfi.mode)) {
+        so_error* err = os_lstat(oldpath, &ofi);
+        if (err != NULL) return err;
+        // Different names for the same file mean a case-only rename on a
+        // case-insensitive file system, which is fine.
+        if (so_string_eq(oldpath, newpath) || !os_same_file(nfi, ofi)) return &os_err_exist;
+    }
+    int e = sys_rename(from, to);
+    return e != 0 ? map_errno(e) : NULL;
+}
+
+// --- Temporary files ---
 
 so_string os_temp_dir(so_bytes buf) {
     so_assert(buf.len >= os_max_path_len, "os_temp_dir: buffer too small");
