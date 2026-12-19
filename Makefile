@@ -63,12 +63,18 @@ build:
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS)
 
+vectors: GO_FILEPATH_TEST = $(shell go env GOROOT)/src/path/filepath/path_test.go
 vectors:
 	cd gen && go run ./binary ../so/binary/testdata
 	cd gen && go run ./bits ../so/bits/testdata
 	cd gen && go run ./bytes ../so/bytes/testdata
 	cd gen && go run ./cmp ../so/cmp/testdata
 	cd gen && go run ./fmt ../so/fmt/testdata
+	cd gen && go run ./filepath $(GO_FILEPATH_TEST) ../so/filepath/testdata unix
+	@# Windows vectors come from Go's Windows filepath, run under wine.
+	@mkdir -p build
+	cd gen && GOOS=windows GOARCH=amd64 go build -o ../build/gen-filepath.exe ./filepath
+	wine build/gen-filepath.exe Z:$(GO_FILEPATH_TEST) Z:$(CURDIR)/so/filepath/testdata windows >/dev/null 2>&1
 	cd gen && go run ./hex ../so/hex/testdata
 	cd gen && go run ./mem ../so/mem/testdata
 	cd gen && go run ./path ../so/path/testdata
