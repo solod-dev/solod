@@ -71,6 +71,7 @@ vectors:
 	cd gen && go run ./fmt ../so/fmt/testdata
 	cd gen && go run ./hex ../so/hex/testdata
 	cd gen && go run ./mem ../so/mem/testdata
+	cd gen && go run ./path ../so/path/testdata
 	@# NormFloat64 and ExpFloat64 depend on the last bits of math.Exp and math.Log,
 	@# so generate on wasm, which has no assembly versions or fused multiply-add.
 	@mkdir -p build
