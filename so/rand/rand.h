@@ -10,12 +10,15 @@
 // a rand_rand. Both should be used by a single thread at a time: sharing
 // among threads requires some kind of synchronization.
 //
-// Top-level functions, such as rand_float64 and rand_intn, use a rand_rand
-// with a PCG source of their own in each thread. The first top-level call in
-// a thread seeds it from the crand package's so_crand_read hook. If the hook
+// rand_global returns a ready-to-use rand_rand of the calling thread, for
+// code that needs random numbers without managing a generator:
+//
+//     so_int die = rand_rand_intn(rand_global(), 6) + 1;
+//
+// Each thread has its own global generator, seeded on the first rand_global
+// call in the thread from the crand package's so_crand_read hook. If the hook
 // writes nothing (the freestanding default), the seeds come from a fixed
-// sequence, which repeats on every run. The top-level functions are safe for
-// concurrent use.
+// sequence, which repeats on every run.
 //
 // The outputs might be easily predictable regardless of how the generator is
 // seeded. For random numbers suitable for security-sensitive work, see the
@@ -165,73 +168,9 @@ so_bytes rand_pcg_append_binary(rand_pcg* p, so_bytes b);
 // unchanged) if data is not a valid encoding.
 so_error* rand_pcg_unmarshal_binary(rand_pcg* p, so_bytes data);
 
-// --- Top-level functions ---
+// --- Global generator ---
 
-// These functions use the generator of the calling thread. They behave like
-// the rand_rand functions of the same name.
-
-// rand_int returns a non-negative pseudo-random so_int
-// from the default source.
-so_int rand_int(void);
-
-// rand_intn returns, as an so_int, a non-negative pseudo-random number
-// in the half-open interval [0,n), from the default source. It panics if n <= 0.
-so_int rand_intn(so_int n);
-
-// rand_int32 returns a non-negative pseudo-random 31-bit integer as an int32_t
-// from the default source.
-int32_t rand_int32(void);
-
-// rand_int32n returns, as an int32_t, a non-negative pseudo-random
-// number in the half-open interval [0,n), from the default source. It panics if n <= 0.
-int32_t rand_int32n(int32_t n);
-
-// rand_int64 returns a non-negative pseudo-random 63-bit integer as an int64_t
-// from the default source.
-int64_t rand_int64(void);
-
-// rand_int64n returns, as an int64_t, a non-negative pseudo-random number
-// in the half-open interval [0,n), from the default source. It panics if n <= 0.
-int64_t rand_int64n(int64_t n);
-
-// rand_uint returns a pseudo-random so_uint
-// from the default source.
-so_uint rand_uint(void);
-
-// rand_uintn returns, as an so_uint, a pseudo-random number in the
-// half-open interval [0,n), from the default source. It panics if n == 0.
-so_uint rand_uintn(so_uint n);
-
-// rand_uint32 returns a pseudo-random 32-bit value as a uint32_t
-// from the default source.
-uint32_t rand_uint32(void);
-
-// rand_uint32n returns, as a uint32_t, a pseudo-random number in the
-// half-open interval [0,n), from the default source. It panics if n == 0.
-uint32_t rand_uint32n(uint32_t n);
-
-// rand_uint64 returns a pseudo-random 64-bit value as a uint64_t
-// from the default source.
-uint64_t rand_uint64(void);
-
-// rand_uint64n returns, as a uint64_t, a pseudo-random number in the
-// half-open interval [0,n), from the default source. It panics if n == 0.
-uint64_t rand_uint64n(uint64_t n);
-
-// rand_float32 returns, as a float, a pseudo-random number in the
-// half-open interval [0.0,1.0), from the default source.
-float rand_float32(void);
-
-// rand_float64 returns, as a double, a pseudo-random number in the
-// half-open interval [0.0,1.0), from the default source.
-double rand_float64(void);
-
-// rand_exp_float64 returns an exponentially distributed double in the
-// range (0, +DBL_MAX] with an exponential distribution whose rate parameter
-// (lambda) is 1 and whose mean is 1/lambda (1) from the default source.
-double rand_exp_float64(void);
-
-// rand_norm_float64 returns a normally distributed double in the range
-// [-DBL_MAX, +DBL_MAX] with standard normal distribution (mean = 0,
-// stddev = 1) from the default source.
-double rand_norm_float64(void);
+// rand_global returns the generator of the calling thread, a rand_rand with
+// a PCG source, seeding it on the first call. The pointer belongs to the
+// calling thread: do not pass it to another thread.
+rand_rand* rand_global(void);

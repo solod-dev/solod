@@ -378,44 +378,36 @@ static void test_tail(testing_t* t) {
     }
 }
 
-// --- Top-level functions ---
+// --- Global generator ---
 
-static void test_top_level_range(testing_t* t) {
+static void test_global_range(testing_t* t) {
+    rand_rand* r = rand_global();
     for (so_int i = 0; i < 1000; i++) {
-        testing_want_true(t, rand_int64() >= 0);
-        testing_want_true(t, rand_int32() >= 0);
-        testing_want_true(t, rand_int() >= 0);
-        testing_want_true(t, rand_int64n(10) < 10);
-        testing_want_true(t, rand_int64n(10) >= 0);
-        testing_want_true(t, rand_uint64n(UINT64_C(1) << 40) < UINT64_C(1) << 40);
-        testing_want_true(t, rand_int32n(7) < 7);
-        testing_want_true(t, rand_int32n(7) >= 0);
-        testing_want_true(t, rand_uint32n(1000) < 1000);
-        testing_want_true(t, rand_intn(3) < 3);
-        testing_want_true(t, rand_intn(3) >= 0);
-        testing_want_true(t, rand_uintn(5) < 5);
-        double f = rand_float64();
+        testing_want_true(t, rand_rand_int64n(r, 10) < 10);
+        testing_want_true(t, rand_rand_int64n(r, 10) >= 0);
+        testing_want_true(t, rand_rand_intn(r, 3) < 3);
+        testing_want_true(t, rand_rand_intn(r, 3) >= 0);
+        double f = rand_rand_float64(r);
         testing_want_true(t, f >= 0.0 && f < 1.0);
-        float g = rand_float32();
-        testing_want_true(t, g >= 0.0f && g < 1.0f);
-        double n = rand_norm_float64();
-        testing_want_true(t, n == n);
-        testing_want_true(t, rand_exp_float64() > 0.0);
     }
-    testing_want_panic(t, rand_intn(0));
-    testing_want_panic(t, rand_uint64n(0));
+    testing_want_panic(t, rand_rand_intn(r, 0));
 }
 
-static void test_top_level_varies(testing_t* t) {
+static void test_global_same(testing_t* t) {
+    // Every call in a thread returns the same generator.
+    testing_want_true(t, rand_global() == rand_global());
+}
+
+static void test_global_varies(testing_t* t) {
     // 1000 draws from [0,8) hit every value; uniform draws miss one with
     // probability below 8 * (7/8)^1000.
     bool seen[8] = {0};
-    for (so_int i = 0; i < 1000; i++) seen[rand_intn(8)] = true;
+    for (so_int i = 0; i < 1000; i++) seen[rand_rand_intn(rand_global(), 8)] = true;
     for (so_int i = 0; i < 8; i++) testing_want_true(t, seen[i]);
 
-    uint64_t a = rand_uint64(), b = rand_uint64(), c = rand_uint32();
+    rand_rand* r = rand_global();
+    uint64_t a = rand_rand_uint64(r), b = rand_rand_uint64(r), c = rand_rand_uint64(r);
     testing_want_true(t, a != b || b != c);
-    (void)rand_uint();
 }
 
 static const testing_test tests[] = {
@@ -438,8 +430,9 @@ static const testing_test tests[] = {
     {"norm_slow", test_norm_slow},
     {"exp_slow", test_exp_slow},
     {"tail", test_tail},
-    {"top_level_range", test_top_level_range},
-    {"top_level_varies", test_top_level_varies},
+    {"global_range", test_global_range},
+    {"global_same", test_global_same},
+    {"global_varies", test_global_varies},
 };
 
 const testing_suite rand_tests = {"rand", tests, so_countof(tests)};

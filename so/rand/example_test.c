@@ -1,13 +1,15 @@
 #include "so/rand/rand.h"
 #include "so/testing/testing.h"
 
-static void example_top_level(testing_t* t) {
-    // The top-level functions do not need setup:
-    // each thread seeds its own generator on first use.
-    so_int die = rand_intn(6) + 1;
+static void example_global(testing_t* t) {
+    // The global generator needs no setup:
+    // each thread seeds its own on first use.
+    so_int die = rand_rand_intn(rand_global(), 6) + 1;
     testing_want_true(t, die >= 1 && die <= 6);
 
-    double f = rand_float64();
+    // Keep the pointer for more than one call.
+    rand_rand* r = rand_global();
+    double f = rand_rand_float64(r);
     testing_want_true(t, f >= 0.0 && f < 1.0);
 }
 
@@ -37,7 +39,7 @@ static void example_pcg_save(testing_t* t) {
 }
 
 static const testing_test tests[] = {
-    {"top_level", example_top_level},
+    {"global", example_global},
     {"rand", example_rand},
     {"pcg_save", example_pcg_save},
 };

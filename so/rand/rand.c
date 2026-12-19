@@ -132,10 +132,10 @@ double rand_rand_float64(rand_rand* r) {
     return (double)(rand_rand_uint64(r) << 11 >> 11) / (double)(UINT64_C(1) << 53);
 }
 
-// --- Top-level functions ---
+// --- Global generator ---
 
 // global_src and global_rand are the generator of the calling thread.
-// global_rand.src.self is NULL until the first top-level call seeds it.
+// global_rand.src.self is NULL until the first rand_global call seeds it.
 static _Thread_local rand_pcg global_src;
 static _Thread_local rand_rand global_rand;
 
@@ -164,9 +164,7 @@ static uint64_t seed(void) {
     return x;
 }
 
-// global returns the generator of the calling thread, seeding it on the
-// first call.
-static rand_rand* global(void) {
+rand_rand* rand_global(void) {
     if (global_rand.src.self == NULL) {
         uint64_t s1 = seed();
         uint64_t s2 = seed();
@@ -174,68 +172,4 @@ static rand_rand* global(void) {
         global_rand = rand_new(rand_pcg_as_source(&global_src));
     }
     return &global_rand;
-}
-
-so_int rand_int(void) {
-    return rand_rand_int(global());
-}
-
-so_int rand_intn(so_int n) {
-    return rand_rand_intn(global(), n);
-}
-
-int32_t rand_int32(void) {
-    return rand_rand_int32(global());
-}
-
-int32_t rand_int32n(int32_t n) {
-    return rand_rand_int32n(global(), n);
-}
-
-int64_t rand_int64(void) {
-    return rand_rand_int64(global());
-}
-
-int64_t rand_int64n(int64_t n) {
-    return rand_rand_int64n(global(), n);
-}
-
-so_uint rand_uint(void) {
-    return rand_rand_uint(global());
-}
-
-so_uint rand_uintn(so_uint n) {
-    return rand_rand_uintn(global(), n);
-}
-
-uint32_t rand_uint32(void) {
-    return rand_rand_uint32(global());
-}
-
-uint32_t rand_uint32n(uint32_t n) {
-    return rand_rand_uint32n(global(), n);
-}
-
-uint64_t rand_uint64(void) {
-    return rand_rand_uint64(global());
-}
-
-uint64_t rand_uint64n(uint64_t n) {
-    return rand_rand_uint64n(global(), n);
-}
-
-float rand_float32(void) {
-    return rand_rand_float32(global());
-}
-
-double rand_float64(void) {
-    return rand_rand_float64(global());
-}
-
-double rand_exp_float64(void) {
-    return rand_rand_exp_float64(global());
-}
-
-double rand_norm_float64(void) {
-    return rand_rand_norm_float64(global());
 }
