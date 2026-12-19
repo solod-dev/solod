@@ -60,8 +60,9 @@ _Noreturn void so_panic_at(const char* msg, const char* file, int line);
     } while (0)
 
 // so_write_out writes len bytes to the standard output and returns
-// the number of bytes written. A freestanding target supplies its own
-// definition; the default one drops the bytes.
+// the number of bytes written. A hosted build writes to file descriptor 1
+// without buffering. A freestanding target supplies its own definition;
+// the default one drops the bytes.
 so_int so_write_out(const so_byte* buf, so_int len);
 
 // --- Arrays ---

@@ -3,14 +3,36 @@
 #if __STDC_HOSTED__
 #include <stdio.h>
 #include <stdlib.h>
+#if defined(_WIN32)
+#include <io.h>
+#else
+#include <errno.h>
+#include <unistd.h>
+#endif
 #endif
 
 // --- Output ---
 
 #if __STDC_HOSTED__
 
+// so_write_out writes straight to file descriptor 1, without buffering,
+// so that it keeps its order with other writes to the descriptor (such as
+// through os_stdout).
 so_int so_write_out(const so_byte* buf, so_int len) {
-    return (so_int)fwrite(buf, 1, (size_t)len, stdout);
+    const so_int max_rw = 1 << 30;  // write at most 1GB at a time
+    so_int total = 0;
+    while (total < len) {
+        so_int chunk = len - total < max_rw ? len - total : max_rw;
+#if defined(_WIN32)
+        int n = _write(1, buf + total, (unsigned)chunk);
+#else
+        ssize_t n = write(1, buf + total, (size_t)chunk);
+        if (n < 0 && errno == EINTR) continue;
+#endif
+        if (n <= 0) break;
+        total += n;
+    }
+    return total;
 }
 
 #else
