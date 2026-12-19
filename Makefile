@@ -70,6 +70,7 @@ vectors:
 	cd gen && go run ./bytes ../so/bytes/testdata
 	cd gen && go run ./cmp ../so/cmp/testdata
 	cd gen && go run ./fmt ../so/fmt/testdata
+	cd gen && go run ./flag ../so/flag/testdata
 	cd gen && go run ./filepath $(GO_FILEPATH_TEST) ../so/filepath/testdata unix
 	@# Windows vectors come from Go's Windows filepath, run under wine.
 	@mkdir -p build

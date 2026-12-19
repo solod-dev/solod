@@ -417,6 +417,12 @@ so_error* os_unsetenv(so_string key) {
 
 // --- Process ---
 
+so_strings os_args(mem_allocator* a, int argc, char** argv) {
+    so_strings args = mem_make_slice(a, so_strings, argc, argc);
+    for (int i = 0; i < argc; i++) args.data[i] = (so_string){(const so_byte*)argv[i], (so_int)strlen(argv[i])};
+    return args;
+}
+
 int os_getpid(void) {
     return os__sys_getpid();
 }

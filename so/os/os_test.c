@@ -885,6 +885,24 @@ static void test_std(testing_t* t) {
     testing_want_equal(t, os_file_read(&in, (so_bytes){0}, NULL), NULL);
 }
 
+static void test_args(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+    char prog[] = "prog", empty[] = "", arg[] = "-v=1";
+    char* argv[] = {prog, empty, arg, NULL};
+    so_strings args = os_args(a, 3, argv);
+    if (!testing_want_equal(t, args.len, 3)) return;
+    testing_want_equal(t, args.data[0], so_str("prog"));
+    testing_want_equal(t, args.data[1], so_str(""));
+    testing_want_equal(t, args.data[2], so_str("-v=1"));
+    testing_want_true(t, args.data[2].data == (so_byte*)arg);  // a view of argv
+    mem_delete_slice(a, args);
+
+    // No arguments give an empty slice.
+    args = os_args(a, 0, argv);
+    testing_want_equal(t, args.len, 0);
+    mem_delete_slice(a, args);
+}
+
 static const testing_test tests[] = {
     {"create_read", test_create_read},
     {"open_errors", test_open_errors},
@@ -912,6 +930,7 @@ static const testing_test tests[] = {
     {"env", test_env},
     {"env_long", test_env_long},
     {"env_invalid", test_env_invalid},
+    {"args", test_args},
     {"getpid", test_getpid},
     {"getwd", test_getwd},
     {"std", test_std},

@@ -298,6 +298,14 @@ so_error* os_unsetenv(so_string key);
 
 // --- Process ---
 
+// os_args returns the command-line arguments from main's argc and argv,
+// starting with the program name. The strings are views of argv.
+// The slice is allocated with a; the caller owns it.
+//
+// On Windows, argv holds the arguments in the process code page, which is
+// UTF-8 only if the program declares it in its manifest.
+so_strings os_args(mem_allocator* a, int argc, char** argv);
+
 // os_getpid returns the process id of the caller.
 int os_getpid(void);
 
