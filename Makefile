@@ -85,6 +85,7 @@ vectors:
 	cd gen && GOOS=wasip1 GOARCH=wasm go build -o ../build/gen-rand.wasm ./rand
 	wasmtime run --dir=$(CURDIR)/so/rand/testdata build/gen-rand.wasm $(CURDIR)/so/rand/testdata
 	cd gen && go run ./slices ../so/slices/testdata
+	cd gen && go run ./slog ../so/slog/testdata
 	cd gen && go run ./strconv ../so/strconv
 	cd gen && go run ./strings ../so/strings/testdata
 	cd gen && go run ./time ../so/time/testdata

@@ -42,6 +42,8 @@ extern const testing_suite unicode_examples;
 extern const testing_suite slices_tests;
 extern const testing_suite slices_sort_tests;
 extern const testing_suite slices_examples;
+extern const testing_suite slog_tests;
+extern const testing_suite slog_examples;
 extern const testing_suite strconv_tests;
 extern const testing_suite strconv_examples;
 extern const testing_suite strings_tests;
@@ -96,6 +98,8 @@ int main(int argc, char** argv) {
         slices_tests,
         slices_sort_tests,
         slices_examples,
+        slog_tests,
+        slog_examples,
         strconv_tests,
         strconv_examples,
         strings_tests,
