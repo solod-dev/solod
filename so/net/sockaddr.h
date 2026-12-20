@@ -5,6 +5,7 @@
 
 #include "so/netip/netip.h"
 
+#include <stddef.h>
 #include <string.h>
 
 // net__sockaddr_fill stores ap in ss as a sockaddr_in or sockaddr_in6 and
@@ -48,4 +49,15 @@ static inline netip_addr_port net__sockaddr_addr_port(const struct sockaddr_stor
         return (netip_addr_port){netip_addr_from16(ip), ntohs(s6->sin6_port)};
     }
     return (netip_addr_port){0};
+}
+
+// net__sockaddr_fill_unix stores the NUL-terminated path in sa and returns
+// the address length, or 0 if path doesn't fit.
+static inline int net__sockaddr_fill_unix(struct sockaddr_un* sa, const char* path) {
+    memset(sa, 0, sizeof *sa);
+    size_t n = strlen(path);
+    if (n >= sizeof sa->sun_path) return 0;
+    sa->sun_family = AF_UNIX;
+    memcpy(sa->sun_path, path, n);
+    return (int)(offsetof(struct sockaddr_un, sun_path) + n + 1);
 }

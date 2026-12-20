@@ -14,17 +14,6 @@ static so_error* conn_err(const net_tcp_conn* c) {
     return c->closed ? &net_err_closed : &net_err_invalid;
 }
 
-// connect_until connects s to raddr, giving up after the deadline t (if set).
-static so_error* connect_until(intptr_t s, netip_addr_port raddr, time_time t) {
-    so_error* err = net__sys_connect(s, raddr);
-    while (err == &net__err_would_block) {
-        if (net__expired(t)) return &net_err_timeout;
-        err = net__wait(s, true, t);
-        if (err == NULL) err = net__sys_connect_result(s);
-    }
-    return err;
-}
-
 so_error* net_dial_tcp(netip_addr_port raddr, net_tcp_conn* c) {
     return net_dial_tcp_timeout(raddr, 0, c);
 }
@@ -35,9 +24,9 @@ so_error* net_dial_tcp_timeout(netip_addr_port raddr, time_duration timeout, net
     time_time deadline = {0};
     if (timeout > 0) deadline = time_time_add(time_now(), timeout);
     intptr_t s;
-    so_error* err = net__sys_socket(netip_addr_is6(raddr.addr), false, &s);
+    so_error* err = net__sys_socket(netip_addr_is6(raddr.addr) ? net__inet6 : net__inet4, false, &s);
     if (err != NULL) return err;
-    err = connect_until(s, raddr, deadline);
+    err = net__connect(s, net__sys_connect(s, raddr), deadline);
     if (err != NULL) {
         net__sys_close(s);
         return err;
@@ -51,17 +40,7 @@ so_error* net_tcp_conn_read(net_tcp_conn* c, so_bytes p, so_int* n) {
     if (n == NULL) n = &m;
     *n = 0;
     if (!c->open) return conn_err(c);
-    if (p.len == 0) return NULL;
-    so_int len = p.len < net__max_rw ? p.len : net__max_rw;
-    for (;;) {
-        // An expired deadline fails even if data is waiting, as in Go.
-        if (net__expired(c->rdeadline)) return &net_err_timeout;
-        so_error* err = net__sys_recv(c->sock, p.data, len, n);
-        if (err == NULL) return *n == 0 ? &io_eof : NULL;
-        if (err != &net__err_would_block) return err;
-        err = net__wait(c->sock, false, c->rdeadline);
-        if (err != NULL && err != &net__err_would_block) return err;
-    }
+    return net__read(c->sock, p, n, c->rdeadline);
 }
 
 so_error* net_tcp_conn_write(net_tcp_conn* c, so_bytes p, so_int* n) {
@@ -69,23 +48,7 @@ so_error* net_tcp_conn_write(net_tcp_conn* c, so_bytes p, so_int* n) {
     if (n == NULL) n = &m;
     *n = 0;
     if (!c->open) return conn_err(c);
-    // A send may write fewer bytes than asked when the socket's send
-    // buffer fills up, so keep writing until all of p is written.
-    while (*n < p.len) {
-        if (net__expired(c->wdeadline)) return &net_err_timeout;
-        so_int len = p.len - *n < net__max_rw ? p.len - *n : net__max_rw;
-        so_int nw = 0;
-        so_error* err = net__sys_send(c->sock, p.data + *n, len, &nw);
-        if (err == &net__err_would_block) {
-            err = net__wait(c->sock, true, c->wdeadline);
-            if (err != NULL && err != &net__err_would_block) return err;
-            continue;
-        }
-        if (err != NULL) return err;
-        if (nw == 0) return &io_err_short_write;
-        *n += nw;
-    }
-    return NULL;
+    return net__write(c->sock, p, n, c->wdeadline);
 }
 
 so_error* net_tcp_conn_close(net_tcp_conn* c) {
@@ -150,7 +113,7 @@ so_error* net_listen_tcp(netip_addr_port laddr, net_tcp_listener* l) {
     *l = (net_tcp_listener){0};
     if (!netip_addr_is_valid(laddr.addr)) laddr.addr = netip_ipv4_unspecified();
     intptr_t s;
-    so_error* err = net__sys_socket(netip_addr_is6(laddr.addr), false, &s);
+    so_error* err = net__sys_socket(netip_addr_is6(laddr.addr) ? net__inet6 : net__inet4, false, &s);
     if (err != NULL) return err;
     err = net__sys_bind(s, laddr);
     if (err == NULL) err = net__sys_listen(s);
@@ -168,14 +131,8 @@ so_error* net_tcp_listener_accept(net_tcp_listener* l, net_tcp_conn* c) {
     if (!l->open) return listener_err(l);
     intptr_t s;
     netip_addr_port raddr;
-    for (;;) {
-        if (net__expired(l->deadline)) return &net_err_timeout;
-        so_error* err = net__sys_accept(l->sock, &s, &raddr);
-        if (err == NULL) break;
-        if (err != &net__err_would_block) return err;
-        err = net__wait(l->sock, false, l->deadline);
-        if (err != NULL && err != &net__err_would_block) return err;
-    }
+    so_error* err = net__accept(l->sock, l->deadline, &s, &raddr);
+    if (err != NULL) return err;
     *c = (net_tcp_conn){.sock = s, .laddr = net__sys_sockname(s), .raddr = raddr, .open = true};
     return NULL;
 }

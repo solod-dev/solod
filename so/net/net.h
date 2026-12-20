@@ -5,7 +5,7 @@
 // Package net provides basic networking. Ported from Go's net.
 //
 // It needs a hosted environment (POSIX or Windows). TCP and UDP addresses
-// are netip_addr_port values.
+// are netip_addr_port values; Unix socket addresses are file paths.
 //
 // Connections are unbuffered: each read or write is a system call. Wrap
 // a connection in a bufio reader or writer for many small reads or writes.
@@ -80,6 +80,14 @@ extern so_error net_err_no_such_host;
 // net_err_invalid_port reports a port that is neither a number from 0 to
 // 65535 nor a known service name.
 extern so_error net_err_invalid_port;
+
+// net_err_not_exist reports that a Unix socket path, or a directory in
+// it, does not exist.
+extern so_error net_err_not_exist;
+
+// net_err_permission reports that the system denied access, such as to a
+// Unix socket path or a privileged port.
+extern so_error net_err_permission;
 
 // net_err_io reports any other network failure.
 extern so_error net_err_io;
@@ -315,3 +323,88 @@ netip_addr_port net_udp_conn_local_addr(const net_udp_conn* c);
 // net_udp_conn_remote_addr returns the peer of a connected c, or the zero
 // value if c is not connected.
 netip_addr_port net_udp_conn_remote_addr(const net_udp_conn* c);
+
+// --- Unix sockets ---
+
+// net_max_unix_path_len is the longest Unix socket path, in bytes. It is
+// the portable limit: the system's address holds 104 bytes, the NUL
+// included, on Apple and BSD systems, and 108 on Linux and Windows.
+enum { net_max_unix_path_len = 103 };
+
+// net_unix_conn is a Unix stream socket connection. The zero
+// net_unix_conn is not open: its functions return net_err_invalid. After
+// net_unix_conn_close, they return net_err_closed. Don't copy a
+// connection once it is open.
+//
+// Its functions work as those of net_tcp_conn do.
+typedef struct net_unix_conn {
+    intptr_t sock;                         // file descriptor on POSIX, SOCKET on Windows
+    time_time rdeadline, wdeadline;        // zero means none
+    char path[net_max_unix_path_len + 1];  // the listener's socket path
+    bool accepted;                         // from a listener rather than dialed
+    bool open;
+    bool closed;
+} net_unix_conn;
+
+// net_dial_unix connects to the listener at the socket path and stores the
+// connection in c. The local end is unnamed. A path that is empty, longer
+// than net_max_unix_path_len bytes or contains a NUL byte gives
+// net_err_invalid. A missing
+// path gives net_err_not_exist, and a socket file with no listener
+// net_err_conn_refused.
+so_error* net_dial_unix(so_string path, net_unix_conn* c);
+
+so_error* net_unix_conn_read(net_unix_conn* c, so_bytes p, so_int* n);
+so_error* net_unix_conn_write(net_unix_conn* c, so_bytes p, so_int* n);
+so_error* net_unix_conn_close(net_unix_conn* c);
+so_error* net_unix_conn_set_deadline(net_unix_conn* c, time_time t);
+so_error* net_unix_conn_set_read_deadline(net_unix_conn* c, time_time t);
+so_error* net_unix_conn_set_write_deadline(net_unix_conn* c, time_time t);
+
+// net_unix_conn_local_addr returns the local socket path of c: the
+// listener's path for an accepted connection and "" for a dialed one. The
+// result is valid while c is.
+so_string net_unix_conn_local_addr(const net_unix_conn* c);
+
+// net_unix_conn_remote_addr returns the remote socket path of c: the
+// listener's path for a dialed connection and "" for an accepted one. The
+// result is valid while c is.
+so_string net_unix_conn_remote_addr(const net_unix_conn* c);
+
+io_reader net_unix_conn_as_reader(net_unix_conn* c);
+io_writer net_unix_conn_as_writer(net_unix_conn* c);
+
+// net_unix_listener is a Unix stream socket listener. The zero
+// net_unix_listener is not open: its functions return net_err_invalid.
+// After net_unix_listener_close, they return net_err_closed.
+typedef struct net_unix_listener {
+    intptr_t sock;                         // file descriptor on POSIX, SOCKET on Windows
+    time_time deadline;                    // zero means none
+    char path[net_max_unix_path_len + 1];  // the socket path
+    bool open;
+    bool closed;
+} net_unix_listener;
+
+// net_listen_unix listens on the socket path, creating the socket file,
+// and stores the listener in l. Paths are limited as in net_dial_unix. If
+// the path exists, even as a socket file left over by a process that
+// didn't close its listener, it returns net_err_addr_in_use: remove a
+// stale file first.
+so_error* net_listen_unix(so_string path, net_unix_listener* l);
+
+// net_unix_listener_accept waits for the next connection to l and stores
+// it in c.
+so_error* net_unix_listener_accept(net_unix_listener* l, net_unix_conn* c);
+
+// net_unix_listener_close stops listening and removes the socket file;
+// failing to remove it is not an error. Connections already accepted stay
+// open. It returns net_err_closed if it has already been called.
+so_error* net_unix_listener_close(net_unix_listener* l);
+
+// net_unix_listener_set_deadline sets the deadline for accepting on l, as
+// net_tcp_listener_set_deadline does.
+so_error* net_unix_listener_set_deadline(net_unix_listener* l, time_time t);
+
+// net_unix_listener_addr returns the socket path of l. The result is valid
+// while l is.
+so_string net_unix_listener_addr(const net_unix_listener* l);

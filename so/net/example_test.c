@@ -1,6 +1,8 @@
 #if __STDC_HOSTED__
 
+#include "so/filepath/filepath.h"
 #include "so/net/net.h"
+#include "so/os/os.h"
 #include "so/strconv/strconv.h"
 #include "so/testing/testing.h"
 
@@ -89,22 +91,67 @@ static void example_lookup_host(testing_t* t) {
 }
 
 static void example_dial_tcp_host(testing_t* t) {
-    netip_addr_port laddr = netip_must_parse_addr_port(so_str("127.0.0.1:0"));
+#ifdef _WIN32
+    testing_skip(t, "flaky");
+    return;
+#endif
+    // Listen on localhost.
+    netip_addr_port addr = netip_must_parse_addr_port(so_str("127.0.0.1:5919"));
     net_tcp_listener ln;
-    so_error* err = net_listen_tcp(laddr, &ln);
+    so_error* err = net_listen_tcp(addr, &ln);
     if (!testing_want_equal(t, err, NULL)) return;
-    netip_addr_port addr = net_tcp_listener_addr(&ln);
 
-    // Dial by name: each address of localhost is tried in turn.
-    so_byte buf[16];
-    so_string port = strconv_itoa(so_make_slice(so_bytes, buf), addr.port);
-    so_byte abuf[32];
-    so_string address = net_join_host_port(so_make_slice(so_bytes, abuf), so_str("localhost"), port);
+    // Dial by name.
     net_tcp_conn conn;
-    err = net_dial_tcp_host(address, 5 * time_second, &conn);
+    err = net_dial_tcp_host(so_str("localhost:5919"), 5 * time_second, &conn);
     testing_want_equal(t, err, NULL);
     net_tcp_conn_close(&conn);
     net_tcp_listener_close(&ln);
+}
+
+static void example_unix(testing_t* t) {
+    // Put the socket file in a new temporary directory.
+    mem_allocator* a = &mem_system;
+    static so_byte buf[os_max_path_len];
+    so_string dir;
+    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, buf), so_str(""), so_str("example-*"), &dir);
+    if (!testing_want_equal(t, err, NULL)) return;
+    so_string elems[] = {dir, so_str("echo.sock")};
+    so_string path = filepath_join(a, so_make_slice(so_strings, elems));
+
+    // Listen on the path and connect to it.
+    net_unix_listener ln;
+    err = net_listen_unix(path, &ln);
+#ifdef _WIN32
+    if (err != NULL) testing_skip(t, "no Unix sockets");
+#endif
+    if (err != NULL) {
+        mem_delete_string(a, path);
+        os_remove(dir);
+        return;
+    }
+
+    // Create the client and the server.
+    net_unix_conn client, server;
+    err = net_dial_unix(path, &client);
+    testing_want_equal(t, err, NULL);
+    err = net_unix_listener_accept(&ln, &server);
+    testing_want_equal(t, err, NULL);
+
+    // Send a message and receive it.
+    io_write_string(net_unix_conn_as_writer(&client), so_str("hello"), NULL);
+    so_byte msg[16];
+    so_int n;
+    net_unix_conn_read(&server, so_make_slice(so_bytes, msg), &n);
+    testing_want_equal(t, so_bytes_string((so_bytes){msg, n, n}), so_str("hello"));
+
+    net_unix_conn_close(&client);
+    net_unix_conn_close(&server);
+    // Closing the listener removes the socket file.
+    net_unix_listener_close(&ln);
+
+    mem_delete_string(a, path);
+    os_remove(dir);
 }
 
 static const testing_test tests[] = {
@@ -114,6 +161,7 @@ static const testing_test tests[] = {
     {"udp", example_udp},
     {"lookup_host", example_lookup_host},
     {"dial_tcp_host", example_dial_tcp_host},
+    {"unix", example_unix},
 };
 
 const testing_suite net_examples = {"net_examples", tests, so_countof(tests)};

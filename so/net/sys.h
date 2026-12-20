@@ -23,12 +23,39 @@ bool net__expired(time_time t);
 // is ready and net__err_would_block when t has passed.
 so_error* net__wait(intptr_t s, bool write, time_time t);
 
-// net__sys_socket creates a non-blocking socket, UDP if udp is true and
-// TCP otherwise, for IPv6 if v6 is true and IPv4 otherwise. Child
-// processes don't inherit it, and writing to it after the peer has closed
-// never raises SIGPIPE.
-so_error* net__sys_socket(bool v6, bool udp, intptr_t* s);
+// net__read reads from the stream socket s into p as net_tcp_conn_read
+// does, giving up after the deadline t (if set).
+so_error* net__read(intptr_t s, so_bytes p, so_int* n, time_time t);
+
+// net__write writes p to the stream socket s as net_tcp_conn_write does,
+// giving up after the deadline t (if set).
+so_error* net__write(intptr_t s, so_bytes p, so_int* n, time_time t);
+
+// net__accept accepts a connection on the listening socket s as
+// net__sys_accept does, giving up after the deadline t (if set).
+so_error* net__accept(intptr_t s, time_time t, intptr_t* c, netip_addr_port* raddr);
+
+// net__connect finishes connecting s, given err, the result of starting
+// the connect: it waits while the connect is in progress, giving up after
+// the deadline t (if set).
+so_error* net__connect(intptr_t s, so_error* err, time_time t);
+
+// net__family is the address family of a socket.
+typedef enum net__family {
+    net__inet4,
+    net__inet6,
+    net__unix,
+} net__family;
+
+// net__sys_socket creates a non-blocking socket of family f, datagram if
+// udp is true and stream otherwise. Child processes don't inherit it, and
+// writing to it after the peer has closed never raises SIGPIPE.
+so_error* net__sys_socket(net__family f, bool udp, intptr_t* s);
 so_error* net__sys_bind(intptr_t s, netip_addr_port addr);
+
+// net__sys_bind_unix binds s to the NUL-terminated socket path, which
+// creates the socket file.
+so_error* net__sys_bind_unix(intptr_t s, const char* path);
 so_error* net__sys_listen(intptr_t s);
 
 // net__sys_connect starts connecting s to addr. If the connection is not
@@ -37,8 +64,13 @@ so_error* net__sys_listen(intptr_t s);
 so_error* net__sys_connect(intptr_t s, netip_addr_port addr);
 so_error* net__sys_connect_result(intptr_t s);
 
+// net__sys_connect_unix starts connecting s to the NUL-terminated socket
+// path, as net__sys_connect does.
+so_error* net__sys_connect_unix(intptr_t s, const char* path);
+
 // net__sys_accept accepts a connection on s, storing the new socket, made
-// like those of net__sys_socket, in c and the peer's address in raddr.
+// like those of net__sys_socket, in c and the peer's address in raddr
+// (the zero value for a Unix socket).
 so_error* net__sys_accept(intptr_t s, intptr_t* c, netip_addr_port* raddr);
 
 // net__sys_recv reads up to len bytes into buf; 0 bytes means end of stream.
@@ -55,6 +87,9 @@ so_error* net__sys_recv_from(intptr_t s, so_byte* buf, so_int len, so_int* n, ne
 // net__sys_send_to sends len bytes from buf as one datagram to addr.
 so_error* net__sys_send_to(intptr_t s, const so_byte* buf, so_int len, netip_addr_port addr, so_int* n);
 so_error* net__sys_close(intptr_t s);
+
+// net__sys_unlink removes the file at the NUL-terminated path.
+so_error* net__sys_unlink(const char* path);
 
 // net__sys_wait waits until s is ready for reading (or accepting), or for
 // writing if write is true, but no longer than ms milliseconds; a

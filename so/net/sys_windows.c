@@ -11,6 +11,7 @@
 #include <winsock2.h>
 #include <mstcpip.h>
 #include <ws2tcpip.h>
+#include <afunix.h>
 
 #include <string.h>
 
@@ -28,6 +29,12 @@ enum { listen_backlog = 128 };
 // map_wsa returns the error for the Winsock error code e.
 static so_error* map_wsa(int e) {
     switch (e) {
+        case WSAEACCES:
+            return &net_err_permission;
+        // Unix socket calls may report file errors.
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND:
+            return &net_err_not_exist;
         case WSAEADDRINUSE:
             return &net_err_addr_in_use;
         case WSAEADDRNOTAVAIL:
@@ -91,13 +98,16 @@ static so_error* no_connreset(SOCKET s) {
     return WSAIoctl(s, (DWORD)SIO_UDP_CONNRESET, &off, sizeof off, NULL, 0, &n, NULL, NULL) != 0 ? last_err() : NULL;
 }
 
-so_error* net__sys_socket(bool v6, bool udp, intptr_t* s) {
+so_error* net__sys_socket(net__family f, bool udp, intptr_t* s) {
     so_error* err = wsa_start();
     if (err != NULL) return err;
+    int af = f == net__unix ? AF_UNIX : f == net__inet6 ? AF_INET6
+                                                        : AF_INET;
+    int proto = f == net__unix ? 0 : udp ? IPPROTO_UDP
+                                         : IPPROTO_TCP;
     // WSA_FLAG_OVERLAPPED, as socket() sets it: without it, wine blocks in
     // send on a full non-blocking socket instead of failing.
-    SOCKET sock = WSASocketW(v6 ? AF_INET6 : AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, udp ? IPPROTO_UDP : IPPROTO_TCP, NULL, 0,
-                             WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
+    SOCKET sock = WSASocketW(af, udp ? SOCK_DGRAM : SOCK_STREAM, proto, NULL, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
     if (sock == INVALID_SOCKET) return last_err();
     err = set_nonblock(sock);
     if (err == NULL && udp) err = no_connreset(sock);
@@ -117,6 +127,13 @@ so_error* net__sys_bind(intptr_t s, netip_addr_port addr) {
     return bind((SOCKET)s, (struct sockaddr*)&ss, len) != 0 ? last_err() : NULL;
 }
 
+so_error* net__sys_bind_unix(intptr_t s, const char* path) {
+    struct sockaddr_un sa;
+    int len = net__sockaddr_fill_unix(&sa, path);
+    if (len == 0) return &net_err_invalid;
+    return bind((SOCKET)s, (struct sockaddr*)&sa, len) != 0 ? last_err() : NULL;
+}
+
 so_error* net__sys_listen(intptr_t s) {
     return listen((SOCKET)s, listen_backlog) != 0 ? last_err() : NULL;
 }
@@ -126,6 +143,13 @@ so_error* net__sys_connect(intptr_t s, netip_addr_port addr) {
     int len = net__sockaddr_fill(&ss, addr);
     // A connect in progress fails with WSAEWOULDBLOCK.
     return connect((SOCKET)s, (struct sockaddr*)&ss, len) != 0 ? last_err() : NULL;
+}
+
+so_error* net__sys_connect_unix(intptr_t s, const char* path) {
+    struct sockaddr_un sa;
+    int len = net__sockaddr_fill_unix(&sa, path);
+    if (len == 0) return &net_err_invalid;
+    return connect((SOCKET)s, (struct sockaddr*)&sa, len) != 0 ? last_err() : NULL;
 }
 
 so_error* net__sys_connect_result(intptr_t s) {
@@ -201,6 +225,15 @@ so_error* net__sys_send_to(intptr_t s, const so_byte* buf, so_int len, netip_add
 
 so_error* net__sys_close(intptr_t s) {
     return closesocket((SOCKET)s) != 0 ? last_err() : NULL;
+}
+
+so_error* net__sys_unlink(const char* path) {
+    // Socket paths are UTF-8, as in Go.
+    wchar_t wpath[net_max_unix_path_len + 1];
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wpath, net_max_unix_path_len + 1) == 0) return &net_err_invalid;
+    if (DeleteFileW(wpath)) return NULL;
+    DWORD e = GetLastError();
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? &net_err_not_exist : &net_err_io;
 }
 
 so_error* net__sys_wait(intptr_t s, bool write, int ms) {

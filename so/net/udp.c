@@ -16,7 +16,7 @@ static so_error* conn_err(const net_udp_conn* c) {
 // or connects it to addr if connect is true.
 static so_error* open_socket(netip_addr_port addr, bool connect, net_udp_conn* c) {
     intptr_t s;
-    so_error* err = net__sys_socket(netip_addr_is6(addr.addr), true, &s);
+    so_error* err = net__sys_socket(netip_addr_is6(addr.addr) ? net__inet6 : net__inet4, true, &s);
     if (err != NULL) return err;
     // A UDP connect only records the peer, so it never blocks.
     err = connect ? net__sys_connect(s, addr) : net__sys_bind(s, addr);

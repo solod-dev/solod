@@ -16,6 +16,7 @@
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
+#include <sys/un.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -33,6 +34,11 @@ enum { listen_backlog = 128 };
 // map_errno returns the error for the errno value e.
 static so_error* map_errno(int e) {
     switch (e) {
+        case ENOENT:
+            return &net_err_not_exist;
+        case EACCES:
+        case EPERM:
+            return &net_err_permission;
         case EADDRINUSE:
             return &net_err_addr_in_use;
         case EADDRNOTAVAIL:
@@ -74,11 +80,13 @@ static void prepare(int s) {
 #endif
 }
 
-so_error* net__sys_socket(bool v6, bool udp, intptr_t* s) {
-    int fd = socket(v6 ? AF_INET6 : AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, 0);
+so_error* net__sys_socket(net__family f, bool udp, intptr_t* s) {
+    int af = f == net__unix ? AF_UNIX : f == net__inet6 ? AF_INET6
+                                                        : AF_INET;
+    int fd = socket(af, udp ? SOCK_DGRAM : SOCK_STREAM, 0);
     if (fd < 0) return map_errno(errno);
     prepare(fd);
-    if (!udp) {
+    if (f != net__unix && !udp) {
         // Allow binding a port that a recently closed socket still holds.
         // Not for UDP, where it would let two sockets share a port.
         int one = 1;
@@ -94,18 +102,39 @@ so_error* net__sys_bind(intptr_t s, netip_addr_port addr) {
     return bind((int)s, (struct sockaddr*)&ss, len) != 0 ? map_errno(errno) : NULL;
 }
 
+so_error* net__sys_bind_unix(intptr_t s, const char* path) {
+    struct sockaddr_un sa;
+    socklen_t len = (socklen_t)net__sockaddr_fill_unix(&sa, path);
+    if (len == 0) return &net_err_invalid;
+    return bind((int)s, (struct sockaddr*)&sa, len) != 0 ? map_errno(errno) : NULL;
+}
+
 so_error* net__sys_listen(intptr_t s) {
     return listen((int)s, listen_backlog) != 0 ? map_errno(errno) : NULL;
+}
+
+// connect_to starts connecting s to the socket address sa of length len.
+static so_error* connect_to(intptr_t s, const void* sa, socklen_t len) {
+    if (connect((int)s, sa, len) == 0) return NULL;
+    // An interrupted connect keeps going in the background, like one in
+    // progress: calling connect again would fail with EALREADY. EAGAIN is
+    // not in progress: Linux reports a full Unix listener's queue with it,
+    // and it goes to net_err_io, as in Go.
+    if (errno == EINPROGRESS || errno == EINTR) return &net__err_would_block;
+    return map_errno(errno);
 }
 
 so_error* net__sys_connect(intptr_t s, netip_addr_port addr) {
     struct sockaddr_storage ss;
     socklen_t len = (socklen_t)net__sockaddr_fill(&ss, addr);
-    if (connect((int)s, (struct sockaddr*)&ss, len) == 0) return NULL;
-    // An interrupted connect keeps going in the background, like one in
-    // progress: calling connect again would fail with EALREADY.
-    if (errno == EINPROGRESS || errno == EINTR) return &net__err_would_block;
-    return map_errno(errno);
+    return connect_to(s, &ss, len);
+}
+
+so_error* net__sys_connect_unix(intptr_t s, const char* path) {
+    struct sockaddr_un sa;
+    socklen_t len = (socklen_t)net__sockaddr_fill_unix(&sa, path);
+    if (len == 0) return &net_err_invalid;
+    return connect_to(s, &sa, len);
 }
 
 so_error* net__sys_connect_result(intptr_t s) {
@@ -191,6 +220,10 @@ so_error* net__sys_send_to(intptr_t s, const so_byte* buf, so_int len, netip_add
 so_error* net__sys_close(intptr_t s) {
     // Not retried on EINTR: the descriptor is released either way.
     return close((int)s) != 0 ? map_errno(errno) : NULL;
+}
+
+so_error* net__sys_unlink(const char* path) {
+    return unlink(path) != 0 ? map_errno(errno) : NULL;
 }
 
 so_error* net__sys_wait(intptr_t s, bool write, int ms) {

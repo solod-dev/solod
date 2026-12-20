@@ -23,6 +23,8 @@ so_error net_err_timeout = errors_new("net: i/o timeout");
 so_error net_err_msg_too_long = errors_new("net: message too long");
 so_error net_err_no_such_host = errors_new("net: no such host");
 so_error net_err_invalid_port = errors_new("net: invalid port");
+so_error net_err_not_exist = errors_new("net: no such file or directory");
+so_error net_err_permission = errors_new("net: permission denied");
 so_error net_err_io = errors_new("net: i/o error");
 so_error net__err_would_block = errors_new("net: operation would block");
 

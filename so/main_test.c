@@ -34,6 +34,7 @@ extern const testing_suite net_examples;
 extern const testing_suite net_tcp_tests;
 extern const testing_suite net_udp_tests;
 extern const testing_suite net_lookup_tests;
+extern const testing_suite net_unix_tests;
 extern const testing_suite netip_tests;
 extern const testing_suite netip_examples;
 extern const testing_suite os_tests;
@@ -102,6 +103,7 @@ int main(int argc, char** argv) {
         net_tcp_tests,
         net_udp_tests,
         net_lookup_tests,
+        net_unix_tests,
         os_tests,
         os_examples,
 #endif
