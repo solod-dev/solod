@@ -29,6 +29,8 @@ extern const testing_suite io_tests;
 extern const testing_suite io_examples;
 extern const testing_suite mem_tests;
 extern const testing_suite mem_examples;
+extern const testing_suite netip_tests;
+extern const testing_suite netip_examples;
 extern const testing_suite os_tests;
 extern const testing_suite os_examples;
 extern const testing_suite path_tests;
@@ -87,6 +89,8 @@ int main(int argc, char** argv) {
         io_examples,
         mem_tests,
         mem_examples,
+        netip_tests,
+        netip_examples,
 #if __STDC_HOSTED__
         os_tests,
         os_examples,
