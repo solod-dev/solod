@@ -187,6 +187,124 @@ static void test_large_write(testing_t* t) {
     net_tcp_listener_close(&l);
 }
 
+// --- Deadlines ---
+
+// short_wait is the timeout of deadline tests: long enough to measure,
+// short enough to keep the tests fast.
+#define short_wait (50 * time_millisecond)
+
+// soon returns the time short_wait from now.
+static time_time soon(void) {
+    return time_time_add(time_now(), short_wait);
+}
+
+static void test_read_deadline(testing_t* t) {
+    net_tcp_listener l;
+    if (!testing_want_equal(t, net_listen_tcp(loopback4(0), &l), NULL)) return;
+    net_tcp_conn client, server;
+    if (open_pair(t, &l, &client, &server)) {
+        // Nothing to read: the read times out, no earlier than the deadline.
+        so_byte buf[8];
+        so_int n = -1;
+        time_time start = time_now();
+        testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, soon()), NULL);
+        testing_want_equal(t, net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), &n), &net_err_timeout);
+        testing_want_equal(t, n, 0);
+        testing_want_true(t, time_since(start) >= short_wait);
+
+        // A later deadline makes the connection usable again.
+        testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, soon()), NULL);
+        exchange(t, &client, &server);
+
+        // An expired deadline fails even with data waiting; the zero
+        // deadline turns timeouts off.
+        testing_want_equal(t, io_write_string(net_tcp_conn_as_writer(&client), so_str("data"), NULL), NULL);
+        testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, time_time_add(time_now(), -time_second)), NULL);
+        testing_want_equal(t, net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), NULL), &net_err_timeout);
+        testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, (time_time){0}), NULL);
+        testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(&server), (so_bytes){buf, 4, 4}, &n), NULL);
+        testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("data"));
+        net_tcp_conn_close(&client);
+        net_tcp_conn_close(&server);
+    }
+    net_tcp_listener_close(&l);
+}
+
+static void test_write_deadline(testing_t* t) {
+    net_tcp_listener l;
+    if (!testing_want_equal(t, net_listen_tcp(loopback4(0), &l), NULL)) return;
+    net_tcp_conn client, server;
+    if (open_pair(t, &l, &client, &server)) {
+        // Nobody reads, so the socket buffers fill up and a write times
+        // out, reporting the bytes it wrote.
+        static so_byte chunk[64 * 1024];
+        testing_want_equal(t, net_tcp_conn_set_deadline(&client, soon()), NULL);
+        so_error* err = NULL;
+        int64_t total = 0;
+        for (int i = 0; i < 100000 && err == NULL; i++) {
+            so_int n = 0;
+            err = net_tcp_conn_write(&client, so_make_slice(so_bytes, chunk), &n);
+            total += n;
+        }
+        testing_want_equal(t, err, &net_err_timeout);
+        testing_want_true(t, total > 0);
+        net_tcp_conn_close(&client);
+        net_tcp_conn_close(&server);
+    }
+    net_tcp_listener_close(&l);
+}
+
+static void test_accept_deadline(testing_t* t) {
+    net_tcp_listener l;
+    if (!testing_want_equal(t, net_listen_tcp(loopback4(0), &l), NULL)) return;
+    net_tcp_conn c;
+    time_time start = time_now();
+    testing_want_equal(t, net_tcp_listener_set_deadline(&l, soon()), NULL);
+    testing_want_equal(t, net_tcp_listener_accept(&l, &c), &net_err_timeout);
+    testing_want_true(t, !c.open);
+    testing_want_true(t, time_since(start) >= short_wait);
+
+    // The listener still accepts.
+    net_tcp_conn client;
+    if (testing_want_equal(t, net_dial_tcp(net_tcp_listener_addr(&l), &client), NULL)) {
+        testing_want_equal(t, net_tcp_listener_set_deadline(&l, soon()), NULL);
+        testing_want_equal(t, net_tcp_listener_accept(&l, &c), NULL);
+        net_tcp_conn_close(&c);
+        net_tcp_conn_close(&client);
+    }
+    net_tcp_listener_close(&l);
+}
+
+static void test_dial_timeout(testing_t* t) {
+    net_tcp_listener l;
+    if (!testing_want_equal(t, net_listen_tcp(loopback4(0), &l), NULL)) return;
+    netip_addr_port addr = net_tcp_listener_addr(&l);
+    net_tcp_conn client, server;
+    if (testing_want_equal(t, net_dial_tcp_timeout(addr, time_second, &client), NULL)) {
+        testing_want_equal(t, net_tcp_listener_accept(&l, &server), NULL);
+        exchange(t, &client, &server);
+        net_tcp_conn_close(&client);
+        net_tcp_conn_close(&server);
+    }
+    net_tcp_listener_close(&l);
+    testing_want_equal(t, net_dial_tcp_timeout(addr, time_second, &client), &net_err_conn_refused);
+    testing_want_equal(t, net_dial_tcp_timeout((netip_addr_port){0}, time_second, &client), &net_err_invalid);
+}
+
+static void test_deadline_not_open(testing_t* t) {
+    net_tcp_conn c = {0};
+    net_tcp_listener l = {0};
+    time_time d = soon();
+    testing_want_equal(t, net_tcp_conn_set_deadline(&c, d), &net_err_invalid);
+    testing_want_equal(t, net_tcp_conn_set_read_deadline(&c, d), &net_err_invalid);
+    testing_want_equal(t, net_tcp_conn_set_write_deadline(&c, d), &net_err_invalid);
+    testing_want_equal(t, net_tcp_listener_set_deadline(&l, d), &net_err_invalid);
+    c.closed = true;
+    l.closed = true;
+    testing_want_equal(t, net_tcp_conn_set_deadline(&c, d), &net_err_closed);
+    testing_want_equal(t, net_tcp_listener_set_deadline(&l, d), &net_err_closed);
+}
+
 static const testing_test tests[] = {
     {"dial_accept", test_dial_accept},
     {"ipv6", test_ipv6},
@@ -197,6 +315,11 @@ static const testing_test tests[] = {
     {"invalid", test_invalid},
     {"closed", test_closed},
     {"large_write", test_large_write},
+    {"read_deadline", test_read_deadline},
+    {"write_deadline", test_write_deadline},
+    {"accept_deadline", test_accept_deadline},
+    {"dial_timeout", test_dial_timeout},
+    {"deadline_not_open", test_deadline_not_open},
 };
 
 const testing_suite net_tcp_tests = {"net_tcp", tests, so_countof(tests)};

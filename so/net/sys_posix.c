@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -44,14 +45,23 @@ static so_error* map_errno(int e) {
         case EHOSTUNREACH:
         case ENETUNREACH:
             return &net_err_unreachable;
+        case ETIMEDOUT:
+            return &net_err_timeout;
         default:
             return &net_err_io;
     }
 }
 
-// prepare makes child processes not inherit s and keeps writes to s from
-// raising SIGPIPE.
+// would_block reports whether the errno value e means that a call on a
+// non-blocking socket would block.
+static bool would_block(int e) {
+    return e == EAGAIN || e == EWOULDBLOCK;
+}
+
+// prepare makes s non-blocking, makes child processes not inherit it and
+// keeps writes to it from raising SIGPIPE.
 static void prepare(int s) {
+    fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK);
     fcntl(s, F_SETFD, FD_CLOEXEC);
 #ifdef SO_NOSIGPIPE
     int one = 1;
@@ -83,11 +93,18 @@ so_error* net__sys_listen(intptr_t s) {
 so_error* net__sys_connect(intptr_t s, netip_addr_port addr) {
     struct sockaddr_storage ss;
     socklen_t len = (socklen_t)net__sockaddr_fill(&ss, addr);
-    // Unlike other calls, connect is not retried on EINTR: the interrupted
-    // connect keeps going in the background, and calling it again returns
-    // EALREADY. Doing it right needs poll and SO_ERROR; not worth it for
-    // this rare case.
-    return connect((int)s, (struct sockaddr*)&ss, len) != 0 ? map_errno(errno) : NULL;
+    if (connect((int)s, (struct sockaddr*)&ss, len) == 0) return NULL;
+    // An interrupted connect keeps going in the background, like one in
+    // progress: calling connect again would fail with EALREADY.
+    if (errno == EINPROGRESS || errno == EINTR) return &net__err_would_block;
+    return map_errno(errno);
+}
+
+so_error* net__sys_connect_result(intptr_t s) {
+    int e = 0;
+    socklen_t len = sizeof e;
+    if (getsockopt((int)s, SOL_SOCKET, SO_ERROR, &e, &len) != 0) return map_errno(errno);
+    return e != 0 ? map_errno(e) : NULL;
 }
 
 so_error* net__sys_accept(intptr_t s, intptr_t* c, netip_addr_port* raddr) {
@@ -101,6 +118,7 @@ so_error* net__sys_accept(intptr_t s, intptr_t* c, netip_addr_port* raddr) {
             *raddr = net__sockaddr_addr_port(&ss);
             return NULL;
         }
+        if (would_block(errno)) return &net__err_would_block;
         // A connection aborted before it was accepted is skipped, as in Go.
         if (errno != EINTR && errno != ECONNABORTED) return map_errno(errno);
     }
@@ -113,6 +131,7 @@ so_error* net__sys_recv(intptr_t s, so_byte* buf, so_int len, so_int* n) {
             *n = (so_int)m;
             return NULL;
         }
+        if (would_block(errno)) return &net__err_would_block;
         if (errno != EINTR) return map_errno(errno);
     }
 }
@@ -124,6 +143,7 @@ so_error* net__sys_send(intptr_t s, const so_byte* buf, so_int len, so_int* n) {
             *n = (so_int)m;
             return NULL;
         }
+        if (would_block(errno)) return &net__err_would_block;
         if (errno != EINTR) return map_errno(errno);
     }
 }
@@ -131,6 +151,15 @@ so_error* net__sys_send(intptr_t s, const so_byte* buf, so_int len, so_int* n) {
 so_error* net__sys_close(intptr_t s) {
     // Not retried on EINTR: the descriptor is released either way.
     return close((int)s) != 0 ? map_errno(errno) : NULL;
+}
+
+so_error* net__sys_wait(intptr_t s, bool write, int ms) {
+    struct pollfd pfd = {.fd = (int)s, .events = write ? POLLOUT : POLLIN};
+    int n = poll(&pfd, 1, ms);
+    if (n > 0) return NULL;
+    // A signal ends the wait early; the caller waits again.
+    if (n == 0 || errno == EINTR) return &net__err_would_block;
+    return map_errno(errno);
 }
 
 netip_addr_port net__sys_sockname(intptr_t s) {

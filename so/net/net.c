@@ -5,6 +5,7 @@
 #if __STDC_HOSTED__
 
 #include "so/net/net.h"
+#include "so/net/sys.h"
 #include "so/strings/strings.h"
 
 so_error net_err_invalid = errors_new("net: invalid argument");
@@ -16,7 +17,10 @@ so_error net_err_conn_reset = errors_new("net: connection reset by peer");
 so_error net_err_conn_aborted = errors_new("net: connection aborted");
 so_error net_err_broken_pipe = errors_new("net: broken pipe");
 so_error net_err_unreachable = errors_new("net: network or host is unreachable");
+so_error net_err_timeout = errors_new("net: i/o timeout");
 so_error net_err_io = errors_new("net: i/o error");
+so_error net__err_would_block = errors_new("net: operation would block");
+
 so_error net_err_missing_port = errors_new("net: missing port in address");
 so_error net_err_missing_bracket = errors_new("net: missing ']' in address");
 so_error net_err_too_many_colons = errors_new("net: too many colons in address");

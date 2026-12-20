@@ -34,14 +34,24 @@ static so_error* map_wsa(int e) {
         case WSAEHOSTUNREACH:
         case WSAENETUNREACH:
             return &net_err_unreachable;
+        case WSAETIMEDOUT:
+            return &net_err_timeout;
         default:
             return &net_err_io;
     }
 }
 
-// last_err returns the error for the last failed Winsock call.
+// last_err returns the error for the last failed Winsock call, or
+// net__err_would_block if the call would block.
 static so_error* last_err(void) {
-    return map_wsa(WSAGetLastError());
+    int e = WSAGetLastError();
+    return e == WSAEWOULDBLOCK ? &net__err_would_block : map_wsa(e);
+}
+
+// set_nonblock makes s non-blocking.
+static so_error* set_nonblock(SOCKET s) {
+    u_long one = 1;
+    return ioctlsocket(s, (long)FIONBIO, &one) != 0 ? last_err() : NULL;
 }
 
 static INIT_ONCE wsa_once = INIT_ONCE_STATIC_INIT;
@@ -57,8 +67,15 @@ so_error* net__sys_tcp_socket(bool v6, intptr_t* s) {
     // Winsock needs starting once per process before the first socket.
     InitOnceExecuteOnce(&wsa_once, wsa_init, NULL, NULL);
     if (wsa_err != 0) return map_wsa(wsa_err);
-    SOCKET sock = WSASocketW(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0, WSA_FLAG_NO_HANDLE_INHERIT);
+    // WSA_FLAG_OVERLAPPED, as socket() sets it: without it, wine blocks in
+    // send on a full non-blocking socket instead of failing.
+    SOCKET sock = WSASocketW(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
     if (sock == INVALID_SOCKET) return last_err();
+    so_error* err = set_nonblock(sock);
+    if (err != NULL) {
+        closesocket(sock);
+        return err;
+    }
     *s = (intptr_t)sock;
     return NULL;
 }
@@ -78,7 +95,15 @@ so_error* net__sys_listen(intptr_t s) {
 so_error* net__sys_connect(intptr_t s, netip_addr_port addr) {
     struct sockaddr_storage ss;
     int len = net__sockaddr_fill(&ss, addr);
+    // A connect in progress fails with WSAEWOULDBLOCK.
     return connect((SOCKET)s, (struct sockaddr*)&ss, len) != 0 ? last_err() : NULL;
+}
+
+so_error* net__sys_connect_result(intptr_t s) {
+    int e = 0;
+    int len = sizeof e;
+    if (getsockopt((SOCKET)s, SOL_SOCKET, SO_ERROR, (char*)&e, &len) != 0) return last_err();
+    return e != 0 ? map_wsa(e) : NULL;
 }
 
 so_error* net__sys_accept(intptr_t s, intptr_t* c, netip_addr_port* raddr) {
@@ -89,12 +114,18 @@ so_error* net__sys_accept(intptr_t s, intptr_t* c, netip_addr_port* raddr) {
         if (sock != INVALID_SOCKET) {
             // The accepted socket inherits the listener's attributes,
             // which already exclude inheritance by child processes.
+            so_error* err = set_nonblock(sock);
+            if (err != NULL) {
+                closesocket(sock);
+                return err;
+            }
             *c = (intptr_t)sock;
             *raddr = net__sockaddr_addr_port(&ss);
             return NULL;
         }
         // A connection aborted before it was accepted is skipped, as in Go.
         int e = WSAGetLastError();
+        if (e == WSAEWOULDBLOCK) return &net__err_would_block;
         if (e != WSAECONNRESET && e != WSAECONNABORTED) return map_wsa(e);
     }
 }
@@ -115,6 +146,22 @@ so_error* net__sys_send(intptr_t s, const so_byte* buf, so_int len, so_int* n) {
 
 so_error* net__sys_close(intptr_t s) {
     return closesocket((SOCKET)s) != 0 ? last_err() : NULL;
+}
+
+so_error* net__sys_wait(intptr_t s, bool write, int ms) {
+    // select, not WSAPoll: WSAPoll doesn't report a failed connect on
+    // older Windows, while select reports it in the except set. A Windows
+    // fd_set is a list of sockets, so any socket fits.
+    fd_set fds, efds;
+    FD_ZERO(&fds);
+    FD_ZERO(&efds);
+    FD_SET((SOCKET)s, &fds);
+    FD_SET((SOCKET)s, &efds);
+    struct timeval tv = {.tv_sec = ms / 1000, .tv_usec = (ms % 1000) * 1000};
+    int n = select(0, write ? NULL : &fds, write ? &fds : NULL, &efds, ms < 0 ? NULL : &tv);
+    if (n > 0) return NULL;
+    if (n == 0) return &net__err_would_block;
+    return last_err();
 }
 
 netip_addr_port net__sys_sockname(intptr_t s) {

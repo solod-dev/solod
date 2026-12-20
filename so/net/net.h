@@ -14,6 +14,7 @@
 #include "so/builtin/builtin.h"
 #include "so/io/io.h"
 #include "so/netip/netip.h"
+#include "so/time/time.h"
 
 #if !__STDC_HOSTED__
 #error "net: hosted environment required"
@@ -66,6 +67,9 @@ extern so_error net_err_broken_pipe;
 // net_err_unreachable reports that the network or host is unreachable.
 extern so_error net_err_unreachable;
 
+// net_err_timeout reports that a deadline or timeout has passed.
+extern so_error net_err_timeout;
+
 // net_err_io reports any other network failure.
 extern so_error net_err_io;
 
@@ -95,6 +99,7 @@ so_string net_join_host_port(so_bytes buf, so_string host, so_string port);
 typedef struct net_tcp_conn {
     intptr_t sock;  // file descriptor on POSIX, SOCKET on Windows
     netip_addr_port laddr, raddr;
+    time_time rdeadline, wdeadline;  // zero means none
     bool open;
     bool closed;
 } net_tcp_conn;
@@ -103,6 +108,11 @@ typedef struct net_tcp_conn {
 // system chooses the local address. raddr needs a valid address, IPv4 or
 // IPv6; otherwise net_dial_tcp returns net_err_invalid.
 so_error* net_dial_tcp(netip_addr_port raddr, net_tcp_conn* c);
+
+// net_dial_tcp_timeout is like net_dial_tcp, but gives up with
+// net_err_timeout if the connection takes longer than timeout. A timeout
+// of zero or less means no timeout.
+so_error* net_dial_tcp_timeout(netip_addr_port raddr, time_duration timeout, net_tcp_conn* c);
 
 // net_tcp_conn_read reads up to p.len bytes from c into p. It stores the
 // number of bytes read in n (if not NULL) and returns any error
@@ -117,6 +127,25 @@ so_error* net_tcp_conn_write(net_tcp_conn* c, so_bytes p, so_int* n);
 // net_tcp_conn_close closes the connection. It returns net_err_closed if
 // it has already been called.
 so_error* net_tcp_conn_close(net_tcp_conn* c);
+
+// net_tcp_conn_set_deadline sets both the read and write deadlines of c.
+//
+// A deadline is an absolute time after which reads or writes fail with
+// net_err_timeout instead of blocking. It applies to all later calls, not
+// just the next one, and the connection stays usable: set a later
+// deadline to go on. A deadline in the past makes calls fail at once. The
+// zero time_time means no deadline. Extending the deadline after each
+// successful call gives an idle timeout.
+//
+// It returns net_err_invalid or net_err_closed if c is not open.
+so_error* net_tcp_conn_set_deadline(net_tcp_conn* c, time_time t);
+
+// net_tcp_conn_set_read_deadline sets the deadline for reads from c.
+so_error* net_tcp_conn_set_read_deadline(net_tcp_conn* c, time_time t);
+
+// net_tcp_conn_set_write_deadline sets the deadline for writes to c. A
+// write that times out may have written some of its bytes, as n reports.
+so_error* net_tcp_conn_set_write_deadline(net_tcp_conn* c, time_time t);
 
 // net_tcp_conn_local_addr returns the local address of c.
 netip_addr_port net_tcp_conn_local_addr(const net_tcp_conn* c);
@@ -138,6 +167,7 @@ io_writer net_tcp_conn_as_writer(net_tcp_conn* c);
 typedef struct net_tcp_listener {
     intptr_t sock;  // file descriptor on POSIX, SOCKET on Windows
     netip_addr_port addr;
+    time_time deadline;  // zero means none
     bool open;
     bool closed;
 } net_tcp_listener;
@@ -156,6 +186,11 @@ so_error* net_tcp_listener_accept(net_tcp_listener* l, net_tcp_conn* c);
 // net_tcp_listener_close stops listening. Connections already accepted
 // stay open. It returns net_err_closed if it has already been called.
 so_error* net_tcp_listener_close(net_tcp_listener* l);
+
+// net_tcp_listener_set_deadline sets the deadline for accepting on l, as
+// net_tcp_conn_set_deadline does for a connection. It returns
+// net_err_invalid or net_err_closed if l is not open.
+so_error* net_tcp_listener_set_deadline(net_tcp_listener* l, time_time t);
 
 // net_tcp_listener_addr returns the local address of l.
 netip_addr_port net_tcp_listener_addr(const net_tcp_listener* l);
