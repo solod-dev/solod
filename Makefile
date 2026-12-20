@@ -47,7 +47,7 @@ else ifeq ($(mode),riscv64)
   RUN := $(call DOCKER_ALPINE,linux/riscv64) $(BIN) $(ARGS)
 else ifeq ($(mode),windows)
   CC := zig cc --target=x86_64-windows-gnu
-  CFLAGS := $(CFLAGS_CORE) -lbcrypt
+  CFLAGS := $(CFLAGS_CORE) -lbcrypt -lws2_32
   BIN := $(OUT)/test.exe
   RUN := wine $(BIN) $(ARGS)
 else

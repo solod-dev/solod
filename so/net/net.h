@@ -3,9 +3,21 @@
 // license that can be found in the LICENSE file.
 
 // Package net provides basic networking. Ported from Go's net.
+//
+// It needs a hosted environment (POSIX or Windows). TCP addresses are
+// netip_addr_port values.
+//
+// Connections are unbuffered: each read or write is a system call. Wrap
+// a connection in a bufio reader or writer for many small reads or writes.
 #pragma once
 
 #include "so/builtin/builtin.h"
+#include "so/io/io.h"
+#include "so/netip/netip.h"
+
+#if !__STDC_HOSTED__
+#error "net: hosted environment required"
+#endif
 
 // --- Errors ---
 
@@ -22,6 +34,40 @@ extern so_error net_err_too_many_colons;
 // net_err_unexpected_bracket reports a '[' or ']' out of place. Go
 // reports the two brackets with separate messages.
 extern so_error net_err_unexpected_bracket;
+
+// net_err_invalid is returned by functions on a connection or listener
+// that was never opened.
+extern so_error net_err_invalid;
+
+// net_err_closed is returned by functions on a closed connection or
+// listener.
+extern so_error net_err_closed;
+
+// net_err_addr_in_use reports that the local address is already in use.
+extern so_error net_err_addr_in_use;
+
+// net_err_addr_not_avail reports that the address is not available on
+// this machine.
+extern so_error net_err_addr_not_avail;
+
+// net_err_conn_refused reports that the remote host refused the connection.
+extern so_error net_err_conn_refused;
+
+// net_err_conn_reset reports that the peer reset the connection.
+extern so_error net_err_conn_reset;
+
+// net_err_conn_aborted reports that the connection was aborted locally.
+extern so_error net_err_conn_aborted;
+
+// net_err_broken_pipe reports a write to a connection whose peer has
+// closed it.
+extern so_error net_err_broken_pipe;
+
+// net_err_unreachable reports that the network or host is unreachable.
+extern so_error net_err_unreachable;
+
+// net_err_io reports any other network failure.
+extern so_error net_err_io;
 
 // --- Host and port ---
 
@@ -40,3 +86,76 @@ so_error* net_split_host_port(so_string hostport, so_string* host, so_string* po
 // literal IPv6 address does. It writes the result to the start of buf and
 // returns a view of it. buf needs at most host.len+port.len+3 bytes.
 so_string net_join_host_port(so_bytes buf, so_string host, so_string port);
+
+// --- TCP ---
+
+// net_tcp_conn is a TCP connection. The zero net_tcp_conn is not open:
+// its functions return net_err_invalid. After net_tcp_conn_close, they
+// return net_err_closed. Don't copy a connection once it is open.
+typedef struct net_tcp_conn {
+    intptr_t sock;  // file descriptor on POSIX, SOCKET on Windows
+    netip_addr_port laddr, raddr;
+    bool open;
+    bool closed;
+} net_tcp_conn;
+
+// net_dial_tcp connects to raddr and stores the connection in c. The
+// system chooses the local address. raddr needs a valid address, IPv4 or
+// IPv6; otherwise net_dial_tcp returns net_err_invalid.
+so_error* net_dial_tcp(netip_addr_port raddr, net_tcp_conn* c);
+
+// net_tcp_conn_read reads up to p.len bytes from c into p. It stores the
+// number of bytes read in n (if not NULL) and returns any error
+// encountered. When the peer has closed the connection, it returns io_eof
+// with n == 0.
+so_error* net_tcp_conn_read(net_tcp_conn* c, so_bytes p, so_int* n);
+
+// net_tcp_conn_write writes p.len bytes from p to c. It stores the number
+// of bytes written in n (if not NULL) and returns an error if n < p.len.
+so_error* net_tcp_conn_write(net_tcp_conn* c, so_bytes p, so_int* n);
+
+// net_tcp_conn_close closes the connection. It returns net_err_closed if
+// it has already been called.
+so_error* net_tcp_conn_close(net_tcp_conn* c);
+
+// net_tcp_conn_local_addr returns the local address of c.
+netip_addr_port net_tcp_conn_local_addr(const net_tcp_conn* c);
+
+// net_tcp_conn_remote_addr returns the remote address of c.
+netip_addr_port net_tcp_conn_remote_addr(const net_tcp_conn* c);
+
+// net_tcp_conn_as_reader returns c as an io_reader. c must outlive the
+// reader.
+io_reader net_tcp_conn_as_reader(net_tcp_conn* c);
+
+// net_tcp_conn_as_writer returns c as an io_writer. c must outlive the
+// writer.
+io_writer net_tcp_conn_as_writer(net_tcp_conn* c);
+
+// net_tcp_listener is a TCP listener. The zero net_tcp_listener is not
+// open: its functions return net_err_invalid. After
+// net_tcp_listener_close, they return net_err_closed.
+typedef struct net_tcp_listener {
+    intptr_t sock;  // file descriptor on POSIX, SOCKET on Windows
+    netip_addr_port addr;
+    bool open;
+    bool closed;
+} net_tcp_listener;
+
+// net_listen_tcp listens on the local address laddr and stores the
+// listener in l. If laddr has no valid address, as the zero value does,
+// it listens on all IPv4 interfaces (0.0.0.0); pass the IPv6 unspecified
+// address (::) for all IPv6 interfaces. Port 0 lets the system choose a
+// free port.
+so_error* net_listen_tcp(netip_addr_port laddr, net_tcp_listener* l);
+
+// net_tcp_listener_accept waits for the next connection to l and stores
+// it in c.
+so_error* net_tcp_listener_accept(net_tcp_listener* l, net_tcp_conn* c);
+
+// net_tcp_listener_close stops listening. Connections already accepted
+// stay open. It returns net_err_closed if it has already been called.
+so_error* net_tcp_listener_close(net_tcp_listener* l);
+
+// net_tcp_listener_addr returns the local address of l.
+netip_addr_port net_tcp_listener_addr(const net_tcp_listener* l);

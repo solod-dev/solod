@@ -1,3 +1,5 @@
+#if __STDC_HOSTED__
+
 #include "so/net/net.h"
 #include "so/testing/testing.h"
 
@@ -21,9 +23,38 @@ static void example_join_host_port(testing_t* t) {
     testing_want_equal(t, s, so_str("localhost:http"));
 }
 
+static void example_tcp(testing_t* t) {
+    // Listen on a free loopback port.
+    netip_addr_port laddr = netip_must_parse_addr_port(so_str("127.0.0.1:0"));
+    net_tcp_listener ln;
+    so_error* err = net_listen_tcp(laddr, &ln);
+    if (!testing_want_equal(t, err, NULL)) return;
+
+    // Connect to it and accept the connection.
+    net_tcp_conn client, server;
+    err = net_dial_tcp(net_tcp_listener_addr(&ln), &client);
+    testing_want_equal(t, err, NULL);
+    err = net_tcp_listener_accept(&ln, &server);
+    testing_want_equal(t, err, NULL);
+
+    // Send a message and receive it.
+    io_write_string(net_tcp_conn_as_writer(&client), so_str("hello"), NULL);
+    so_byte buf[16];
+    so_int n;
+    net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), &n);
+    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hello"));
+
+    net_tcp_conn_close(&client);
+    net_tcp_conn_close(&server);
+    net_tcp_listener_close(&ln);
+}
+
 static const testing_test tests[] = {
     {"split_host_port", example_split_host_port},
     {"join_host_port", example_join_host_port},
+    {"tcp", example_tcp},
 };
 
 const testing_suite net_examples = {"net_examples", tests, so_countof(tests)};
+
+#endif  // __STDC_HOSTED__

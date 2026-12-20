@@ -2,9 +2,21 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+#if __STDC_HOSTED__
+
 #include "so/net/net.h"
 #include "so/strings/strings.h"
 
+so_error net_err_invalid = errors_new("net: invalid argument");
+so_error net_err_closed = errors_new("net: use of closed network connection");
+so_error net_err_addr_in_use = errors_new("net: address already in use");
+so_error net_err_addr_not_avail = errors_new("net: cannot assign requested address");
+so_error net_err_conn_refused = errors_new("net: connection refused");
+so_error net_err_conn_reset = errors_new("net: connection reset by peer");
+so_error net_err_conn_aborted = errors_new("net: connection aborted");
+so_error net_err_broken_pipe = errors_new("net: broken pipe");
+so_error net_err_unreachable = errors_new("net: network or host is unreachable");
+so_error net_err_io = errors_new("net: i/o error");
 so_error net_err_missing_port = errors_new("net: missing port in address");
 so_error net_err_missing_bracket = errors_new("net: missing ']' in address");
 so_error net_err_too_many_colons = errors_new("net: too many colons in address");
@@ -58,3 +70,5 @@ so_string net_join_host_port(so_bytes buf, so_string host, so_string port) {
     b = so_extend(b, port);
     return so_bytes_string(b);
 }
+
+#endif  // __STDC_HOSTED__

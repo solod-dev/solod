@@ -1,3 +1,5 @@
+#if __STDC_HOSTED__
+
 #include "so/net/net.h"
 #include "so/testing/testing.h"
 
@@ -74,3 +76,5 @@ static const testing_test tests[] = {
 };
 
 const testing_suite net_tests = {"net", tests, so_countof(tests)};
+
+#endif  // __STDC_HOSTED__
