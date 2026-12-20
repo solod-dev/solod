@@ -4,8 +4,8 @@
 
 // Package net provides basic networking. Ported from Go's net.
 //
-// It needs a hosted environment (POSIX or Windows). TCP addresses are
-// netip_addr_port values.
+// It needs a hosted environment (POSIX or Windows). TCP and UDP addresses
+// are netip_addr_port values.
 //
 // Connections are unbuffered: each read or write is a system call. Wrap
 // a connection in a bufio reader or writer for many small reads or writes.
@@ -69,6 +69,10 @@ extern so_error net_err_unreachable;
 
 // net_err_timeout reports that a deadline or timeout has passed.
 extern so_error net_err_timeout;
+
+// net_err_msg_too_long reports a datagram too long for the buffer it is
+// read into, or too long to send.
+extern so_error net_err_msg_too_long;
 
 // net_err_io reports any other network failure.
 extern so_error net_err_io;
@@ -194,3 +198,77 @@ so_error* net_tcp_listener_set_deadline(net_tcp_listener* l, time_time t);
 
 // net_tcp_listener_addr returns the local address of l.
 netip_addr_port net_tcp_listener_addr(const net_tcp_listener* l);
+
+// --- UDP ---
+
+// net_udp_conn is a UDP socket. A connected one, from net_dial_udp,
+// exchanges datagrams with one peer through net_udp_conn_read and
+// net_udp_conn_write. An unconnected one, from net_listen_udp, exchanges
+// them with any peer through net_udp_conn_read_from and
+// net_udp_conn_write_to.
+//
+// The zero net_udp_conn is not open: its functions return
+// net_err_invalid. After net_udp_conn_close, they return net_err_closed.
+typedef struct net_udp_conn {
+    intptr_t sock;
+    netip_addr_port laddr, raddr;  // raddr is zero if not connected
+    time_time rdeadline, wdeadline;
+    bool connected;
+    bool open;
+    bool closed;
+} net_udp_conn;
+
+// net_dial_udp creates a UDP socket connected to raddr and stores it in c.
+// The system picks the local address. Nothing is sent, so the call
+// succeeds even if no one listens at raddr. raddr must be IPv4 or IPv6;
+// otherwise net_dial_udp returns net_err_invalid.
+so_error* net_dial_udp(netip_addr_port raddr, net_udp_conn* c);
+
+// net_listen_udp creates an unconnected UDP socket bound to the local
+// address laddr and stores it in c. The zero laddr.addr binds all IPv4
+// interfaces (0.0.0.0), and port 0 lets the system pick a port, which
+// net_udp_conn_local_addr reports.
+so_error* net_listen_udp(netip_addr_port laddr, net_udp_conn* c);
+
+// net_udp_conn_read reads one datagram from c into p and stores its length
+// in n (unless n is NULL). An empty datagram reads as 0 bytes. If the
+// datagram is longer than p, read fills p, discards the rest and returns
+// net_err_msg_too_long. An empty p returns at once, reading nothing.
+so_error* net_udp_conn_read(net_udp_conn* c, so_bytes p, so_int* n);
+
+// net_udp_conn_read_from is like net_udp_conn_read, but also stores the
+// datagram's source in addr (unless addr is NULL).
+so_error* net_udp_conn_read_from(net_udp_conn* c, so_bytes p, so_int* n, netip_addr_port* addr);
+
+// net_udp_conn_write sends p as one datagram to the peer of a connected
+// c, and stores p.len in n (unless n is NULL). It returns net_err_invalid
+// if c is not connected, and net_err_msg_too_long if p is too long for
+// a datagram.
+so_error* net_udp_conn_write(net_udp_conn* c, so_bytes p, so_int* n);
+
+// net_udp_conn_write_to is like net_udp_conn_write, but sends to addr
+// from an unconnected c. It returns net_err_invalid if c is connected or
+// addr is not IPv4 or IPv6, and net_err_addr_not_avail if addr's family
+// differs from c's local address.
+so_error* net_udp_conn_write_to(net_udp_conn* c, so_bytes p, netip_addr_port addr, so_int* n);
+
+// net_udp_conn_close closes c. It returns net_err_closed if c is already
+// closed.
+so_error* net_udp_conn_close(net_udp_conn* c);
+
+// net_udp_conn_set_deadline sets both the read and write deadlines of c,
+// as net_tcp_conn_set_deadline does for a TCP connection.
+so_error* net_udp_conn_set_deadline(net_udp_conn* c, time_time t);
+
+// net_udp_conn_set_read_deadline sets the deadline for reads from c.
+so_error* net_udp_conn_set_read_deadline(net_udp_conn* c, time_time t);
+
+// net_udp_conn_set_write_deadline sets the deadline for writes to c.
+so_error* net_udp_conn_set_write_deadline(net_udp_conn* c, time_time t);
+
+// net_udp_conn_local_addr returns the local address of c.
+netip_addr_port net_udp_conn_local_addr(const net_udp_conn* c);
+
+// net_udp_conn_remote_addr returns the peer of a connected c, or the zero
+// value if c is not connected.
+netip_addr_port net_udp_conn_remote_addr(const net_udp_conn* c);

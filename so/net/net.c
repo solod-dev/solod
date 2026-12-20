@@ -8,6 +8,8 @@
 #include "so/net/sys.h"
 #include "so/strings/strings.h"
 
+#include <limits.h>
+
 so_error net_err_invalid = errors_new("net: invalid argument");
 so_error net_err_closed = errors_new("net: use of closed network connection");
 so_error net_err_addr_in_use = errors_new("net: address already in use");
@@ -18,6 +20,7 @@ so_error net_err_conn_aborted = errors_new("net: connection aborted");
 so_error net_err_broken_pipe = errors_new("net: broken pipe");
 so_error net_err_unreachable = errors_new("net: network or host is unreachable");
 so_error net_err_timeout = errors_new("net: i/o timeout");
+so_error net_err_msg_too_long = errors_new("net: message too long");
 so_error net_err_io = errors_new("net: i/o error");
 so_error net__err_would_block = errors_new("net: operation would block");
 
@@ -73,6 +76,25 @@ so_string net_join_host_port(so_bytes buf, so_string host, so_string port) {
     b = so_append(b, ':');
     b = so_extend(b, port);
     return so_bytes_string(b);
+}
+
+// --- Deadlines ---
+
+bool net__expired(time_time t) {
+    return !time_time_is_zero(t) && time_until(t) <= 0;
+}
+
+so_error* net__wait(intptr_t s, bool write, time_time t) {
+    int ms = -1;
+    if (!time_time_is_zero(t)) {
+        time_duration d = time_until(t);
+        if (d <= 0) return &net__err_would_block;
+        // Round up, so that a wait shorter than 1ms does not spin. Clamp a
+        // distant deadline; the caller waits again.
+        time_duration m = (d + time_millisecond - 1) / time_millisecond;
+        ms = m < INT_MAX ? (int)m : INT_MAX;
+    }
+    return net__sys_wait(s, write, ms);
 }
 
 #endif  // __STDC_HOSTED__

@@ -14,6 +14,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #include "so/net/sockaddr.h"
@@ -47,6 +48,8 @@ static so_error* map_errno(int e) {
             return &net_err_unreachable;
         case ETIMEDOUT:
             return &net_err_timeout;
+        case EMSGSIZE:
+            return &net_err_msg_too_long;
         default:
             return &net_err_io;
     }
@@ -69,10 +72,16 @@ static void prepare(int s) {
 #endif
 }
 
-so_error* net__sys_tcp_socket(bool v6, intptr_t* s) {
-    int fd = socket(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
+so_error* net__sys_socket(bool v6, bool udp, intptr_t* s) {
+    int fd = socket(v6 ? AF_INET6 : AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, 0);
     if (fd < 0) return map_errno(errno);
     prepare(fd);
+    if (!udp) {
+        // Allow binding a port that a recently closed socket still holds.
+        // Not for UDP, where it would let two sockets share a port.
+        int one = 1;
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    }
     *s = fd;
     return NULL;
 }
@@ -80,9 +89,6 @@ so_error* net__sys_tcp_socket(bool v6, intptr_t* s) {
 so_error* net__sys_bind(intptr_t s, netip_addr_port addr) {
     struct sockaddr_storage ss;
     socklen_t len = (socklen_t)net__sockaddr_fill(&ss, addr);
-    // Allow binding a port that a recently closed socket still holds.
-    int one = 1;
-    setsockopt((int)s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
     return bind((int)s, (struct sockaddr*)&ss, len) != 0 ? map_errno(errno) : NULL;
 }
 
@@ -139,6 +145,38 @@ so_error* net__sys_recv(intptr_t s, so_byte* buf, so_int len, so_int* n) {
 so_error* net__sys_send(intptr_t s, const so_byte* buf, so_int len, so_int* n) {
     for (;;) {
         ssize_t m = send((int)s, buf, (size_t)len, MSG_NOSIGNAL);
+        if (m >= 0) {
+            *n = (so_int)m;
+            return NULL;
+        }
+        if (would_block(errno)) return &net__err_would_block;
+        if (errno != EINTR) return map_errno(errno);
+    }
+}
+
+so_error* net__sys_recv_from(intptr_t s, so_byte* buf, so_int len, so_int* n, netip_addr_port* addr) {
+    // recvmsg rather than recvfrom, for the MSG_TRUNC flag that reports a
+    // cut datagram.
+    struct sockaddr_storage ss;
+    struct iovec iov = {.iov_base = buf, .iov_len = (size_t)len};
+    for (;;) {
+        struct msghdr msg = {.msg_name = &ss, .msg_namelen = sizeof ss, .msg_iov = &iov, .msg_iovlen = 1};
+        ssize_t m = recvmsg((int)s, &msg, 0);
+        if (m >= 0) {
+            *n = (so_int)m;
+            if (addr != NULL) *addr = net__sockaddr_addr_port(&ss);
+            return (msg.msg_flags & MSG_TRUNC) != 0 ? &net_err_msg_too_long : NULL;
+        }
+        if (would_block(errno)) return &net__err_would_block;
+        if (errno != EINTR) return map_errno(errno);
+    }
+}
+
+so_error* net__sys_send_to(intptr_t s, const so_byte* buf, so_int len, netip_addr_port addr, so_int* n) {
+    struct sockaddr_storage ss;
+    socklen_t sslen = (socklen_t)net__sockaddr_fill(&ss, addr);
+    for (;;) {
+        ssize_t m = sendto((int)s, buf, (size_t)len, MSG_NOSIGNAL, (struct sockaddr*)&ss, sslen);
         if (m >= 0) {
             *n = (so_int)m;
             return NULL;

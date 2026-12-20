@@ -49,10 +49,39 @@ static void example_tcp(testing_t* t) {
     net_tcp_listener_close(&ln);
 }
 
+static void example_udp(testing_t* t) {
+    // Listen on a free loopback port.
+    netip_addr_port laddr = netip_must_parse_addr_port(so_str("127.0.0.1:0"));
+    net_udp_conn server;
+    so_error* err = net_listen_udp(laddr, &server);
+    if (!testing_want_equal(t, err, NULL)) return;
+
+    // Send a datagram to it from a connected socket.
+    net_udp_conn client;
+    err = net_dial_udp(net_udp_conn_local_addr(&server), &client);
+    testing_want_equal(t, err, NULL);
+    so_byte msg[] = {'h', 'i'};
+    net_udp_conn_write(&client, so_make_slice(so_bytes, msg), NULL);
+
+    // Receive it, and reply to the sender.
+    so_byte buf[16];
+    so_int n;
+    netip_addr_port from;
+    net_udp_conn_read_from(&server, so_make_slice(so_bytes, buf), &n, &from);
+    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hi"));
+    net_udp_conn_write_to(&server, (so_bytes){buf, n, n}, from, NULL);
+    net_udp_conn_read(&client, so_make_slice(so_bytes, buf), &n);
+    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hi"));
+
+    net_udp_conn_close(&client);
+    net_udp_conn_close(&server);
+}
+
 static const testing_test tests[] = {
     {"split_host_port", example_split_host_port},
     {"join_host_port", example_join_host_port},
     {"tcp", example_tcp},
+    {"udp", example_udp},
 };
 
 const testing_suite net_examples = {"net_examples", tests, so_countof(tests)};

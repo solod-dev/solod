@@ -9,12 +9,19 @@
 #include "so/net/sys.h"
 
 #include <winsock2.h>
+#include <mstcpip.h>
 #include <ws2tcpip.h>
 
 #include "so/net/sockaddr.h"
 
 // listen_backlog is the queue length of pending connections.
 enum { listen_backlog = 128 };
+
+// SIO_UDP_CONNRESET turns on or off the reporting of ICMP "port
+// unreachable" replies as WSAECONNRESET on UDP sockets.
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
 
 // map_wsa returns the error for the Winsock error code e.
 static so_error* map_wsa(int e) {
@@ -36,6 +43,8 @@ static so_error* map_wsa(int e) {
             return &net_err_unreachable;
         case WSAETIMEDOUT:
             return &net_err_timeout;
+        case WSAEMSGSIZE:
+            return &net_err_msg_too_long;
         default:
             return &net_err_io;
     }
@@ -63,15 +72,27 @@ static BOOL CALLBACK wsa_init(PINIT_ONCE once, PVOID param, PVOID* ctx) {
     return TRUE;
 }
 
-so_error* net__sys_tcp_socket(bool v6, intptr_t* s) {
+// no_connreset keeps an ICMP "port unreachable" reply, caused by an
+// earlier datagram, from failing the next receive on the UDP socket s
+// with WSAECONNRESET, as Go does. Otherwise one unreachable peer breaks
+// a server's reads.
+static so_error* no_connreset(SOCKET s) {
+    BOOL off = FALSE;
+    DWORD n = 0;
+    return WSAIoctl(s, (DWORD)SIO_UDP_CONNRESET, &off, sizeof off, NULL, 0, &n, NULL, NULL) != 0 ? last_err() : NULL;
+}
+
+so_error* net__sys_socket(bool v6, bool udp, intptr_t* s) {
     // Winsock needs starting once per process before the first socket.
     InitOnceExecuteOnce(&wsa_once, wsa_init, NULL, NULL);
     if (wsa_err != 0) return map_wsa(wsa_err);
     // WSA_FLAG_OVERLAPPED, as socket() sets it: without it, wine blocks in
     // send on a full non-blocking socket instead of failing.
-    SOCKET sock = WSASocketW(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
+    SOCKET sock = WSASocketW(v6 ? AF_INET6 : AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, udp ? IPPROTO_UDP : IPPROTO_TCP, NULL, 0,
+                             WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
     if (sock == INVALID_SOCKET) return last_err();
     so_error* err = set_nonblock(sock);
+    if (err == NULL && udp) err = no_connreset(sock);
     if (err != NULL) {
         closesocket(sock);
         return err;
@@ -139,6 +160,32 @@ so_error* net__sys_recv(intptr_t s, so_byte* buf, so_int len, so_int* n) {
 
 so_error* net__sys_send(intptr_t s, const so_byte* buf, so_int len, so_int* n) {
     int m = send((SOCKET)s, (const char*)buf, len < INT_MAX ? (int)len : INT_MAX, 0);
+    if (m == SOCKET_ERROR) return last_err();
+    *n = m;
+    return NULL;
+}
+
+so_error* net__sys_recv_from(intptr_t s, so_byte* buf, so_int len, so_int* n, netip_addr_port* addr) {
+    struct sockaddr_storage ss = {0};
+    int sslen = sizeof ss;
+    int ilen = len < INT_MAX ? (int)len : INT_MAX;
+    int m = recvfrom((SOCKET)s, (char*)buf, ilen, 0, (struct sockaddr*)&ss, &sslen);
+    bool cut = false;
+    if (m == SOCKET_ERROR) {
+        // A cut datagram fills buf and fails with WSAEMSGSIZE.
+        if (WSAGetLastError() != WSAEMSGSIZE) return last_err();
+        m = ilen;
+        cut = true;
+    }
+    *n = m;
+    if (addr != NULL) *addr = net__sockaddr_addr_port(&ss);
+    return cut ? &net_err_msg_too_long : NULL;
+}
+
+so_error* net__sys_send_to(intptr_t s, const so_byte* buf, so_int len, netip_addr_port addr, so_int* n) {
+    struct sockaddr_storage ss;
+    int sslen = net__sockaddr_fill(&ss, addr);
+    int m = sendto((SOCKET)s, (const char*)buf, len < INT_MAX ? (int)len : INT_MAX, 0, (struct sockaddr*)&ss, sslen);
     if (m == SOCKET_ERROR) return last_err();
     *n = m;
     return NULL;
