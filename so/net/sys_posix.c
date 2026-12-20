@@ -11,10 +11,12 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "so/net/sockaddr.h"
@@ -198,6 +200,50 @@ so_error* net__sys_wait(intptr_t s, bool write, int ms) {
     // A signal ends the wait early; the caller waits again.
     if (n == 0 || errno == EINTR) return &net__err_would_block;
     return map_errno(errno);
+}
+
+// add_addr appends the address in ai to addrs, unless addrs is full or
+// already holds it.
+static void add_addr(const struct addrinfo* ai, netip_addrs addrs, so_int* n) {
+    if (*n == addrs.len || (size_t)ai->ai_addrlen > sizeof(struct sockaddr_storage)) return;
+    struct sockaddr_storage ss = {0};
+    memcpy(&ss, ai->ai_addr, (size_t)ai->ai_addrlen);
+    netip_addr ip = net__sockaddr_addr_port(&ss).addr;
+    if (!netip_addr_is_valid(ip)) return;
+    for (so_int i = 0; i < *n; i++) {
+        if (netip_addr_equal(addrs.data[i], ip)) return;
+    }
+    addrs.data[(*n)++] = ip;
+}
+
+so_error* net__sys_lookup_host(netip_addrs addrs, const char* host, so_int* n) {
+    // One socket type, or each address comes once per type.
+    struct addrinfo hints = {.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM};
+    struct addrinfo* res = NULL;
+    int rc = getaddrinfo(host, NULL, &hints, &res);
+    switch (rc) {
+        case 0:
+            break;
+        case EAI_NONAME:
+#if defined(EAI_NODATA) && EAI_NODATA != EAI_NONAME
+        case EAI_NODATA:
+#endif
+            return &net_err_no_such_host;
+        default:
+            return &net_err_io;
+    }
+    for (struct addrinfo* ai = res; ai != NULL; ai = ai->ai_next) add_addr(ai, addrs, n);
+    freeaddrinfo(res);
+    return *n > 0 ? NULL : &net_err_no_such_host;
+}
+
+so_error* net__sys_lookup_port(const char* name, uint16_t* port) {
+    // Not thread-safe: getservbyname returns static storage, and the
+    // reentrant variants differ between systems.
+    struct servent* se = getservbyname(name, NULL);
+    if (se == NULL) return &net_err_invalid_port;
+    *port = ntohs((uint16_t)se->s_port);
+    return NULL;
 }
 
 netip_addr_port net__sys_sockname(intptr_t s) {

@@ -12,6 +12,8 @@
 #include <mstcpip.h>
 #include <ws2tcpip.h>
 
+#include <string.h>
+
 #include "so/net/sockaddr.h"
 
 // listen_backlog is the queue length of pending connections.
@@ -72,6 +74,13 @@ static BOOL CALLBACK wsa_init(PINIT_ONCE once, PVOID param, PVOID* ctx) {
     return TRUE;
 }
 
+// wsa_start starts Winsock, which needs starting once per process before
+// the first socket or lookup.
+static so_error* wsa_start(void) {
+    InitOnceExecuteOnce(&wsa_once, wsa_init, NULL, NULL);
+    return wsa_err != 0 ? map_wsa(wsa_err) : NULL;
+}
+
 // no_connreset keeps an ICMP "port unreachable" reply, caused by an
 // earlier datagram, from failing the next receive on the UDP socket s
 // with WSAECONNRESET, as Go does. Otherwise one unreachable peer breaks
@@ -83,15 +92,14 @@ static so_error* no_connreset(SOCKET s) {
 }
 
 so_error* net__sys_socket(bool v6, bool udp, intptr_t* s) {
-    // Winsock needs starting once per process before the first socket.
-    InitOnceExecuteOnce(&wsa_once, wsa_init, NULL, NULL);
-    if (wsa_err != 0) return map_wsa(wsa_err);
+    so_error* err = wsa_start();
+    if (err != NULL) return err;
     // WSA_FLAG_OVERLAPPED, as socket() sets it: without it, wine blocks in
     // send on a full non-blocking socket instead of failing.
     SOCKET sock = WSASocketW(v6 ? AF_INET6 : AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, udp ? IPPROTO_UDP : IPPROTO_TCP, NULL, 0,
                              WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
     if (sock == INVALID_SOCKET) return last_err();
-    so_error* err = set_nonblock(sock);
+    err = set_nonblock(sock);
     if (err == NULL && udp) err = no_connreset(sock);
     if (err != NULL) {
         closesocket(sock);
@@ -209,6 +217,51 @@ so_error* net__sys_wait(intptr_t s, bool write, int ms) {
     if (n > 0) return NULL;
     if (n == 0) return &net__err_would_block;
     return last_err();
+}
+
+// add_addr appends the address in ai to addrs, unless addrs is full or
+// already holds it.
+static void add_addr(const struct addrinfo* ai, netip_addrs addrs, so_int* n) {
+    if (*n == addrs.len || (size_t)ai->ai_addrlen > sizeof(struct sockaddr_storage)) return;
+    struct sockaddr_storage ss = {0};
+    memcpy(&ss, ai->ai_addr, (size_t)ai->ai_addrlen);
+    netip_addr ip = net__sockaddr_addr_port(&ss).addr;
+    if (!netip_addr_is_valid(ip)) return;
+    for (so_int i = 0; i < *n; i++) {
+        if (netip_addr_equal(addrs.data[i], ip)) return;
+    }
+    addrs.data[(*n)++] = ip;
+}
+
+so_error* net__sys_lookup_host(netip_addrs addrs, const char* host, so_int* n) {
+    so_error* err = wsa_start();
+    if (err != NULL) return err;
+    // One socket type, or each address comes once per type.
+    struct addrinfo hints = {.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM};
+    struct addrinfo* res = NULL;
+    int rc = getaddrinfo(host, NULL, &hints, &res);
+    switch (rc) {
+        case 0:
+            break;
+        case WSAHOST_NOT_FOUND:
+        case WSANO_DATA:
+            return &net_err_no_such_host;
+        default:
+            return &net_err_io;
+    }
+    for (struct addrinfo* ai = res; ai != NULL; ai = ai->ai_next) add_addr(ai, addrs, n);
+    freeaddrinfo(res);
+    return *n > 0 ? NULL : &net_err_no_such_host;
+}
+
+so_error* net__sys_lookup_port(const char* name, uint16_t* port) {
+    so_error* err = wsa_start();
+    if (err != NULL) return err;
+    // Winsock keeps the result in per-thread storage.
+    struct servent* se = getservbyname(name, NULL);
+    if (se == NULL) return &net_err_invalid_port;
+    *port = ntohs((u_short)se->s_port);
+    return NULL;
 }
 
 netip_addr_port net__sys_sockname(intptr_t s) {

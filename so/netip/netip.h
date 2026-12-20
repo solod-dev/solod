@@ -49,6 +49,9 @@ typedef struct netip_addr {
     uint8_t bitlen;
 } netip_addr;
 
+// netip_addrs is a slice of addresses.
+so_define_slice(netip_addrs, netip_addr);
+
 // netip_parse_addr parses s as an IP address in dotted decimal
 // ("192.0.2.1") or IPv6 ("2001:db8::68") form, and stores it in out.
 // On failure, it stores the zero netip_addr and returns netip_err_addr.

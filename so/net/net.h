@@ -74,6 +74,13 @@ extern so_error net_err_timeout;
 // read into, or too long to send.
 extern so_error net_err_msg_too_long;
 
+// net_err_no_such_host reports a host name that does not resolve.
+extern so_error net_err_no_such_host;
+
+// net_err_invalid_port reports a port that is neither a number from 0 to
+// 65535 nor a known service name.
+extern so_error net_err_invalid_port;
+
 // net_err_io reports any other network failure.
 extern so_error net_err_io;
 
@@ -94,6 +101,36 @@ so_error* net_split_host_port(so_string hostport, so_string* host, so_string* po
 // literal IPv6 address does. It writes the result to the start of buf and
 // returns a view of it. buf needs at most host.len+port.len+3 bytes.
 so_string net_join_host_port(so_bytes buf, so_string host, so_string port);
+
+// --- Name resolution ---
+//
+// Lookups use the system resolver, so /etc/hosts and other local sources
+// apply. They block until the resolver answers; deadlines or timeouts
+// do not apply.
+
+// net_lookup_host resolves host, a host name or an IP literal, storing up
+// to addrs.len of its addresses in addrs, in the order the system prefers,
+// and their number in n (unless n is NULL). An IP literal resolves to
+// itself. It returns net_err_no_such_host if host doesn't resolve,
+// including an empty host or one with an IPv6 zone ("fe80::1%eth0"),
+// and net_err_invalid if addrs is empty.
+so_error* net_lookup_host(netip_addrs addrs, so_string host, so_int* n);
+
+// net_lookup_port stores in port the port of service: a decimal number
+// from 0 to 65535, or a name from the services database, such as "http".
+// An empty service means port 0. It returns net_err_invalid_port for
+// anything else.
+//
+// Looking up a name is not thread-safe on POSIX systems, where the
+// services database returns its result in static storage. A number is
+// always safe.
+so_error* net_lookup_port(so_string service, uint16_t* port);
+
+// net_resolve_addr_port resolves a network address of the form
+// "host:port", as described by net_split_host_port, to the first address
+// of host and the port, and stores it in ap. An empty host gives 0.0.0.0,
+// which listens on all IPv4 interfaces.
+so_error* net_resolve_addr_port(so_string address, netip_addr_port* ap);
 
 // --- TCP ---
 
@@ -117,6 +154,12 @@ so_error* net_dial_tcp(netip_addr_port raddr, net_tcp_conn* c);
 // net_err_timeout if the connection takes longer than timeout. A timeout
 // of zero or less means no timeout.
 so_error* net_dial_tcp_timeout(netip_addr_port raddr, time_duration timeout, net_tcp_conn* c);
+
+// net_dial_tcp_host connects to address, of the form "host:port", and
+// stores the connection in c. It tries each address of host in turn, up to
+// 8 of them, until one connects, and returns the first error if none does.
+// A positive timeout bounds all the attempts, but not the lookup of host.
+so_error* net_dial_tcp_host(so_string address, time_duration timeout, net_tcp_conn* c);
 
 // net_tcp_conn_read reads up to p.len bytes from c into p. It stores the
 // number of bytes read in n (if not NULL) and returns any error

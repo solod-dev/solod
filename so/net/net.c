@@ -21,6 +21,8 @@ so_error net_err_broken_pipe = errors_new("net: broken pipe");
 so_error net_err_unreachable = errors_new("net: network or host is unreachable");
 so_error net_err_timeout = errors_new("net: i/o timeout");
 so_error net_err_msg_too_long = errors_new("net: message too long");
+so_error net_err_no_such_host = errors_new("net: no such host");
+so_error net_err_invalid_port = errors_new("net: invalid port");
 so_error net_err_io = errors_new("net: i/o error");
 so_error net__err_would_block = errors_new("net: operation would block");
 

@@ -63,6 +63,15 @@ so_error* net__sys_close(intptr_t s);
 // time is up.
 so_error* net__sys_wait(intptr_t s, bool write, int ms);
 
+// net__sys_lookup_host resolves host, a NUL-terminated host name, as
+// net_lookup_host does.
+so_error* net__sys_lookup_host(netip_addrs addrs, const char* host, so_int* n);
+
+// net__sys_lookup_port looks up the NUL-terminated service name in the
+// services database, for any protocol. It returns net_err_invalid_port if
+// the name is unknown.
+so_error* net__sys_lookup_port(const char* name, uint16_t* port);
+
 // net__sys_sockname returns the local address of s, or the zero value on
 // failure.
 netip_addr_port net__sys_sockname(intptr_t s);
