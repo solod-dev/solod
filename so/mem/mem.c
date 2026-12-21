@@ -77,6 +77,77 @@ void mem_arena_rewind(mem_arena* arena, so_int mark) {
     arena->offset = mark;
 }
 
+// --- Tracker ---
+
+// A target with a lock-free 64-bit atomic gets atomic counters.
+// Every other target gets plain ones, which are not thread-safe.
+#if __GCC_ATOMIC_LLONG_LOCK_FREE == 2
+#define counter_load(c) __atomic_load_n((c), __ATOMIC_RELAXED)
+#define counter_add(c, d) ((void)__atomic_add_fetch((c), (d), __ATOMIC_RELAXED))
+#define counter_sub(c, d) ((void)__atomic_sub_fetch((c), (d), __ATOMIC_RELAXED))
+#else
+#define counter_load(c) (*(c))
+#define counter_add(c, d) ((void)(*(c) += (d)))
+#define counter_sub(c, d) ((void)(*(c) -= (d)))
+#endif
+
+static void* tracker_alloc(void* self, so_int size, so_int align) {
+    mem_tracker* t = self;
+    void* p = t->a->alloc(t->a->self, size, align);
+    if (p == NULL) return NULL;
+    counter_add(&t->alloc, (uint64_t)size);
+    counter_add(&t->total_alloc, (uint64_t)size);
+    counter_add(&t->mallocs, 1);
+    return p;
+}
+
+static void* tracker_realloc(void* self, void* ptr, so_int old_size, so_int new_size, so_int align) {
+    mem_tracker* t = self;
+    void* p = t->a->realloc(t->a->self, ptr, old_size, new_size, align);
+    if (p == NULL) return NULL;
+    if (new_size > old_size) {
+        counter_add(&t->alloc, (uint64_t)(new_size - old_size));
+        counter_add(&t->total_alloc, (uint64_t)(new_size - old_size));
+    } else {
+        counter_sub(&t->alloc, (uint64_t)(old_size - new_size));
+    }
+    counter_add(&t->mallocs, 1);
+    counter_add(&t->frees, 1);
+    return p;
+}
+
+static void tracker_free(void* self, void* ptr, so_int size, so_int align) {
+    mem_tracker* t = self;
+    // Freeing NULL does not change the statistics.
+    if (ptr == NULL) return;
+    t->a->free(t->a->self, ptr, size, align);
+    counter_sub(&t->alloc, (uint64_t)size);
+    counter_add(&t->frees, 1);
+}
+
+mem_tracker mem_new_tracker(mem_allocator* a) {
+    so_assert(a != NULL, "mem_new_tracker: null allocator");
+    return (mem_tracker){.a = a};
+}
+
+mem_allocator mem_tracker_as_allocator(mem_tracker* tracker) {
+    return (mem_allocator){
+        .self = tracker,
+        .alloc = tracker_alloc,
+        .realloc = tracker_realloc,
+        .free = tracker_free,
+    };
+}
+
+mem_stats mem_tracker_stats(mem_tracker* tracker) {
+    return (mem_stats){
+        .alloc = counter_load(&tracker->alloc),
+        .total_alloc = counter_load(&tracker->total_alloc),
+        .mallocs = counter_load(&tracker->mallocs),
+        .frees = counter_load(&tracker->frees),
+    };
+}
+
 // --- mem_system allocator ---
 
 #if __STDC_HOSTED__

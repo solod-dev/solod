@@ -332,6 +332,151 @@ static void test_grow_sequence(testing_t* t) {
     mem_delete_slice(a, b);
 }
 
+// --- Tracker ---
+
+static void test_tracker_alloc(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    void* p1 = mem_alloc(&a, 16, 8);
+    void* p2 = mem_alloc(&a, 32, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 48);
+    testing_want_equal(t, s.total_alloc, 48);
+    testing_want_equal(t, s.mallocs, 2);
+    testing_want_equal(t, s.frees, 0);
+    mem_free(&a, p1, 16, 8);
+    mem_free(&a, p2, 32, 8);
+}
+
+static void test_tracker_alloc_error(testing_t* t) {
+    so_byte buf[16];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator aa = mem_arena_as_allocator(&arena);
+    mem_tracker tr = mem_new_tracker(&aa);
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    // A failed allocation does not change the statistics.
+    testing_want_true(t, a.alloc(a.self, 32, 8) == NULL);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 0);
+    testing_want_equal(t, s.total_alloc, 0);
+    testing_want_equal(t, s.mallocs, 0);
+}
+
+static void test_tracker_realloc_grow(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    void* p = mem_alloc(&a, 16, 8);
+    p = mem_realloc(&a, p, 16, 32, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 32);
+    testing_want_equal(t, s.total_alloc, 32);
+    testing_want_equal(t, s.mallocs, 2);
+    testing_want_equal(t, s.frees, 1);
+    mem_free(&a, p, 32, 8);
+}
+
+static void test_tracker_realloc_shrink(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    void* p = mem_alloc(&a, 32, 8);
+    p = mem_realloc(&a, p, 32, 16, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 16);
+    testing_want_equal(t, s.total_alloc, 32);  // no increase
+    testing_want_equal(t, s.mallocs, 2);
+    testing_want_equal(t, s.frees, 1);
+    mem_free(&a, p, 16, 8);
+}
+
+static void test_tracker_realloc_same_size(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    void* p = mem_alloc(&a, 16, 8);
+    p = mem_realloc(&a, p, 16, 16, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 16);
+    testing_want_equal(t, s.total_alloc, 16);
+    mem_free(&a, p, 16, 8);
+}
+
+static void test_tracker_realloc_error(testing_t* t) {
+    so_byte buf[32];
+    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_allocator aa = mem_arena_as_allocator(&arena);
+    mem_tracker tr = mem_new_tracker(&aa);
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    void* p = mem_alloc(&a, 16, 8);
+    // A failed reallocation does not change the statistics.
+    testing_want_true(t, a.realloc(a.self, p, 16, 64, 8) == NULL);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 16);
+    testing_want_equal(t, s.total_alloc, 16);
+    testing_want_equal(t, s.mallocs, 1);
+    testing_want_equal(t, s.frees, 0);
+}
+
+static void test_tracker_free(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    void* p = mem_alloc(&a, 16, 8);
+    mem_free(&a, p, 16, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 0);
+    testing_want_equal(t, s.total_alloc, 16);
+    testing_want_equal(t, s.mallocs, 1);
+    testing_want_equal(t, s.frees, 1);
+}
+
+static void test_tracker_free_null(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+    // Freeing NULL through the raw interface does not change the
+    // statistics. Without this check the byte count wraps around.
+    a.free(a.self, NULL, 16, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 0);
+    testing_want_equal(t, s.frees, 0);
+}
+
+static void test_tracker_lifecycle(testing_t* t) {
+    mem_tracker tr = mem_new_tracker(testing_allocator(t));
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+
+    // Alloc 16 bytes, then 32 bytes.
+    void* p1 = mem_alloc(&a, 16, 8);
+    void* p2 = mem_alloc(&a, 32, 8);
+    mem_stats s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 48);
+    testing_want_equal(t, s.total_alloc, 48);
+    testing_want_equal(t, s.mallocs, 2);
+    testing_want_equal(t, s.frees, 0);
+
+    // Grow p1: 16 -> 64.
+    p1 = mem_realloc(&a, p1, 16, 64, 8);
+    s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 96);
+    testing_want_equal(t, s.total_alloc, 96);
+    testing_want_equal(t, s.mallocs, 3);
+    testing_want_equal(t, s.frees, 1);
+
+    // Shrink p2: 32 -> 8.
+    p2 = mem_realloc(&a, p2, 32, 8, 8);
+    s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 72);
+    testing_want_equal(t, s.total_alloc, 96);
+    testing_want_equal(t, s.mallocs, 4);
+    testing_want_equal(t, s.frees, 2);
+
+    // Free both.
+    mem_free(&a, p1, 64, 8);
+    mem_free(&a, p2, 8, 8);
+    s = mem_tracker_stats(&tr);
+    testing_want_equal(t, s.alloc, 0);
+    testing_want_equal(t, s.total_alloc, 96);
+    testing_want_equal(t, s.mallocs, 4);
+    testing_want_equal(t, s.frees, 4);
+}
+
 static const testing_test tests[] = {
     {"grow_cap", test_grow_cap},
     {"grow_cap_overflow", test_grow_cap_overflow},
@@ -353,6 +498,15 @@ static const testing_test tests[] = {
     {"arena_reset", test_arena_reset},
     {"arena_rewind", test_arena_rewind},
     {"arena_grow_slice", test_arena_grow_slice},
+    {"tracker_alloc", test_tracker_alloc},
+    {"tracker_alloc_error", test_tracker_alloc_error},
+    {"tracker_realloc_grow", test_tracker_realloc_grow},
+    {"tracker_realloc_shrink", test_tracker_realloc_shrink},
+    {"tracker_realloc_same_size", test_tracker_realloc_same_size},
+    {"tracker_realloc_error", test_tracker_realloc_error},
+    {"tracker_free", test_tracker_free},
+    {"tracker_free_null", test_tracker_free_null},
+    {"tracker_lifecycle", test_tracker_lifecycle},
 };
 
 const testing_suite mem_tests = {"mem", tests, so_countof(tests)};

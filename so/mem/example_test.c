@@ -122,11 +122,33 @@ static void example_arena(testing_t* t) {
     testing_want_equal(t, mem_arena_mark(&arena), 0);
 }
 
+static void example_tracker(testing_t* t) {
+    // A tracker wraps another allocator and counts allocations.
+    mem_tracker tr = mem_new_tracker(&mem_system);
+    mem_allocator a = mem_tracker_as_allocator(&tr);
+
+    so_bytes s = mem_make_slice(&a, so_bytes, 0, 8);
+    s = mem_grow_slice(&a, s, 100);
+    mem_stats st = mem_tracker_stats(&tr);
+    testing_want_equal(t, st.mallocs, 2);  // a realloc counts as a malloc and a free
+    testing_want_equal(t, st.frees, 1);
+    testing_want_equal(t, st.alloc, (uint64_t)s.cap);
+
+    // After freeing, no bytes are live, but the totals remain.
+    mem_delete_slice(&a, s);
+    st = mem_tracker_stats(&tr);
+    testing_want_equal(t, st.alloc, 0);
+    testing_want_equal(t, st.mallocs - st.frees, 0);
+    // 8 bytes at first, then cap - 8 more when the slice grew.
+    testing_want_equal(t, st.total_alloc, (uint64_t)s.cap);
+}
+
 static const testing_test tests[] = {
     {"values", example_values},
     {"slices", example_slices},
     {"allocator", example_allocator},
     {"arena", example_arena},
+    {"tracker", example_tracker},
 };
 
 const testing_suite mem_examples = {"mem_examples", tests, so_countof(tests)};

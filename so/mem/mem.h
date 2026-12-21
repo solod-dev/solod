@@ -69,6 +69,46 @@ so_int mem_arena_mark(mem_arena* arena);
 // a position at or before the current one.
 void mem_arena_rewind(mem_arena* arena, so_int mark);
 
+// --- Tracker ---
+
+// mem_stats records statistics about an allocator.
+// The number of live blocks is mallocs - frees.
+typedef struct mem_stats {
+    uint64_t alloc;        // bytes of allocated blocks
+    uint64_t total_alloc;  // cumulative bytes allocated; does not decrease on free
+    uint64_t mallocs;      // cumulative count of blocks allocated
+    uint64_t frees;        // cumulative count of blocks freed
+} mem_stats;
+
+// mem_tracker is an allocator that wraps another allocator and tracks all
+// allocations and frees made through it. A realloc counts as one malloc
+// and one free. Failed allocations do not change the statistics.
+//
+// mem_tracker is thread-safe as long as the wrapped allocator is thread-safe
+// and the target has a lock-free 64-bit atomic. On a target without one,
+// the statistics may be inaccurate if the tracker is shared across threads.
+typedef struct mem_tracker {
+    mem_allocator* a;
+    // Counters, updated atomically. Read them with mem_tracker_stats.
+    _Alignas(8) uint64_t alloc;
+    uint64_t total_alloc;
+    uint64_t mallocs;
+    uint64_t frees;
+} mem_tracker;
+
+// mem_new_tracker returns a tracker that allocates from a.
+mem_tracker mem_new_tracker(mem_allocator* a);
+
+// mem_tracker_as_allocator returns an allocator that allocates through tracker.
+mem_allocator mem_tracker_as_allocator(mem_tracker* tracker);
+
+// mem_tracker_stats returns a snapshot of the tracker's statistics. Each
+// counter is read independently: when the tracker is used concurrently,
+// the counters may not match up with each other.
+mem_stats mem_tracker_stats(mem_tracker* tracker);
+
+// --- Helpers ---
+
 // mem_alloc allocates size bytes of zeroed memory with the given alignment.
 // It panics when out of memory.
 void* mem_alloc(mem_allocator* a, so_int size, so_int align);
