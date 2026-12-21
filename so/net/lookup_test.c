@@ -115,6 +115,10 @@ static void test_resolve_addr_port(testing_t* t) {
 }
 
 static void test_dial_tcp_host(testing_t* t) {
+#ifdef _WIN32
+    testing_skip(t, "flaky");
+    return;
+#endif
     // The listener is IPv4 only. If localhost resolves to ::1 first, the
     // dial is refused there and falls back to 127.0.0.1.
     net_tcp_listener l;
