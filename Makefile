@@ -1,11 +1,13 @@
 # Usage: make test [mode=default|fast|gcc|bare|i386|riscv64|windows] [run=Filter] [v=1]
+#        make bench [run=Filter] [n=Iterations]
 #        make dist [version=X.Y.Z] | vectors | fmt
 
 mode ?= default
 heap ?= 4194304
 
-SRC := $(filter-out %_test.c,$(wildcard so/*/*.c))
+SRC := $(filter-out %_test.c %_bench.c,$(wildcard so/*/*.c))
 TESTS := $(wildcard so/*/*_test.c) so/main_test.c
+BENCHES := $(wildcard so/*/*_bench.c) so/main_bench.c
 OUT := build/$(mode)
 
 CFLAGS_CORE := -O2 -g -std=gnu11 -Wall -Wextra -Wshadow -Wconversion -Wmissing-prototypes -Werror -Wno-unused-parameter -I.
@@ -54,7 +56,7 @@ else
   $(error unknown mode: $(mode))
 endif
 
-.PHONY: test build vectors fmt dist clean
+.PHONY: test build bench vectors fmt dist clean
 
 test: build
 	$(RUN)
@@ -62,6 +64,12 @@ test: build
 build:
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS)
+
+# bench builds natively without sanitizers or asserts, like mode=fast.
+bench:
+	@mkdir -p build/bench
+	clang $(CFLAGS_CORE) -DSO_NO_ASSERT -o build/bench/bench $(SRC) $(BENCHES)
+	build/bench/bench $(if $(n),-n $(n)) $(run)
 
 vectors: GO_FILEPATH_TEST = $(shell go env GOROOT)/src/path/filepath/path_test.go
 vectors:
@@ -98,11 +106,11 @@ fmt:
 	clang-format -i $(wildcard so/*.c so/*/*.[ch] so/*/*/*.[ch])
 
 # dist packs the library sources and generated tables
-# (without tests, test data, or test harnesses)
+# (without tests, benchmarks, test data, or test harnesses)
 # into build/solod-$(version).tar.gz.
 version ?= dev
 DIST := solod-$(version)
-DIST_FILES := $(filter-out %_test.c,$(wildcard so/*/*.[ch] so/*/*.inc)) LICENSE README.md
+DIST_FILES := $(filter-out %_test.c %_bench.c,$(wildcard so/*/*.[ch] so/*/*.inc)) LICENSE README.md
 
 dist:
 	rm -rf build/$(DIST) build/$(DIST).tar.gz

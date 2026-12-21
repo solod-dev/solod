@@ -1,4 +1,5 @@
 #include "so/testing/testing.h"
+#include "so/testing/match.h"
 
 // log_size is the size of the per-test log buffer. A longer log is truncated.
 #define log_size 8192
@@ -283,8 +284,7 @@ typedef struct {
     const char* filter;
 } options;
 
-// matches reports whether the full name suite.name starts with filter.
-static bool matches(const char* suite, const char* name, const char* filter) {
+bool testing__matches(const char* suite, const char* name, const char* filter) {
     if (filter == NULL) return true;
     const char* f = filter;
     for (const char* s = suite; *s != '\0'; s++, f++) {
@@ -351,7 +351,7 @@ static bool run_suite(testing_t* t, const testing_suite* suite, options opts) {
     so_int ran = 0, failed = 0;
     for (so_int i = 0; i < suite->len; i++) {
         const testing_test* test = &suite->tests[i];
-        if (!matches(suite->name, test->name, opts.filter)) continue;
+        if (!testing__matches(suite->name, test->name, opts.filter)) continue;
         ran++;
         if (!run_test(t, suite->name, test, opts)) failed++;
     }
