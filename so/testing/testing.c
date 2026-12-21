@@ -15,10 +15,9 @@ struct testing_t {
     so_int log_len;
     bool log_truncated;
 
-    // Leak tracking.
+    // Leak tracking: tests allocate through alloc, which counts in tracker.
+    mem_tracker tracker;
     mem_allocator alloc;
-    so_int live_blocks;
-    so_int live_bytes;
 
 #if __STDC_HOSTED__
     jmp_buf* panic_jump;
@@ -273,32 +272,6 @@ bool testing__want_panicked(testing_t* t, bool panicked, const char* expr, const
 
 // --- Leak tracking ---
 
-static void* track_alloc(void* self, so_int size, so_int align) {
-    testing_t* t = self;
-    void* p = mem_system.alloc(mem_system.self, size, align);
-    if (p != NULL) {
-        t->live_blocks++;
-        t->live_bytes += size;
-    }
-    return p;
-}
-
-static void* track_realloc(void* self, void* ptr, so_int old_size, so_int new_size, so_int align) {
-    testing_t* t = self;
-    void* p = mem_system.realloc(mem_system.self, ptr, old_size, new_size, align);
-    if (p != NULL) {
-        t->live_bytes += new_size - old_size;
-    }
-    return p;
-}
-
-static void track_free(void* self, void* ptr, so_int size, so_int align) {
-    testing_t* t = self;
-    mem_system.free(mem_system.self, ptr, size, align);
-    t->live_blocks--;
-    t->live_bytes -= size;
-}
-
 mem_allocator* testing_allocator(testing_t* t) {
     return &t->alloc;
 }
@@ -334,26 +307,27 @@ static bool run_test(testing_t* t, const char* suite, const testing_test* test, 
         .name = test->name,
         .row = -1,
     };
-    t->alloc = (mem_allocator){
-        .self = t,
-        .alloc = track_alloc,
-        .realloc = track_realloc,
-        .free = track_free,
-    };
+    t->tracker = mem_new_tracker(&mem_system);
+    t->alloc = mem_tracker_as_allocator(&t->tracker);
 #if __STDC_HOSTED__
     current = t;
 #endif
 
     test->fn(t);
 
-    if (t->live_blocks != 0 || t->live_bytes != 0) {
+    // Cast to signed: a free with the wrong size makes the counters wrap,
+    // and "-16 bytes" is more helpful than a huge number.
+    mem_stats stats = mem_tracker_stats(&t->tracker);
+    long long live_blocks = (long long)(stats.mallocs - stats.frees);
+    long long live_bytes = (long long)stats.alloc;
+    if (live_blocks != 0 || live_bytes != 0) {
         t->row = -1;
         t->failed = true;
         log_line(t, NULL, 0);
         log_str(t, "leaked ");
-        log_int(t, t->live_bytes);
+        log_int(t, live_bytes);
         log_str(t, " bytes in ");
-        log_int(t, t->live_blocks);
+        log_int(t, live_blocks);
         log_str(t, " blocks\n");
     }
 

@@ -83,7 +83,7 @@ void testing_skip(testing_t* t, const char* msg);
 // "file:line: row i: got ..., want ...".
 void testing_row(testing_t* t, so_int i);
 
-// testing_allocator returns an allocator that report leaks. After the test
+// testing_allocator returns an allocator that reports leaks. After the test
 // returns, the runner fails it if any allocation was not freed.
 mem_allocator* testing_allocator(testing_t* t);
 
