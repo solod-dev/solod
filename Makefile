@@ -1,5 +1,6 @@
 # Usage: make test [mode=default|fast|gcc|bare|i386|riscv64|windows] [run=Filter] [v=1]
-#        make bench [run=Filter] [n=Iterations]
+#        make bench [run=Filter] [n=Iterations]  (make bench > doc/benchmarks.txt
+#                                                  to update the baseline)
 #        make dist [version=X.Y.Z] | vectors | fmt
 
 mode ?= default
@@ -65,11 +66,21 @@ build:
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS)
 
-# bench builds natively without sanitizers or asserts, like mode=fast.
+# bench builds natively without sanitizers or asserts, like mode=fast, and
+# with LTO so calls between packages can be inlined. It prints the setup
+# before the results, so that saved output records what it was measured on.
+BENCH_CFLAGS := $(CFLAGS_CORE) -flto -DSO_NO_ASSERT
+BENCH_CPU := $(shell sysctl -n machdep.cpu.brand_string 2>/dev/null || \
+	sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo 2>/dev/null | head -1)
+
 bench:
 	@mkdir -p build/bench
-	clang $(CFLAGS_CORE) -DSO_NO_ASSERT -o build/bench/bench $(SRC) $(BENCHES)
-	build/bench/bench $(if $(n),-n $(n)) $(run)
+	@clang $(BENCH_CFLAGS) -o build/bench/bench $(SRC) $(BENCHES)
+	@echo "cc: $$(clang --version | head -1)"
+	@echo "cflags: $(BENCH_CFLAGS)"
+	@echo "alloc: system malloc"
+	@echo "cpu: $(BENCH_CPU)"
+	@build/bench/bench $(if $(n),-n $(n)) $(run)
 
 vectors: GO_FILEPATH_TEST = $(shell go env GOROOT)/src/path/filepath/path_test.go
 vectors:

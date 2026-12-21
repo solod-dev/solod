@@ -180,18 +180,18 @@ so_string testing_benchmark_result_string(so_bytes buf, testing_benchmark_result
 
     double ns = r.n > 0 ? (double)r.t / (double)r.n : 0;
     if (ns != 0) {
-        n += fmt_sprintf(so_slice(buf, n, n), "  ").len;
+        n += fmt_sprintf(so_slice(buf, n, n), "\t").len;
         n += format_ns_per_op(so_slice(buf, n, n), ns).len;
     }
 
     if (r.bytes > 0 && r.t > 0 && r.n > 0) {
         double mbs = ((double)r.bytes * (double)r.n / 1e6) / ((double)r.t / 1e9);
-        n += fmt_sprintf(so_slice(buf, n, n), "  %7.2f MB/s", fmt_float(mbs)).len;
+        n += fmt_sprintf(so_slice(buf, n, n), "\t%7.2f MB/s", fmt_float(mbs)).len;
     }
 
     int64_t bytes_per_op = r.n > 0 ? (int64_t)(r.mem_bytes / (uint64_t)r.n) : 0;
     int64_t allocs_per_op = r.n > 0 ? (int64_t)(r.mem_allocs / (uint64_t)r.n) : 0;
-    n += fmt_sprintf(so_slice(buf, n, n), "  %8d B/op  %8d allocs/op", fmt_int(bytes_per_op),
+    n += fmt_sprintf(so_slice(buf, n, n), "\t%8d B/op\t%8d allocs/op", fmt_int(bytes_per_op),
                      fmt_int(allocs_per_op))
              .len;
     return (so_string){buf.data, n};
@@ -260,7 +260,7 @@ static bool run_suite(const testing_bench_suite* suite, options opts, so_int wid
         }
         so_byte res_buf[128];
         so_string res = testing_benchmark_result_string(so_make_slice(so_bytes, res_buf), result_of(&b));
-        fmt_printf("%-*s  %s\n", fmt_int(width), fmt_str(name), fmt_str(res));
+        fmt_printf("%-*s\t%s\n", fmt_int(width), fmt_str(name), fmt_str(res));
     }
     if (ran == 0) return true;
 

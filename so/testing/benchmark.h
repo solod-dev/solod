@@ -109,8 +109,8 @@ typedef struct testing_benchmark_result {
     uint64_t mem_bytes;   // total bytes allocated
 } testing_benchmark_result;
 
-// testing_benchmark_result_string formats r into buf as a line of the
-// benchmark format, without the name and the newline:
+// testing_benchmark_result_string formats r into buf as a tab-separated line
+// of the benchmark format, without the name and the newline:
 //
 //	  1000000        1234 ns/op    12.34 MB/s        16 B/op         1 allocs/op
 //

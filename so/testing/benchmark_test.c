@@ -102,15 +102,15 @@ static void test_result_string(testing_t* t) {
     } tests[] = {
         {
             {.n = 1000, .t = 1234000, .mem_allocs = 1000, .mem_bytes = 16000},
-            "    1000        1234 ns/op        16 B/op         1 allocs/op",
+            "    1000\t      1234 ns/op\t      16 B/op\t       1 allocs/op",
         },
         {
             {.n = 1000, .t = 12500, .bytes = 16},
-            "    1000          12.50 ns/op  1280.00 MB/s         0 B/op         0 allocs/op",
+            "    1000\t        12.50 ns/op\t1280.00 MB/s\t       0 B/op\t       0 allocs/op",
         },
         {
             {0},
-            "       0         0 B/op         0 allocs/op",
+            "       0\t       0 B/op\t       0 allocs/op",
         },
     };
     for (so_int i = 0; i < so_countof(tests); i++) {

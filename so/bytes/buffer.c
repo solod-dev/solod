@@ -121,9 +121,8 @@ void bytes_buffer_write_rune(bytes_buffer* b, so_rune r) {
         bytes_buffer_write_byte(b, (so_byte)r);
         return;
     }
-    so_byte enc[utf8_utf_max];
-    so_int n = utf8_encode_rune(so_make_slice(so_bytes, enc), r);
-    bytes_buffer_write_string(b, (so_string){enc, n});
+    grow(b, utf8_utf_max);
+    b->buf = utf8_append_rune(b->buf, r);
 }
 
 so_error* bytes_buffer_read(bytes_buffer* b, so_bytes p, so_int* n) {
