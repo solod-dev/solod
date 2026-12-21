@@ -94,9 +94,11 @@ void testing_b_reset_timer(testing_b* b);
 // iteration. If it is called, the benchmark reports MB/s.
 void testing_b_set_bytes(testing_b* b, int64_t n);
 
-// testing_keep prevents the optimizer from deleting the computation of the
-// value at p, which would otherwise be unused. It emits no instructions.
-#define testing_keep(p) __asm__ volatile("" : : "r,m"(*(p)) : "memory")
+// testing_keep makes the optimizer treat the value at p as used and as
+// possibly changed, but emits no instructions. Call it on a result to keep
+// its computation from being deleted, or on a constant input to keep the
+// measured work from being folded or hoisted out of the loop.
+#define testing_keep(p) __asm__ volatile("" : "+r,m"(*(p)) : : "memory")
 
 // --- Results ---
 
