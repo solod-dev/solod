@@ -116,6 +116,23 @@ static void test_write_string(testing_t* t) {
     testing_want_equal(t, cw.last.len, 2);
 }
 
+static void test_discard(testing_t* t) {
+    so_byte buf[] = {'a', 'b', 'c'};
+    so_int n = -1;
+    testing_want_equal(t, io_writer_write(io_discard, so_make_slice(so_bytes, buf), &n), NULL);
+    testing_want_equal(t, n, 3);
+    testing_want_equal(t, io_writer_write(io_discard, (so_bytes){0}, &n), NULL);
+    testing_want_equal(t, n, 0);
+    testing_want_equal(t, io_write_string(io_discard, so_str("hello"), &n), NULL);
+    testing_want_equal(t, n, 5);
+    testing_want_equal(t, io_write_string(io_discard, so_str("hello"), NULL), NULL);
+
+    chunk_reader r = {.s = so_str("hello, world."), .k = 5};
+    int64_t copied = -1;
+    testing_want_equal(t, io_copy(io_discard, chunk_reader_as_reader(&r), &copied), NULL);
+    testing_want_equal(t, copied, 13);
+}
+
 static void test_copy(testing_t* t) {
     // The default buffer.
     chunk_reader dr = {.s = so_str("hello, world."), .k = 5};
@@ -260,6 +277,7 @@ static void test_read_full_errors(testing_t* t) {
 static const testing_test tests[] = {
     {"reader_read", test_reader_read},
     {"write_string", test_write_string},
+    {"discard", test_discard},
     {"copy", test_copy},
     {"copy_edges", test_copy_edges},
     {"copy_write_errors", test_copy_write_errors},

@@ -30,6 +30,14 @@ so_error* io_write_string(io_writer w, so_string s, so_int* n) {
     return io_writer_write(w, p, n);
 }
 
+static so_error* discard_write(void* self, so_bytes p, so_int* n) {
+    (void)self;
+    *n = p.len;
+    return NULL;
+}
+
+const io_writer io_discard = {.self = NULL, .write = discard_write};
+
 so_error* io_copy(io_writer dst, io_reader src, int64_t* n) {
     so_byte buf[io_default_buf_size];
     return io_copy_buffer(dst, src, so_make_slice(so_bytes, buf), n);

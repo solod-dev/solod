@@ -87,6 +87,10 @@ so_error* io_writer_write(io_writer w, so_bytes p, so_int* n);
 // slice of bytes. w's write method is called exactly once. n may be NULL.
 so_error* io_write_string(io_writer w, so_string s, so_int* n);
 
+// io_discard is an io_writer on which all write calls succeed
+// without doing anything.
+extern const io_writer io_discard;
+
 // io_copy copies from src to dst until either io_eof is reached on src or
 // an error occurs. It stores the number of bytes copied in n (if not NULL)
 // and returns the first error encountered while copying, if any.
