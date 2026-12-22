@@ -38,6 +38,10 @@ There is also a `so_define_slice` macro for creating custom slice types:
 
 ```c
 so_define_slice(i32s, int32_t);
+
+int32_t arr[16];
+i32s nums1 = so_make_slice(i32s, arr);  // len = cap = 16
+i32s nums2 = {arr, 0, so_countof(arr)}; // len = 0, cap = 16
 ```
 
 The library does not distinguish between nil and empty slices. To check if a slice is empty, callers use `len == 0`, not `data` or `cap`.
