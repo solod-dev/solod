@@ -4,107 +4,114 @@ alloc: system malloc
 cpu: Apple M1
 os: darwin
 arch: arm64
-binary.be_uint64            	 4080272	       257.5 ns/op	15909.25 MB/s	       0 B/op	       0 allocs/op
-binary.be_put_uint64        	 7081232	       169.5 ns/op	24161.69 MB/s	       0 B/op	       0 allocs/op
-binary.be_append_uint64     	17912318	        67.27 ns/op	60886.01 MB/s	       0 B/op	       0 allocs/op
-binary.le_uint64            	25919046	        46.43 ns/op	88211.74 MB/s	       0 B/op	       0 allocs/op
-binary.le_put_uint64        	 7063268	       169.5 ns/op	24170.00 MB/s	       0 B/op	       0 allocs/op
-binary.le_append_uint64     	17953321	        67.13 ns/op	61016.27 MB/s	       0 B/op	       0 allocs/op
+binary.be_uint64            	 4217643	       254.8 ns/op	16074.73 MB/s	       0 B/op	       0 allocs/op
+binary.be_put_uint64        	 7086166	       171.2 ns/op	23928.60 MB/s	       0 B/op	       0 allocs/op
+binary.be_append_uint64     	16954659	        67.78 ns/op	60426.90 MB/s	       0 B/op	       0 allocs/op
+binary.le_uint64            	25893319	        46.45 ns/op	88178.25 MB/s	       0 B/op	       0 allocs/op
+binary.le_put_uint64        	 7084660	       172.1 ns/op	23803.28 MB/s	       0 B/op	       0 allocs/op
+binary.le_append_uint64     	17862192	        67.27 ns/op	60890.20 MB/s	       0 B/op	       0 allocs/op
 ok   binary (6 benchmarks)
-bufio.reader_unbuf          	 2508958	       461.2 ns/op	   16384 B/op	       1 allocs/op
-bufio.writer_unbuf          	 1282236	       936.4 ns/op	   32768 B/op	       7 allocs/op
-bufio.scanner               	10397262	       115.5 ns/op	    4096 B/op	       1 allocs/op
+bufio.reader_unbuf          	 2514820	       488.0 ns/op	   16384 B/op	       1 allocs/op
+bufio.writer_unbuf          	 1000000	      1006 ns/op	   32768 B/op	       7 allocs/op
+bufio.scanner               	10511746	       115.6 ns/op	    4096 B/op	       1 allocs/op
 ok   bufio (3 benchmarks)
-bytes.write_byte            	  138667	      8639 ns/op	 474.14 MB/s	       0 B/op	       0 allocs/op
-bytes.write_rune            	  124858	      9666 ns/op	1271.27 MB/s	       0 B/op	       0 allocs/op
-bytes.write_block           	  241566	      4845 ns/op	  131072 B/op	       8 allocs/op
+bytes.write_byte            	  138873	      8674 ns/op	 472.21 MB/s	       0 B/op	       0 allocs/op
+bytes.write_rune            	  123126	      9703 ns/op	1266.36 MB/s	       0 B/op	       0 allocs/op
+bytes.write_block           	  232490	      4609 ns/op	  131072 B/op	       8 allocs/op
 ok   bytes (3 benchmarks)
-crand.read_32               	 5783187	       207.6 ns/op	 154.14 MB/s	       0 B/op	       0 allocs/op
-crand.read_4k               	 1000000	      1171 ns/op	3496.39 MB/s	       0 B/op	       0 allocs/op
-crand.text                  	 5657281	       211.9 ns/op	       0 B/op	       0 allocs/op
+crand.read_32               	 5758626	       213.2 ns/op	 150.12 MB/s	       0 B/op	       0 allocs/op
+crand.read_4k               	  931965	      1189 ns/op	3443.78 MB/s	       0 B/op	       0 allocs/op
+crand.text                  	 5644296	       212.8 ns/op	       0 B/op	       0 allocs/op
 ok   crand (3 benchmarks)
-hex.encode                  	  592738	      2016 ns/op	2031.85 MB/s	       0 B/op	       0 allocs/op
-hex.decode                  	 1000000	      1129 ns/op	3627.51 MB/s	       0 B/op	       0 allocs/op
-hex.encode_to_string        	  561193	      2140 ns/op	1913.86 MB/s	    8192 B/op	       1 allocs/op
-hex.decode_string           	  476095	      2555 ns/op	1602.97 MB/s	    2048 B/op	       1 allocs/op
+fmt.sprintf_string          	40205044	        29.93 ns/op	       0 B/op	       0 allocs/op
+fmt.sprintf_int             	30911104	        38.88 ns/op	       0 B/op	       0 allocs/op
+fmt.sprintf_float           	17297546	        71.66 ns/op	       0 B/op	       0 allocs/op
+fmt.sprintf_many            	 4851267	       249.7 ns/op	       0 B/op	       0 allocs/op
+fmt.fprintf_many            	 4549590	       264.0 ns/op	       0 B/op	       0 allocs/op
+fmt.sprintln                	12083983	       100.3 ns/op	       0 B/op	       0 allocs/op
+ok   fmt (6 benchmarks)
+hex.encode                  	  588379	      2034 ns/op	2013.35 MB/s	       0 B/op	       0 allocs/op
+hex.decode                  	 1000000	      1147 ns/op	3570.60 MB/s	       0 B/op	       0 allocs/op
+hex.encode_to_string        	  561297	      2208 ns/op	1854.83 MB/s	    8192 B/op	       1 allocs/op
+hex.decode_string           	  468987	      2538 ns/op	1614.11 MB/s	    2048 B/op	       1 allocs/op
 ok   hex (4 benchmarks)
-io.copy_small               	69767440	        17.15 ns/op	29859.66 MB/s	       0 B/op	       0 allocs/op
-io.copy_large               	 1269054	       947.9 ns/op	34569.43 MB/s	       0 B/op	       0 allocs/op
-io.copy_buffer              	 1242885	       995.6 ns/op	32913.22 MB/s	       0 B/op	       0 allocs/op
-io.read_full                	18808482	        64.92 ns/op	63094.88 MB/s	       0 B/op	       0 allocs/op
+io.copy_small               	73732718	        16.36 ns/op	31301.71 MB/s	       0 B/op	       0 allocs/op
+io.copy_large               	 1337228	       899.9 ns/op	36411.01 MB/s	       0 B/op	       0 allocs/op
+io.copy_buffer              	 1000000	      1110 ns/op	29525.93 MB/s	       0 B/op	       0 allocs/op
+io.read_full                	19555120	        62.17 ns/op	65879.95 MB/s	       0 B/op	       0 allocs/op
 ok   io (4 benchmarks)
-netip.parse_v4              	85299970	        13.80 ns/op	       0 B/op	       0 allocs/op
-netip.parse_v6              	36884490	        32.55 ns/op	       0 B/op	       0 allocs/op
-netip.parse_v6e             	54622422	        22.04 ns/op	       0 B/op	       0 allocs/op
-netip.parse_v6_v4           	42299692	        27.96 ns/op	       0 B/op	       0 allocs/op
-netip.string_v4             	167385727	         7.165 ns/op	       0 B/op	       0 allocs/op
-netip.string_v6             	75471697	        15.90 ns/op	       0 B/op	       0 allocs/op
-netip.string_v6e            	93298087	        12.88 ns/op	       0 B/op	       0 allocs/op
-netip.string_v6_v4          	126754760	         9.466 ns/op	       0 B/op	       0 allocs/op
+netip.parse_v4              	89000964	        13.77 ns/op	       0 B/op	       0 allocs/op
+netip.parse_v6              	36923076	        32.79 ns/op	       0 B/op	       0 allocs/op
+netip.parse_v6e             	53676865	        21.93 ns/op	       0 B/op	       0 allocs/op
+netip.parse_v6_v4           	41742033	        28.92 ns/op	       0 B/op	       0 allocs/op
+netip.string_v4             	166483533	         7.200 ns/op	       0 B/op	       0 allocs/op
+netip.string_v6             	76462341	        15.89 ns/op	       0 B/op	       0 allocs/op
+netip.string_v6e            	94066002	        13.53 ns/op	       0 B/op	       0 allocs/op
+netip.string_v6_v4          	126338929	         9.532 ns/op	       0 B/op	       0 allocs/op
 ok   netip (8 benchmarks)
-path.clean                  	56014563	        21.04 ns/op	       0 B/op	       0 allocs/op
-path.clean_dirty            	46641790	        25.68 ns/op	       0 B/op	       0 allocs/op
-path.join                   	17888553	        67.31 ns/op	      18 B/op	       2 allocs/op
-path.base                   	250681016	         4.736 ns/op	       0 B/op	       0 allocs/op
-path.ext                    	553242693	         2.356 ns/op	       0 B/op	       0 allocs/op
+path.clean                  	50500798	        24.40 ns/op	       0 B/op	       0 allocs/op
+path.clean_dirty            	39596119	        30.44 ns/op	       0 B/op	       0 allocs/op
+path.join                   	17277871	        71.16 ns/op	      18 B/op	       2 allocs/op
+path.base                   	248135878	         4.864 ns/op	       0 B/op	       0 allocs/op
+path.ext                    	553357496	         2.094 ns/op	       0 B/op	       0 allocs/op
 ok   path (5 benchmarks)
-rand.source_uint64          	180302276	         6.656 ns/op	       0 B/op	       0 allocs/op
-rand.global_uint64          	239115272	         5.020 ns/op	       0 B/op	       0 allocs/op
-rand.uint64                 	237894160	         5.041 ns/op	       0 B/op	       0 allocs/op
-rand.int64n_1e9             	233136009	         5.141 ns/op	       0 B/op	       0 allocs/op
-rand.int64n_1e18            	214100670	         5.600 ns/op	       0 B/op	       0 allocs/op
-rand.int64n_4e18            	153079773	         7.838 ns/op	       0 B/op	       0 allocs/op
-rand.float64                	235089912	         5.081 ns/op	       0 B/op	       0 allocs/op
+rand.source_uint64          	178414784	         6.838 ns/op	       0 B/op	       0 allocs/op
+rand.global_uint64          	237233852	         5.173 ns/op	       0 B/op	       0 allocs/op
+rand.uint64                 	234670170	         5.093 ns/op	       0 B/op	       0 allocs/op
+rand.int64n_1e9             	234069154	         5.136 ns/op	       0 B/op	       0 allocs/op
+rand.int64n_1e18            	214330876	         5.601 ns/op	       0 B/op	       0 allocs/op
+rand.int64n_4e18            	149644813	         7.931 ns/op	       0 B/op	       0 allocs/op
+rand.float64                	236159107	         5.075 ns/op	       0 B/op	       0 allocs/op
 ok   rand (7 benchmarks)
-slog.disabled               	396754546	         3.039 ns/op	       0 B/op	       0 allocs/op
-slog.noop_attrs             	30522700	        38.91 ns/op	       0 B/op	       0 allocs/op
-slog.text_no_attrs          	10892059	       110.0 ns/op	       0 B/op	       0 allocs/op
-slog.text_attrs             	 2456740	       488.5 ns/op	       0 B/op	       0 allocs/op
+slog.disabled               	367392674	         3.176 ns/op	       0 B/op	       0 allocs/op
+slog.noop_attrs             	26774955	        40.69 ns/op	       0 B/op	       0 allocs/op
+slog.text_no_attrs          	11153037	       107.9 ns/op	       0 B/op	       0 allocs/op
+slog.text_attrs             	 2431596	       485.0 ns/op	       0 B/op	       0 allocs/op
 ok   slog (4 benchmarks)
-strconv.atof64_decimal      	91673032	        13.05 ns/op	       0 B/op	       0 allocs/op
-strconv.atof64_float        	67283431	        17.86 ns/op	       0 B/op	       0 allocs/op
-strconv.atof64_exp          	71047957	        16.92 ns/op	       0 B/op	       0 allocs/op
-strconv.atof64_big          	51860494	        23.25 ns/op	       0 B/op	       0 allocs/op
-strconv.parse_int_7bit      	212842188	         5.638 ns/op	       0 B/op	       0 allocs/op
-strconv.parse_int_26bit     	100000000	        10.29 ns/op	       0 B/op	       0 allocs/op
-strconv.parse_int_31bit     	98911968	        12.14 ns/op	       0 B/op	       0 allocs/op
-strconv.parse_int_56bit     	61836544	        19.43 ns/op	       0 B/op	       0 allocs/op
-strconv.parse_int_62bit     	55299538	        21.75 ns/op	       0 B/op	       0 allocs/op
-strconv.format_float_decimal	40314452	        29.90 ns/op	       0 B/op	       0 allocs/op
-strconv.format_float_float  	38809831	        30.51 ns/op	       0 B/op	       0 allocs/op
-strconv.format_float_exp    	38817363	        30.99 ns/op	       0 B/op	       0 allocs/op
-strconv.format_float_big    	52583146	        23.19 ns/op	       0 B/op	       0 allocs/op
-strconv.format_int_7bit     	188098387	         6.378 ns/op	       0 B/op	       0 allocs/op
-strconv.format_int_26bit    	171130803	         7.016 ns/op	       0 B/op	       0 allocs/op
-strconv.format_int_31bit    	169160133	         7.093 ns/op	       0 B/op	       0 allocs/op
-strconv.format_int_56bit    	100000000	        10.05 ns/op	       0 B/op	       0 allocs/op
-strconv.format_int_62bit    	100000000	        10.98 ns/op	       0 B/op	       0 allocs/op
+strconv.atof64_decimal      	95785440	        12.53 ns/op	       0 B/op	       0 allocs/op
+strconv.atof64_float        	69404278	        17.24 ns/op	       0 B/op	       0 allocs/op
+strconv.atof64_exp          	73818897	        16.48 ns/op	       0 B/op	       0 allocs/op
+strconv.atof64_big          	51369862	        23.16 ns/op	       0 B/op	       0 allocs/op
+strconv.parse_int_7bit      	206789947	         5.830 ns/op	       0 B/op	       0 allocs/op
+strconv.parse_int_26bit     	100000000	        10.54 ns/op	       0 B/op	       0 allocs/op
+strconv.parse_int_31bit     	98063250	        12.27 ns/op	       0 B/op	       0 allocs/op
+strconv.parse_int_56bit     	61522686	        19.63 ns/op	       0 B/op	       0 allocs/op
+strconv.parse_int_62bit     	54392167	        21.84 ns/op	       0 B/op	       0 allocs/op
+strconv.format_float_decimal	40054741	        29.87 ns/op	       0 B/op	       0 allocs/op
+strconv.format_float_float  	38569086	        31.01 ns/op	       0 B/op	       0 allocs/op
+strconv.format_float_exp    	37801227	        31.45 ns/op	       0 B/op	       0 allocs/op
+strconv.format_float_big    	51648445	        23.26 ns/op	       0 B/op	       0 allocs/op
+strconv.format_int_7bit     	188344311	         6.371 ns/op	       0 B/op	       0 allocs/op
+strconv.format_int_26bit    	171122018	         7.020 ns/op	       0 B/op	       0 allocs/op
+strconv.format_int_31bit    	168832173	         7.105 ns/op	       0 B/op	       0 allocs/op
+strconv.format_int_56bit    	100000000	        10.06 ns/op	       0 B/op	       0 allocs/op
+strconv.format_int_62bit    	100000000	        10.90 ns/op	       0 B/op	       0 allocs/op
 ok   strconv (18 benchmarks)
-strings.clone               	22137361	        54.22 ns/op	    1024 B/op	       1 allocs/op
-strings.compare             	33507385	        35.82 ns/op	       0 B/op	       0 allocs/op
-strings.fields              	 1256463	       954.9 ns/op	       0 B/op	       0 allocs/op
-strings.index               	31355334	        38.27 ns/op	       0 B/op	       0 allocs/op
-strings.index_byte          	35989562	        33.36 ns/op	       0 B/op	       0 allocs/op
-strings.repeat              	15869656	        75.52 ns/op	    1024 B/op	       1 allocs/op
-strings.replace_all         	 4482127	       267.8 ns/op	     256 B/op	       1 allocs/op
-strings.split               	 1635625	       733.1 ns/op	       0 B/op	       0 allocs/op
-strings.to_upper            	  473353	      2522 ns/op	     368 B/op	       1 allocs/op
-strings.trim                	 3294540	       364.3 ns/op	       0 B/op	       0 allocs/op
-strings.trim_suffix         	567520784	         2.138 ns/op	       0 B/op	       0 allocs/op
-strings.write_b_auto_grow   	 3516709	       336.0 ns/op	    1147 B/op	       5 allocs/op
-strings.write_b_pre_grow    	 7186833	       166.5 ns/op	     592 B/op	       1 allocs/op
-strings.write_s_auto_grow   	 3670588	       328.4 ns/op	    1147 B/op	       5 allocs/op
-strings.write_s_pre_grow    	 7189976	       167.0 ns/op	     592 B/op	       1 allocs/op
+strings.clone               	22028857	        54.43 ns/op	    1024 B/op	       1 allocs/op
+strings.compare             	33474670	        35.82 ns/op	       0 B/op	       0 allocs/op
+strings.fields              	 1259680	       953.6 ns/op	       0 B/op	       0 allocs/op
+strings.index               	31383214	        38.28 ns/op	       0 B/op	       0 allocs/op
+strings.index_byte          	35955055	        33.38 ns/op	       0 B/op	       0 allocs/op
+strings.repeat              	16153566	        75.03 ns/op	    1024 B/op	       1 allocs/op
+strings.replace_all         	 4704903	       256.2 ns/op	     256 B/op	       1 allocs/op
+strings.split               	 1660282	       727.1 ns/op	       0 B/op	       0 allocs/op
+strings.to_upper            	  472179	      2539 ns/op	     368 B/op	       1 allocs/op
+strings.trim                	 3174543	       377.8 ns/op	       0 B/op	       0 allocs/op
+strings.trim_suffix         	567054153	         2.152 ns/op	       0 B/op	       0 allocs/op
+strings.write_b_auto_grow   	 3591180	       335.0 ns/op	    1147 B/op	       5 allocs/op
+strings.write_b_pre_grow    	 7418259	       158.8 ns/op	     592 B/op	       1 allocs/op
+strings.write_s_auto_grow   	 3626845	       333.1 ns/op	    1147 B/op	       5 allocs/op
+strings.write_s_pre_grow    	 7420782	       161.8 ns/op	     592 B/op	       1 allocs/op
 ok   strings (15 benchmarks)
-time.date                   	345366476	         3.442 ns/op	       0 B/op	       0 allocs/op
-time.format                 	35021157	        34.32 ns/op	       0 B/op	       0 allocs/op
-time.format_date_only       	54049184	        22.58 ns/op	       0 B/op	       0 allocs/op
-time.iso_week               	280203614	         4.267 ns/op	       0 B/op	       0 allocs/op
-time.now                    	32858707	        36.59 ns/op	       0 B/op	       0 allocs/op
-time.parse                  	72573328	        16.54 ns/op	       0 B/op	       0 allocs/op
-time.parse_date_only        	100000000	        11.88 ns/op	       0 B/op	       0 allocs/op
-time.since                  	50647869	        24.01 ns/op	       0 B/op	       0 allocs/op
-time.unix_nano              	30732194	        38.97 ns/op	       0 B/op	       0 allocs/op
-time.until                  	51513199	        23.24 ns/op	       0 B/op	       0 allocs/op
+time.date                   	345251212	         3.476 ns/op	       0 B/op	       0 allocs/op
+time.format                 	34063812	        35.24 ns/op	       0 B/op	       0 allocs/op
+time.format_date_only       	52973115	        22.66 ns/op	       0 B/op	       0 allocs/op
+time.iso_week               	280305064	         4.281 ns/op	       0 B/op	       0 allocs/op
+time.now                    	32232070	        37.35 ns/op	       0 B/op	       0 allocs/op
+time.parse                  	70003500	        16.95 ns/op	       0 B/op	       0 allocs/op
+time.parse_date_only        	99214550	        12.11 ns/op	       0 B/op	       0 allocs/op
+time.since                  	49494740	        24.16 ns/op	       0 B/op	       0 allocs/op
+time.unix_nano              	30749518	        39.05 ns/op	       0 B/op	       0 allocs/op
+time.until                  	51533109	        23.12 ns/op	       0 B/op	       0 allocs/op
 ok   time (10 benchmarks)
 PASS
