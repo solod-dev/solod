@@ -4,6 +4,7 @@
 extern const testing_bench_suite binary_benchmarks;
 extern const testing_bench_suite bufio_benchmarks;
 extern const testing_bench_suite bytes_benchmarks;
+extern const testing_bench_suite hex_benchmarks;
 extern const testing_bench_suite netip_benchmarks;
 extern const testing_bench_suite rand_benchmarks;
 extern const testing_bench_suite strconv_benchmarks;
@@ -15,6 +16,7 @@ int main(int argc, char** argv) {
         binary_benchmarks,
         bufio_benchmarks,
         bytes_benchmarks,
+        hex_benchmarks,
         netip_benchmarks,
         rand_benchmarks,
         strconv_benchmarks,
