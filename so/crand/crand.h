@@ -36,8 +36,10 @@ so_string crand_text(so_bytes dst);
 // so_crand_read fills buf with size cryptographically secure random bytes
 // and returns the number of bytes written.
 //
-// The hosted build defines it with the random source of the operating
-// system (getentropy, or BCryptGenRandom on Windows, which requires linking
-// with -lbcrypt), and panics if that source fails. A freestanding target
-// supplies its own definition; the default (weak) one writes nothing.
+// Uses the following random source:
+//   - Linux, FreeBSD, and Dragonfly - getrandom.
+//   - macOS, NetBSD, and OpenBSD - arc4random_buf.
+//   - Other POSIX systems - getentropy.
+//   - Windows - BCryptGenRandom (requires linking with -lbcrypt).
+//   - Freestanding target - target-defined implementation.
 so_int so_crand_read(so_byte* buf, so_int size);

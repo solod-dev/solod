@@ -22,12 +22,38 @@ so_int so_crand_read(so_byte* buf, so_int size) {
     return size;
 }
 
+#elif __STDC_HOSTED__ && (defined(__APPLE__) || defined(__OpenBSD__) || defined(__NetBSD__))
+
+#include <stdlib.h>
+
+so_int so_crand_read(so_byte* buf, so_int size) {
+    if (size <= 0) return 0;
+    arc4random_buf(buf, (size_t)size);
+    return size;
+}
+
+#elif __STDC_HOSTED__ && (defined(__linux__) || defined(__FreeBSD__) || defined(__DragonFly__))
+
+#include <errno.h>
+#include <sys/random.h>
+
+so_int so_crand_read(so_byte* buf, so_int size) {
+    for (so_int off = 0; off < size;) {
+        // FreeBSD caps getrandom at INT_MAX; 1 GiB also avoids narrowing on 32-bit targets.
+        size_t chunk = size - off > 0x40000000 ? 0x40000000 : (size_t)(size - off);
+        ssize_t n = getrandom(buf + off, chunk, 0);
+        if (n <= 0) {
+            if (n < 0 && errno == EINTR) continue;
+            so_panic("crand: getrandom failed");
+        }
+        off += (so_int)n;
+    }
+    return size;
+}
+
 #elif __STDC_HOSTED__
 
 #include <unistd.h>
-#if defined(__APPLE__)
-#include <sys/random.h>
-#endif
 
 so_int so_crand_read(so_byte* buf, so_int size) {
     // getentropy reads 256 bytes at most.
