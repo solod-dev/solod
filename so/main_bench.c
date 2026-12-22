@@ -1,6 +1,7 @@
 // The benchmark runner for all packages.
 #include "so/testing/benchmark.h"
 
+extern const testing_bench_suite binary_benchmarks;
 extern const testing_bench_suite bufio_benchmarks;
 extern const testing_bench_suite bytes_benchmarks;
 extern const testing_bench_suite netip_benchmarks;
@@ -11,6 +12,7 @@ extern const testing_bench_suite time_benchmarks;
 
 int main(int argc, char** argv) {
     const testing_bench_suite suites[] = {
+        binary_benchmarks,
         bufio_benchmarks,
         bytes_benchmarks,
         netip_benchmarks,
