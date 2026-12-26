@@ -8,6 +8,7 @@ extern const testing_bench_suite crand_benchmarks;
 extern const testing_bench_suite fmt_benchmarks;
 extern const testing_bench_suite hex_benchmarks;
 extern const testing_bench_suite io_benchmarks;
+extern const testing_bench_suite mem_benchmarks;
 extern const testing_bench_suite netip_benchmarks;
 extern const testing_bench_suite path_benchmarks;
 extern const testing_bench_suite rand_benchmarks;
@@ -16,6 +17,7 @@ extern const testing_bench_suite slog_benchmarks;
 extern const testing_bench_suite strconv_benchmarks;
 extern const testing_bench_suite strings_benchmarks;
 extern const testing_bench_suite time_benchmarks;
+extern const testing_bench_suite utf8_benchmarks;
 
 int main(int argc, char** argv) {
     const testing_bench_suite suites[] = {
@@ -26,6 +28,7 @@ int main(int argc, char** argv) {
         fmt_benchmarks,
         hex_benchmarks,
         io_benchmarks,
+        mem_benchmarks,
         netip_benchmarks,
         path_benchmarks,
         rand_benchmarks,
@@ -34,6 +37,7 @@ int main(int argc, char** argv) {
         strconv_benchmarks,
         strings_benchmarks,
         time_benchmarks,
+        utf8_benchmarks,
     };
     return testing_bench_main(argc, argv, suites, so_countof(suites));
 }
