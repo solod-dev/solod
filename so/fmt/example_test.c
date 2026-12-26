@@ -16,9 +16,9 @@ static void example_fprintf(testing_t* t) {
     // fprintf writes to any io_writer.
     bytes_buffer b = bytes_new_buffer(&mem_system);
     io_writer w = bytes_buffer_as_writer(&b);
-    so_error* err = fmt_fprintf(w, "%-6s|%6d|%06.2x|\n", fmt_str(so_str("one")), fmt_int(1), fmt_uint(255));
+    so_error* err = fmt_fprintf(w, "%-6s|%6d|%06.2x|\n", fmt_cstr("one"), fmt_int(1), fmt_uint(255));
     testing_want_equal(t, err, NULL);
-    err = fmt_fprintf(w, "%-6s|%6d|%6X|\n", fmt_str(so_str("twelve")), fmt_int(-12), fmt_uint(0xbeef));
+    err = fmt_fprintf(w, "%-6s|%6d|%6X|\n", fmt_cstr("twelve"), fmt_int(-12), fmt_uint(0xbeef));
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, bytes_buffer_string(&b), so_str("one   |     1|    ff|\n"
                                                           "twelve|   -12|  BEEF|\n"));
@@ -30,10 +30,10 @@ static void example_println(testing_t* t) {
     // separates arguments with spaces; print only between non-strings.
     so_byte abuf[64];
     so_bytes buf = so_make_slice(so_bytes, abuf);
-    fmt_arg name = fmt_str(so_str("Kim")), age = fmt_int(22);
-    testing_want_equal(t, fmt_sprintln(buf, name, fmt_str(so_str("is")), age), so_str("Kim is 22\n"));
-    testing_want_equal(t, fmt_sprint(buf, name, fmt_str(so_str(" is ")), age), so_str("Kim is 22"));
-    testing_want_equal(t, fmt_sprint(buf, fmt_int(1), fmt_int(2), fmt_str(so_str("!"))), so_str("1 2!"));
+    fmt_arg name = fmt_cstr("Kim"), age = fmt_int(22);
+    testing_want_equal(t, fmt_sprintln(buf, name, fmt_cstr("is"), age), so_str("Kim is 22\n"));
+    testing_want_equal(t, fmt_sprint(buf, name, fmt_cstr(" is "), age), so_str("Kim is 22"));
+    testing_want_equal(t, fmt_sprint(buf, fmt_int(1), fmt_int(2), fmt_cstr("!")), so_str("1 2!"));
 }
 
 static void example_verbs(testing_t* t) {
@@ -50,7 +50,7 @@ static void example_verbs(testing_t* t) {
                        so_str("\xE2\x98\xBA U+263A U+263A '\xE2\x98\xBA'"));
 
     // Strings, plain and in hex; booleans; errors.
-    fmt_arg s = fmt_str(so_str("hello"));
+    fmt_arg s = fmt_cstr("hello");
     testing_want_equal(t, fmt_sprintf(b, "%s %.2s %x % X", s, s, s, s),
                        so_str("hello he 68656c6c6f 68 65 6C 6C 6F"));
     testing_want_equal(t, fmt_sprintf(b, "%t %v", fmt_bool(true), fmt_err(&io_eof)),
@@ -73,12 +73,10 @@ static void example_errors(testing_t* t) {
     // Formatting problems are reported in the output.
     so_byte buf[64];
     so_bytes b = so_make_slice(so_bytes, buf);
-    testing_want_equal(t, fmt_sprintf(b, "%d", fmt_str(so_str("hi"))), so_str("%!d(string=hi)"));
+    testing_want_equal(t, fmt_sprintf(b, "%d", fmt_cstr("hi")), so_str("%!d(string=hi)"));
     testing_want_equal(t, fmt_sprintf(b, "hi%d"), so_str("hi%!d(MISSING)"));
-    testing_want_equal(t, fmt_sprintf(b, "hi", fmt_str(so_str("guy"))),
-                       so_str("hi%!(EXTRA string=guy)"));
-    testing_want_equal(t, fmt_sprintf(b, "%*d", fmt_str(so_str("x")), fmt_int(1)),
-                       so_str("%!(BADWIDTH)1"));
+    testing_want_equal(t, fmt_sprintf(b, "hi", fmt_cstr("guy")), so_str("hi%!(EXTRA string=guy)"));
+    testing_want_equal(t, fmt_sprintf(b, "%*d", fmt_cstr("x"), fmt_int(1)), so_str("%!(BADWIDTH)1"));
     testing_want_equal(t, fmt_sprintf(b, "%[3]d", fmt_int(1)), so_str("%!d(BADINDEX)"));
     testing_want_equal(t, fmt_sprintf(b, "%d %", fmt_int(1)), so_str("1 %!(NOVERB)"));
 }

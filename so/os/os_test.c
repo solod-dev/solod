@@ -29,7 +29,7 @@ static bool sandbox_init(testing_t* t, sandbox* sb) {
 // path stays valid until the next call with the same slot.
 static so_string sandbox_path(sandbox* sb, int slot, const char* name) {
     so_bytes buf = so_make_slice(so_bytes, sb->names[slot]);
-    return fmt_sprintf(buf, "%s/%s", fmt_str(sb->dir), fmt_str(so_make_string(name)));
+    return fmt_sprintf(buf, "%s/%s", fmt_str(sb->dir), fmt_cstr(name));
 }
 
 // sandbox_free removes the sandbox directory, which must be empty.

@@ -81,8 +81,8 @@ static void test_sprint_args(testing_t* t) {
     // An error is not a string, so print separates it from other values.
     fmt_arg e = fmt_err(&io_eof);
     testing_want_equal(t, fmt_sprint(b, e, e, fmt_int(1)), so_str("EOF EOF 1"));
-    testing_want_equal(t, fmt_sprint(b, fmt_str(so_str("x")), e), so_str("xEOF"));
-    testing_want_equal(t, fmt_sprintln(b, e, fmt_str(so_str("x"))), so_str("EOF x\n"));
+    testing_want_equal(t, fmt_sprint(b, fmt_cstr("x"), e), so_str("xEOF"));
+    testing_want_equal(t, fmt_sprintln(b, e, fmt_cstr("x")), so_str("EOF x\n"));
     // Pointers print as with %v.
     testing_want_equal(t, fmt_sprint(b, fmt_ptr((void*)0xbeef), fmt_ptr(NULL)), so_str("0xbeef <nil>"));
     // No arguments.
@@ -116,7 +116,7 @@ static void test_fprintf_long(testing_t* t) {
     // A width far larger than the internal buffer.
     count_writer cw = {.c = ' ', .ok = true};
     io_writer w = {&cw, count_write};
-    so_error* err = fmt_fprintf(w, "%*s", fmt_int(1000000), fmt_str(so_str(" ")));
+    so_error* err = fmt_fprintf(w, "%*s", fmt_int(1000000), fmt_cstr(" "));
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, cw.n, 1000000);
     testing_want_true(t, cw.ok);
@@ -192,7 +192,7 @@ static void test_fprintf_error(testing_t* t) {
 
     // A short write without an error is io_err_short_write.
     fw = (fail_writer){.limit = 3};
-    err = fmt_fprintf(w, "hello %s", fmt_str(so_str("world")));
+    err = fmt_fprintf(w, "hello %s", fmt_cstr("world"));
     testing_want_equal(t, err, &io_err_short_write);
     testing_want_equal(t, fw.n, 3);
     testing_want_equal(t, fw.writes, 1);
@@ -201,15 +201,14 @@ static void test_fprintf_error(testing_t* t) {
     fw = (fail_writer){.limit = 0, .err = &err_test};
     err = fmt_fprintf(w, "");
     testing_want_equal(t, err, NULL);
-    err = fmt_fprintf(w, "%s", fmt_str(so_str("")));
+    err = fmt_fprintf(w, "%s", fmt_cstr(""));
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, fw.writes, 0);
 }
 
 static void test_sprintf_truncate(testing_t* t) {
     so_byte buf[8];
-    so_string s = fmt_sprintf(so_make_slice(so_bytes, buf), "%s=%d", fmt_str(so_str("answer")),
-                              fmt_int(42));
+    so_string s = fmt_sprintf(so_make_slice(so_bytes, buf), "%s=%d", fmt_cstr("answer"), fmt_int(42));
     testing_want_equal(t, s, so_str("answer=4"));
     testing_want_true(t, s.data == buf);
 
@@ -235,6 +234,8 @@ static void test_args(testing_t* t) {
     testing_want_equal(t, fmt_sprintf(b, "%v|%t", fmt_bool(true), fmt_bool(false)),
                        so_str("true|false"));
     testing_want_equal(t, fmt_sprintf(b, "%s", fmt_str(so_str("hi"))), so_str("hi"));
+    testing_want_equal(t, fmt_sprintf(b, "%s|%s", fmt_cstr("hi"), fmt_cstr("")), so_str("hi|"));
+    testing_want_panic(t, fmt_cstr(NULL));
 
     // Arguments are evaluated once.
     int64_t i = 0;
@@ -242,7 +243,7 @@ static void test_args(testing_t* t) {
     testing_want_equal(t, i, 1);
 
     // A list built by hand.
-    fmt_arg list[] = {fmt_int(1), fmt_str(so_str("two"))};
+    fmt_arg list[] = {fmt_int(1), fmt_cstr("two")};
     fmt_args args = so_make_slice(fmt_args, list);
     testing_want_equal(t, fmt_vsprintf(b, "%d %s", args), so_str("1 two"));
     testing_want_equal(t, fmt_vsprintf(b, "%d", (fmt_args){0}), so_str("%!d(MISSING)"));
@@ -317,7 +318,7 @@ static void test_bad_kind(testing_t* t) {
 static void test_printf(testing_t* t) {
     // Only check the result: the output goes to the standard output.
     testing_want_equal(t, fmt_printf(""), NULL);
-    testing_want_equal(t, fmt_printf("%.0s", fmt_str(so_str("invisible"))), NULL);
+    testing_want_equal(t, fmt_printf("%.0s", fmt_cstr("invisible")), NULL);
 }
 
 static void test_fprint_error(testing_t* t) {
@@ -330,8 +331,8 @@ static void test_fprint_error(testing_t* t) {
 static void test_print(testing_t* t) {
     // Only check the result: the output goes to the standard output.
     testing_want_equal(t, fmt_print(), NULL);
-    testing_want_equal(t, fmt_print(fmt_str(so_str(""))), NULL);
-    testing_want_equal(t, fmt_println(fmt_str(so_str("fmt_println: ok"))), NULL);
+    testing_want_equal(t, fmt_print(fmt_cstr("")), NULL);
+    testing_want_equal(t, fmt_println(fmt_cstr("fmt_println: ok")), NULL);
 }
 
 static const testing_test tests[] = {

@@ -117,7 +117,7 @@ static slog_attr make_attr(const attr_spec* a) {
         case slog_kind_int64:
             return slog_int64(a->key, a->i);
         case slog_kind_string:
-            return slog_string(a->key, a->s);
+            return slog_str(a->key, a->s);
         case slog_kind_time:
             return slog_time(a->key, make_time(a->sec, a->nsec, a->off));
         case slog_kind_uint64:
@@ -184,7 +184,7 @@ static void test_attrs(testing_t* t) {
     testing_want_equal(t, a.key, so_str("n"));
     testing_want_true(t, a.value.kind == slog_kind_int64);
     testing_want_equal(t, a.value.i64, -3);
-    a = slog_string(so_str("s"), so_str("v"));
+    a = slog_str(so_str("s"), so_str("v"));
     testing_want_true(t, a.value.kind == slog_kind_string);
     testing_want_equal(t, a.value.str, so_str("v"));
     a = slog_err(so_str("e"), &err_boom);

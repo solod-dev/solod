@@ -11,7 +11,7 @@
 //
 // The print and println families format each argument with %v:
 //
-//	fmt_println(fmt_str(so_str("x =")), fmt_int(x));  // x = 42
+//	fmt_println(fmt_cstr("x ="), fmt_int(x));  // x = 42
 //
 // # Verbs
 //
@@ -55,7 +55,7 @@
 // (trailing zeros are removed). The '#' flag keeps the decimal point and,
 // for %g and %G, trailing zeros.
 //
-// String (fmt_str) and error (fmt_err, its message):
+// String (fmt_str, fmt_cstr) and error (fmt_err, its message):
 //
 //	%s	the uninterpreted bytes of the string
 //	%x	base 16, lower-case, two characters per byte
@@ -82,11 +82,11 @@
 // An invalid argument for a verb prints a description of the problem:
 //
 //	Wrong kind or unknown verb: %!verb(kind=value)
-//		fmt_printf("%d", fmt_str(so_str("hi")))  -> %!d(string=hi)
+//		fmt_printf("%d", fmt_cstr("hi"))  -> %!d(string=hi)
 //	Too few arguments: %!verb(MISSING)
-//		fmt_printf("hi%d")                       -> hi%!d(MISSING)
+//		fmt_printf("hi%d")                -> hi%!d(MISSING)
 //	Too many arguments: %!(EXTRA kind=value, ...)
-//		fmt_printf("hi", fmt_str(so_str("guy"))) -> hi%!(EXTRA string=guy)
+//		fmt_printf("hi", fmt_cstr("guy")) -> hi%!(EXTRA string=guy)
 //	Non-int for width or precision: %!(BADWIDTH) or %!(BADPREC)
 //	Invalid or invalid use of argument index: %!verb(BADINDEX)
 //	Missing verb at the end: %!(NOVERB)
@@ -143,6 +143,12 @@ static inline fmt_arg fmt_float(double v) {
 // fmt_str wraps a string. For a byte slice, use fmt_str(so_bytes_string(b)).
 static inline fmt_arg fmt_str(so_string v) {
     return (fmt_arg){.kind = fmt_kind_string, .s = v};
+}
+
+// fmt_cstr wraps a NUL-terminated C string, which must not be NULL.
+static inline fmt_arg fmt_cstr(const char* v) {
+    so_assert(v != NULL, "fmt_cstr: null string");
+    return fmt_str(so_make_string(v));
 }
 
 // fmt_bool wraps a boolean.

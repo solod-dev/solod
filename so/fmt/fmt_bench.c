@@ -42,7 +42,7 @@ static void bench_sprintf_many(testing_b* b) {
     so_bytes dst = so_make_slice(so_bytes, buf);
     while (testing_b_loop(b)) {
         sink = fmt_sprintf(dst, "%2d/%2d/%2d %d:%d:%d %s %s\n", fmt_int(3), fmt_int(4), fmt_int(5), fmt_int(11),
-                           fmt_int(12), fmt_int(13), fmt_str(so_str("hello")), fmt_str(so_str("world")));
+                           fmt_int(12), fmt_int(13), fmt_cstr("hello"), fmt_cstr("world"));
         testing_keep(&buf[0]);
     }
 }
@@ -52,7 +52,7 @@ static void bench_fprintf_many(testing_b* b) {
     testing_keep(&w);
     while (testing_b_loop(b)) {
         sink_err = fmt_fprintf(w, "%2d/%2d/%2d %d:%d:%d %s %s\n", fmt_int(3), fmt_int(4), fmt_int(5), fmt_int(11),
-                               fmt_int(12), fmt_int(13), fmt_str(so_str("hello")), fmt_str(so_str("world")));
+                               fmt_int(12), fmt_int(13), fmt_cstr("hello"), fmt_cstr("world"));
     }
 }
 

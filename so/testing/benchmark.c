@@ -248,14 +248,14 @@ static bool run_suite(const testing_bench_suite* suite, options opts, so_int wid
         ran++;
 
         so_byte name_buf[256];
-        so_string name = fmt_sprintf(so_make_slice(so_bytes, name_buf), "%s.%s", fmt_str(so_make_string(suite->name)),
-                                     fmt_str(so_make_string(bench->name)));
+        so_string name =
+            fmt_sprintf(so_make_slice(so_bytes, name_buf), "%s.%s", fmt_cstr(suite->name), fmt_cstr(bench->name));
 
         testing_b b;
         const char* msg = run(&b, bench->fn, opts.n);
         if (msg != NULL) {
             failed++;
-            fmt_printf("--- FAIL: %s\n    %s\n", fmt_str(name), fmt_str(so_make_string(msg)));
+            fmt_printf("--- FAIL: %s\n    %s\n", fmt_str(name), fmt_cstr(msg));
             continue;
         }
         so_byte res_buf[128];
@@ -265,10 +265,9 @@ static bool run_suite(const testing_bench_suite* suite, options opts, so_int wid
     if (ran == 0) return true;
 
     if (failed > 0) {
-        fmt_printf("FAIL %s (%d benchmarks, %d failed)\n", fmt_str(so_make_string(suite->name)), fmt_int(ran),
-                   fmt_int(failed));
+        fmt_printf("FAIL %s (%d benchmarks, %d failed)\n", fmt_cstr(suite->name), fmt_int(ran), fmt_int(failed));
     } else {
-        fmt_printf("ok   %s (%d benchmarks)\n", fmt_str(so_make_string(suite->name)), fmt_int(ran));
+        fmt_printf("ok   %s (%d benchmarks)\n", fmt_cstr(suite->name), fmt_int(ran));
     }
     return failed == 0;
 }
@@ -301,7 +300,7 @@ int testing_bench_main(int argc, char** argv, const testing_bench_suite* suites,
         }
     }
 
-    fmt_printf("os: %s\narch: %s\n", fmt_str(so_str(goos)), fmt_str(so_str(goarch)));
+    fmt_printf("os: %s\narch: %s\n", fmt_cstr(goos), fmt_cstr(goarch));
     bool ok = true;
     for (so_int i = 0; i < len; i++) {
         if (!run_suite(&suites[i], opts, width)) ok = false;

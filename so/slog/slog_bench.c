@@ -28,7 +28,7 @@ static void bench_disabled(testing_b* b) {
         testing_keep(&th.level);
         slog_logger_debug(
             &log, test_msg,
-            slog_attrs_of(slog_string(so_str("string"), test_str), slog_int(so_str("status"), 32768),
+            slog_attrs_of(slog_str(so_str("string"), test_str), slog_int(so_str("status"), 32768),
                           slog_duration(so_str("duration"), 23 * time_second), slog_time(so_str("time"), t),
                           slog_err(so_str("error"), &err_fail)));
     }
@@ -40,7 +40,7 @@ static void bench_noop_attrs(testing_b* b) {
     while (testing_b_loop(b)) {
         slog_logger_info(
             &log, test_msg,
-            slog_attrs_of(slog_string(so_str("string"), test_str), slog_int(so_str("status"), 32768),
+            slog_attrs_of(slog_str(so_str("string"), test_str), slog_int(so_str("status"), 32768),
                           slog_duration(so_str("duration"), 23 * time_second), slog_time(so_str("time"), t),
                           slog_err(so_str("error"), &err_fail)));
     }
@@ -61,7 +61,7 @@ static void bench_text_attrs(testing_b* b) {
     while (testing_b_loop(b)) {
         slog_logger_info(
             &log, test_msg,
-            slog_attrs_of(slog_string(so_str("string"), test_str), slog_int(so_str("status"), 32768),
+            slog_attrs_of(slog_str(so_str("string"), test_str), slog_int(so_str("status"), 32768),
                           slog_duration(so_str("duration"), 23 * time_second), slog_time(so_str("time"), t),
                           slog_err(so_str("error"), &err_fail)));
     }

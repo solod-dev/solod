@@ -55,7 +55,7 @@ slog_attr slog_int64(so_string key, int64_t v) {
     return (slog_attr){key, {.kind = slog_kind_int64, .i64 = v}};
 }
 
-slog_attr slog_string(so_string key, so_string v) {
+slog_attr slog_str(so_string key, so_string v) {
     return (slog_attr){key, {.kind = slog_kind_string, .str = v}};
 }
 

@@ -11,7 +11,7 @@ static void example_text_handler(testing_t* t) {
     slog_logger log = slog_new(slog_text_handler_as_handler(&h));
 
     slog_logger_info(&log, so_str("user logged in"),
-                     slog_attrs_of(slog_string(so_str("user"), so_str("alice")), slog_int(so_str("id"), 42)));
+                     slog_attrs_of(slog_str(so_str("user"), so_str("alice")), slog_int(so_str("id"), 42)));
     // Below the handler's level, nothing is written.
     slog_logger_debug(&log, so_str("details"), (slog_attrs){0});
 

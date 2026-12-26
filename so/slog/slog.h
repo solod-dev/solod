@@ -92,7 +92,7 @@ so_define_slice(slog_attrs, slog_attr);
 // slog_attrs_of returns a slice of the given attributes, which lives until
 // the end of the enclosing block:
 //
-//	slog_attrs_of(slog_string(so_str("user"), name), slog_int(so_str("id"), id))
+//	slog_attrs_of(slog_str(so_str("user"), name), slog_int(so_str("id"), id))
 #define slog_attrs_of(...) \
     ((slog_attrs){(slog_attr[]){__VA_ARGS__}, \
                   (so_int)(sizeof((slog_attr[]){__VA_ARGS__}) / sizeof(slog_attr)), \
@@ -116,8 +116,8 @@ slog_attr slog_int(so_string key, so_int v);
 // slog_int64 returns an attribute for an int64_t.
 slog_attr slog_int64(so_string key, int64_t v);
 
-// slog_string returns an attribute for a string.
-slog_attr slog_string(so_string key, so_string v);
+// slog_str returns an attribute for a string.
+slog_attr slog_str(so_string key, so_string v);
 
 // slog_time returns an attribute for a time_time.
 slog_attr slog_time(so_string key, time_time v);
