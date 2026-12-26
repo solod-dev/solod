@@ -4,6 +4,20 @@
 #include "so/net/net.h"
 #include "so/testing/testing.h"
 
+#ifdef _WIN32
+#include <windows.h>
+
+// on_wine reports whether the test is running under Wine.
+static bool on_wine(void) {
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    return ntdll != NULL && GetProcAddress(ntdll, "wine_get_version") != NULL;
+}
+#else
+static bool on_wine(void) {
+    return false;
+}
+#endif
+
 // All tests run in one thread over loopback: a dial completes through the
 // listener's backlog before the accept.
 
@@ -43,8 +57,11 @@ static void test_dial_accept(testing_t* t) {
         // Each end's local address is the other's remote address.
         testing_want_true(t, netip_addr_port_equal(net_tcp_conn_remote_addr(&client), laddr));
         testing_want_true(t, netip_addr_port_equal(net_tcp_conn_local_addr(&server), laddr));
-        testing_want_true(t, netip_addr_port_equal(net_tcp_conn_local_addr(&client), net_tcp_conn_remote_addr(&server)));
-        testing_want_true(t, net_tcp_conn_local_addr(&client).port != 0);
+        // Wine's getsockname returns port 0 for an unbound connected TCP socket.
+        if (!on_wine()) {
+            testing_want_true(t, netip_addr_port_equal(net_tcp_conn_local_addr(&client), net_tcp_conn_remote_addr(&server)));
+            testing_want_true(t, net_tcp_conn_local_addr(&client).port != 0);
+        }
         exchange(t, &client, &server);
 
         // Closing one end gives the other end EOF.
@@ -93,6 +110,10 @@ static void test_listen_unspecified(testing_t* t) {
 }
 
 static void test_conn_refused(testing_t* t) {
+    if (on_wine()) {
+        testing_skip(t, "wine select misses refused connect");
+        return;
+    }
     // Find a free port, then stop listening on it.
     net_tcp_listener l;
     if (!testing_want_equal(t, net_listen_tcp(loopback4(0), &l), NULL)) return;
@@ -287,7 +308,10 @@ static void test_dial_timeout(testing_t* t) {
         net_tcp_conn_close(&server);
     }
     net_tcp_listener_close(&l);
-    testing_want_equal(t, net_dial_tcp_timeout(addr, time_second, &client), &net_err_conn_refused);
+    // Wine's select misses the refused connect wakeup and times out instead.
+    if (!on_wine()) {
+        testing_want_equal(t, net_dial_tcp_timeout(addr, time_second, &client), &net_err_conn_refused);
+    }
     testing_want_equal(t, net_dial_tcp_timeout((netip_addr_port){0}, time_second, &client), &net_err_invalid);
 }
 
