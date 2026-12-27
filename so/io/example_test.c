@@ -127,11 +127,29 @@ static void example_read_full(testing_t* t) {
     testing_want_equal(t, n, 0);
 }
 
+static void example_limit_reader(testing_t* t) {
+    repeat_reader rr = {'z', 100};
+    io_reader r = {.self = &rr, .read = repeat_reader_read};
+
+    // Limit reads from r to at most 10 bytes.
+    io_limited_reader lr = io_limit_reader(r, 10);
+    counter c = {0};
+    io_writer w = {.self = &c, .write = counter_write};
+
+    int64_t n = 0;
+    so_error* err = io_copy(w, io_limited_reader_as_reader(&lr), &n);
+    testing_want_equal(t, err, NULL);
+    testing_want_equal(t, n, 10);
+    testing_want_equal(t, lr.n, 0);
+    testing_want_equal(t, rr.n, 90);
+}
+
 static const testing_test tests[] = {
     {"reader", example_reader},
     {"writer", example_writer},
     {"copy", example_copy},
     {"read_full", example_read_full},
+    {"limit_reader", example_limit_reader},
 };
 
 const testing_suite io_examples = {"io_examples", tests, so_countof(tests)};

@@ -38,6 +38,34 @@ static so_error* discard_write(void* self, so_bytes p, so_int* n) {
 
 const io_writer io_discard = {.self = NULL, .write = discard_write};
 
+io_limited_reader io_limit_reader(io_reader r, int64_t n) {
+    return (io_limited_reader){.r = r, .n = n};
+}
+
+so_error* io_limited_reader_read(io_limited_reader* l, so_bytes p, so_int* n) {
+    if (l->n <= 0) {
+        if (n != NULL) *n = 0;
+        return &io_eof;
+    }
+    if ((int64_t)p.len > l->n) {
+        p = (so_bytes){p.data, (so_int)l->n, (so_int)l->n};
+    }
+    so_int nr = 0;
+    so_error* err = io_reader_read(l->r, p, &nr);
+    if (nr < 0 || nr > p.len) so_panic("io: reader returned invalid count from read");
+    l->n -= nr;
+    if (n != NULL) *n = nr;
+    return err;
+}
+
+static so_error* limited_read(void* self, so_bytes p, so_int* n) {
+    return io_limited_reader_read(self, p, n);
+}
+
+io_reader io_limited_reader_as_reader(io_limited_reader* l) {
+    return (io_reader){.self = l, .read = limited_read};
+}
+
 so_error* io_copy(io_writer dst, io_reader src, int64_t* n) {
     so_byte buf[io_default_buf_size];
     return io_copy_buffer(dst, src, so_make_slice(so_bytes, buf), n);

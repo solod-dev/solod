@@ -133,6 +133,81 @@ static void test_discard(testing_t* t) {
     testing_want_equal(t, copied, 13);
 }
 
+static void test_limited_reader(testing_t* t) {
+    // Limit smaller than underlying reader.
+    chunk_reader r = {.s = so_str("hello, world."), .k = 100};
+    io_limited_reader lr = io_limit_reader(chunk_reader_as_reader(&r), 5);
+    sink_writer w = {0};
+    int64_t copied = -1;
+    testing_want_equal(t, io_copy(sink_writer_as_writer(&w), io_limited_reader_as_reader(&lr), &copied), NULL);
+    testing_want_equal(t, copied, 5);
+    testing_want_equal(t, lr.n, 0);
+    testing_want_equal(t, sink_string(&w), so_str("hello"));
+    testing_want_equal(t, r.s, so_str(", world."));
+
+    // Chunked reads across multiple calls.
+    r = (chunk_reader){.s = so_str("abcdefgh"), .k = 2};
+    lr = io_limit_reader(chunk_reader_as_reader(&r), 5);
+    so_byte abuf[4];
+    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_int n = -1;
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), NULL);
+    testing_want_equal(t, n, 2);
+    testing_want_equal(t, lr.n, 3);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("ab"));
+
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), NULL);
+    testing_want_equal(t, n, 2);
+    testing_want_equal(t, lr.n, 1);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("cd"));
+
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), NULL);
+    testing_want_equal(t, n, 1);
+    testing_want_equal(t, lr.n, 0);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("e"));
+
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), &io_eof);
+    testing_want_equal(t, n, 0);
+    testing_want_equal(t, lr.n, 0);
+
+    // Limit larger than underlying reader stops at underlying EOF, leaving remaining n.
+    r = (chunk_reader){.s = so_str("hi"), .k = 10};
+    lr = io_limit_reader(chunk_reader_as_reader(&r), 10);
+    w = (sink_writer){0};
+    testing_want_equal(t, io_copy(sink_writer_as_writer(&w), io_limited_reader_as_reader(&lr), &copied), NULL);
+    testing_want_equal(t, copied, 2);
+    testing_want_equal(t, lr.n, 8);
+    testing_want_equal(t, sink_string(&w), so_str("hi"));
+
+    // Zero and negative limits return io_eof without calling the underlying reader; n may be NULL.
+    lr = io_limit_reader((io_reader){0}, 0);
+    n = -1;
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), &io_eof);
+    testing_want_equal(t, n, 0);
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, NULL), &io_eof);
+
+    lr = io_limit_reader((io_reader){0}, -5);
+    n = -1;
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), &io_eof);
+    testing_want_equal(t, n, 0);
+    testing_want_equal(t, lr.n, -5);
+
+    // Underlying error is propagated and n is still decremented for bytes read.
+    r = (chunk_reader){.s = so_str("ab"), .k = 10, .err = &err_test, .with_data = true};
+    lr = io_limit_reader(chunk_reader_as_reader(&r), 5);
+    n = -1;
+    testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), &err_test);
+    testing_want_equal(t, n, 2);
+    testing_want_equal(t, lr.n, 3);
+
+    // Invalid counts panic.
+    r = (chunk_reader){.s = so_str("hello"), .k = 1, .bad = -1};
+    lr = io_limit_reader(chunk_reader_as_reader(&r), 3);
+    testing_want_panic(t, io_limited_reader_read(&lr, buf, NULL));
+    r.bad = 4;
+    testing_want_panic(t, io_limited_reader_read(&lr, buf, NULL));
+}
+
 static void test_copy(testing_t* t) {
     // The default buffer.
     chunk_reader dr = {.s = so_str("hello, world."), .k = 5};
@@ -278,6 +353,7 @@ static const testing_test tests[] = {
     {"reader_read", test_reader_read},
     {"write_string", test_write_string},
     {"discard", test_discard},
+    {"limited_reader", test_limited_reader},
     {"copy", test_copy},
     {"copy_edges", test_copy_edges},
     {"copy_write_errors", test_copy_write_errors},

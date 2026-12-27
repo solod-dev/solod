@@ -91,6 +91,29 @@ so_error* io_write_string(io_writer w, so_string s, so_int* n);
 // without doing anything.
 extern const io_writer io_discard;
 
+// io_limited_reader reads from r but limits the amount of data returned to
+// just n bytes. Each call to io_limited_reader_read updates n to reflect
+// the new amount remaining. Read returns io_eof when n <= 0 or when the
+// underlying r returns io_eof.
+typedef struct io_limited_reader {
+    io_reader r;  // underlying reader
+    int64_t n;    // max bytes remaining
+} io_limited_reader;
+
+// io_limit_reader returns a limited reader that reads from r but stops with
+// io_eof after n bytes.
+io_limited_reader io_limit_reader(io_reader r, int64_t n);
+
+// io_limited_reader_read reads up to l->n bytes from l->r into p, stores the
+// number of bytes read in n (if not NULL), and decrements l->n. It returns
+// io_eof without calling l->r when l->n <= 0. l->r must not report an
+// invalid count.
+so_error* io_limited_reader_read(io_limited_reader* l, so_bytes p, so_int* n);
+
+// io_limited_reader_as_reader returns l as an io_reader. l must outlive the
+// reader.
+io_reader io_limited_reader_as_reader(io_limited_reader* l);
+
 // io_copy copies from src to dst until either io_eof is reached on src or
 // an error occurs. It stores the number of bytes copied in n (if not NULL)
 // and returns the first error encountered while copying, if any.
