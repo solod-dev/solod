@@ -1,72 +1,10 @@
 #if __STDC_HOSTED__
 
+#include <stdatomic.h>
+
 #include "so/sync/sync.h"
 #include "so/testing/testing.h"
 #include "so/time/time.h"
-
-#include <stdatomic.h>
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <pthread.h>
-#endif
-
-// Minimal cross-platform thread helper for testing sync without depending on
-// a higher-level concurrency package.
-typedef struct test_thread {
-    void (*fn)(void*);
-    void* arg;
-#ifdef _WIN32
-    HANDLE handle;
-#else
-    pthread_t handle;
-#endif
-} test_thread;
-
-#ifdef _WIN32
-static DWORD WINAPI test_thread_entry(LPVOID param) {
-    test_thread* th = (test_thread*)param;
-    th->fn(th->arg);
-    return 0;
-}
-
-static void test_thread_start(test_thread* th, void (*fn)(void*), void* arg) {
-    th->fn = fn;
-    th->arg = arg;
-    th->handle = CreateThread(NULL, 0, test_thread_entry, th, 0, NULL);
-    if (th->handle == NULL) {
-        so_panic("sync_test: CreateThread failed");
-    }
-}
-
-static void test_thread_join(test_thread* th) {
-    if (WaitForSingleObject(th->handle, INFINITE) != WAIT_OBJECT_0) {
-        so_panic("sync_test: WaitForSingleObject failed");
-    }
-    CloseHandle(th->handle);
-}
-#else
-static void* test_thread_entry(void* param) {
-    test_thread* th = (test_thread*)param;
-    th->fn(th->arg);
-    return NULL;
-}
-
-static void test_thread_start(test_thread* th, void (*fn)(void*), void* arg) {
-    th->fn = fn;
-    th->arg = arg;
-    if (pthread_create(&th->handle, NULL, test_thread_entry, th) != 0) {
-        so_panic("sync_test: pthread_create failed");
-    }
-}
-
-static void test_thread_join(test_thread* th) {
-    if (pthread_join(th->handle, NULL) != 0) {
-        so_panic("sync_test: pthread_join failed");
-    }
-}
-#endif
 
 // --- Mutex ---
 
@@ -102,16 +40,15 @@ static void test_mutex_try_lock_contended(testing_t* t) {
     st.got_lock = true;
 
     sync_mutex_lock(&st.mu);
-    test_thread th;
-    test_thread_start(&th, try_lock_worker, &st);
-    test_thread_join(&th);
+    sync_thread th = sync_thread_start(try_lock_worker, &st);
+    sync_thread_join(th);
     sync_mutex_unlock(&st.mu);
 
     testing_want_true(t, !st.got_lock);
 
     // Once unlocked, another thread succeeds.
-    test_thread_start(&th, try_lock_worker, &st);
-    test_thread_join(&th);
+    th = sync_thread_start(try_lock_worker, &st);
+    sync_thread_join(th);
     testing_want_true(t, st.got_lock);
 
     sync_mutex_free(&st.mu);
@@ -138,12 +75,12 @@ static void test_mutex_contention(testing_t* t) {
     counter_state st = {.count = 0, .iters = iters};
     sync_mutex_init(&st.mu);
 
-    test_thread threads[n_threads];
+    sync_thread threads[n_threads];
     for (so_int i = 0; i < n_threads; i++) {
-        test_thread_start(&threads[i], counter_worker, &st);
+        threads[i] = sync_thread_start(counter_worker, &st);
     }
     for (so_int i = 0; i < n_threads; i++) {
-        test_thread_join(&threads[i]);
+        sync_thread_join(threads[i]);
     }
 
     testing_want_equal(t, st.count, n_threads * iters);
@@ -172,8 +109,7 @@ static void test_cond_signal(testing_t* t) {
     sync_mutex_init(&st.mu);
     sync_cond_init(&st.cv, &st.mu);
 
-    test_thread th;
-    test_thread_start(&th, signal_worker, &st);
+    sync_thread th = sync_thread_start(signal_worker, &st);
 
     sync_mutex_lock(&st.mu);
     while (!st.ready) {
@@ -182,7 +118,7 @@ static void test_cond_signal(testing_t* t) {
     bool ready = st.ready;
     sync_mutex_unlock(&st.mu);
 
-    test_thread_join(&th);
+    sync_thread_join(th);
     testing_want_true(t, ready);
 
     sync_cond_free(&st.cv);
@@ -217,9 +153,9 @@ static void test_cond_broadcast(testing_t* t) {
     sync_cond_init(&st.ready_cv, &st.mu);
     sync_cond_init(&st.go_cv, &st.mu);
 
-    test_thread threads[n_threads];
+    sync_thread threads[n_threads];
     for (so_int i = 0; i < n_threads; i++) {
-        test_thread_start(&threads[i], broadcast_worker, &st);
+        threads[i] = sync_thread_start(broadcast_worker, &st);
     }
 
     sync_mutex_lock(&st.mu);
@@ -231,7 +167,7 @@ static void test_cond_broadcast(testing_t* t) {
     sync_mutex_unlock(&st.mu);
 
     for (so_int i = 0; i < n_threads; i++) {
-        test_thread_join(&threads[i]);
+        sync_thread_join(threads[i]);
     }
 
     testing_want_equal(t, st.woken, n_threads);
@@ -270,8 +206,7 @@ static void test_cond_wait_for_signaled(testing_t* t) {
     sync_mutex_init(&st.mu);
     sync_cond_init(&st.cv, &st.mu);
 
-    test_thread th;
-    test_thread_start(&th, signal_worker, &st);
+    sync_thread th = sync_thread_start(signal_worker, &st);
 
     time_time start = time_now();
     sync_mutex_lock(&st.mu);
@@ -286,7 +221,7 @@ static void test_cond_wait_for_signaled(testing_t* t) {
     sync_mutex_unlock(&st.mu);
     time_duration elapsed = time_since(start);
 
-    test_thread_join(&th);
+    sync_thread_join(th);
     testing_want_true(t, signaled);
     testing_want_true(t, ready);
     testing_want_true(t, elapsed < time_second);
@@ -353,12 +288,12 @@ static void test_once_concurrent(testing_t* t) {
     enum { n_threads = 8 };
     once_race_state st = {0};
 
-    test_thread threads[n_threads];
+    sync_thread threads[n_threads];
     for (so_int i = 0; i < n_threads; i++) {
-        test_thread_start(&threads[i], once_race_worker, &st);
+        threads[i] = sync_thread_start(once_race_worker, &st);
     }
     for (so_int i = 0; i < n_threads; i++) {
-        test_thread_join(&threads[i]);
+        sync_thread_join(threads[i]);
     }
 
     testing_want_equal(t, atomic_load(&st.calls), 1);
@@ -390,6 +325,128 @@ static void test_once_nested(testing_t* t) {
     testing_want_equal(t, st.order, 123);
 }
 
+// --- WaitGroup ---
+
+typedef struct wg_state {
+    sync_wait_group wg;
+    _Atomic so_int completed;
+} wg_state;
+
+static void wg_worker(void* arg) {
+    wg_state* st = (wg_state*)arg;
+    time_sleep(5 * time_millisecond);
+    atomic_fetch_add(&st->completed, 1);
+    sync_wait_group_done(&st->wg);
+}
+
+static void test_wait_group_basic(testing_t* t) {
+    enum { n_threads = 4 };
+    wg_state st = {0};
+
+    // Wait on zero counter returns immediately.
+    sync_wait_group_wait(&st.wg);
+
+    sync_wait_group_add(&st.wg, n_threads);
+    sync_thread threads[n_threads];
+    for (so_int i = 0; i < n_threads; i++) {
+        threads[i] = sync_thread_start(wg_worker, &st);
+    }
+
+    sync_wait_group_wait(&st.wg);
+    testing_want_equal(t, atomic_load(&st.completed), n_threads);
+
+    for (so_int i = 0; i < n_threads; i++) {
+        sync_thread_join(threads[i]);
+    }
+}
+
+static void test_wait_group_reuse(testing_t* t) {
+    enum { n_waves = 3,
+           n_threads = 3 };
+    wg_state st = {0};
+
+    for (so_int w = 0; w < n_waves; w++) {
+        sync_wait_group_add(&st.wg, n_threads);
+        sync_thread threads[n_threads];
+        for (so_int i = 0; i < n_threads; i++) {
+            threads[i] = sync_thread_start(wg_worker, &st);
+        }
+        sync_wait_group_wait(&st.wg);
+        for (so_int i = 0; i < n_threads; i++) {
+            sync_thread_join(threads[i]);
+        }
+    }
+
+    testing_want_equal(t, atomic_load(&st.completed), n_waves * n_threads);
+}
+
+typedef struct wg_waiters_state {
+    sync_wait_group wg;
+    _Atomic so_int woken;
+} wg_waiters_state;
+
+static void wg_waiter(void* arg) {
+    wg_waiters_state* st = (wg_waiters_state*)arg;
+    sync_wait_group_wait(&st->wg);
+    atomic_fetch_add(&st->woken, 1);
+}
+
+static void test_wait_group_multiple_waiters(testing_t* t) {
+    enum { n_waiters = 3 };
+    wg_waiters_state st = {0};
+    sync_wait_group_add(&st.wg, 1);
+
+    sync_thread waiters[n_waiters];
+    for (so_int i = 0; i < n_waiters; i++) {
+        waiters[i] = sync_thread_start(wg_waiter, &st);
+    }
+
+    time_sleep(10 * time_millisecond);
+    testing_want_equal(t, atomic_load(&st.woken), 0);
+
+    sync_wait_group_done(&st.wg);
+    for (so_int i = 0; i < n_waiters; i++) {
+        sync_thread_join(waiters[i]);
+    }
+    testing_want_equal(t, atomic_load(&st.woken), n_waiters);
+}
+
+// --- Threads ---
+
+typedef struct square_job {
+    so_int in;
+    so_int out;
+} square_job;
+
+static void square_worker(void* arg) {
+    square_job* job = (square_job*)arg;
+    job->out = job->in * job->in;
+}
+
+static void test_thread_start_join(testing_t* t) {
+    square_job job = {.in = 13, .out = 0};
+    sync_thread th = sync_thread_start(square_worker, &job);
+    sync_thread_join(th);
+    testing_want_equal(t, job.out, 169);
+}
+
+static void test_thread_detach(testing_t* t) {
+    enum { n_threads = 4 };
+    wg_state st = {0};
+    sync_wait_group_add(&st.wg, n_threads);
+
+    for (so_int i = 0; i < n_threads; i++) {
+        sync_thread_detach(sync_thread_start(wg_worker, &st));
+    }
+
+    sync_wait_group_wait(&st.wg);
+    testing_want_equal(t, atomic_load(&st.completed), n_threads);
+}
+
+static void test_num_cpu(testing_t* t) {
+    testing_want_true(t, sync_num_cpu() >= 1);
+}
+
 static const testing_test tests[] = {
     {"mutex_basic", test_mutex_basic},
     {"mutex_try_lock_contended", test_mutex_try_lock_contended},
@@ -402,6 +459,12 @@ static const testing_test tests[] = {
     {"once_static", test_once_static},
     {"once_concurrent", test_once_concurrent},
     {"once_nested", test_once_nested},
+    {"wait_group_basic", test_wait_group_basic},
+    {"wait_group_reuse", test_wait_group_reuse},
+    {"wait_group_multiple_waiters", test_wait_group_multiple_waiters},
+    {"thread_start_join", test_thread_start_join},
+    {"thread_detach", test_thread_detach},
+    {"num_cpu", test_num_cpu},
 };
 
 const testing_suite sync_tests = {"sync", tests, so_countof(tests)};

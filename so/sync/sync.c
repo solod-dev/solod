@@ -107,4 +107,73 @@ void sync_once_do(sync_once* o, void (*fn)(void*), void* arg) {
     sync__once_unlock();
 }
 
+// --- WaitGroup ---
+
+void sync_wait_group_add(sync_wait_group* wg, so_int delta) {
+    so_assert(wg != NULL, "sync: nil wait_group");
+    uint64_t add = (uint64_t)(int64_t)delta << 32;
+    uint64_t s = atomic_fetch_add_explicit(&wg->state, add, memory_order_acq_rel) + add;
+    int32_t v = (int32_t)(uint32_t)(s >> 32);
+    uint32_t w = (uint32_t)s;
+    if (v < 0) {
+        so_panic("sync: negative wait_group counter");
+    }
+    if (v > 0 || w == 0) {
+        return;
+    }
+    // Counter reached zero with waiters present. Do not touch wg after this
+    // point: waiters may return and destroy wg as soon as they observe v == 0.
+    sync__wg_lock();
+    sync__wg_broadcast();
+    sync__wg_unlock();
+}
+
+void sync_wait_group_done(sync_wait_group* wg) {
+    sync_wait_group_add(wg, -1);
+}
+
+void sync_wait_group_wait(sync_wait_group* wg) {
+    so_assert(wg != NULL, "sync: nil wait_group");
+    uint64_t s = atomic_load_explicit(&wg->state, memory_order_acquire);
+    if ((int32_t)(uint32_t)(s >> 32) == 0) {
+        return;
+    }
+    sync__wg_lock();
+    for (;;) {
+        s = atomic_load_explicit(&wg->state, memory_order_acquire);
+        if ((int32_t)(uint32_t)(s >> 32) == 0) {
+            sync__wg_unlock();
+            return;
+        }
+        if (atomic_compare_exchange_weak_explicit(&wg->state, &s, s + 1, memory_order_relaxed,
+                                                  memory_order_relaxed)) {
+            break;
+        }
+    }
+    while ((int32_t)(uint32_t)(atomic_load_explicit(&wg->state, memory_order_acquire) >> 32) > 0) {
+        sync__wg_wait();
+    }
+    atomic_fetch_sub_explicit(&wg->state, 1, memory_order_relaxed);
+    sync__wg_unlock();
+}
+
+// --- Threads ---
+
+sync_thread sync_thread_start(void (*fn)(void*), void* arg) {
+    so_assert(fn != NULL, "sync: nil thread func");
+    return sync__thread_start(fn, arg);
+}
+
+void sync_thread_join(sync_thread th) {
+    sync__thread_join(th);
+}
+
+void sync_thread_detach(sync_thread th) {
+    sync__thread_detach(th);
+}
+
+so_int sync_num_cpu(void) {
+    return sync__num_cpu();
+}
+
 #endif  // __STDC_HOSTED__

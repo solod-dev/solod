@@ -1,9 +1,9 @@
-// Package sync provides basic synchronization primitives: mutual exclusion
-// locks, condition variables, and once-only execution. It needs a hosted
-// environment (POSIX or Windows).
+// Package sync provides basic synchronization primitives and OS threads:
+// mutual exclusion locks, condition variables, once-only execution, wait
+// groups, and threads. It needs a hosted environment (POSIX or Windows).
 //
 // Nothing in this package allocates memory. Values containing a sync_mutex,
-// sync_cond, or sync_once must not be copied after first use.
+// sync_cond, sync_once, or sync_wait_group must not be copied after first use.
 //
 // For atomic operations, use C11 <stdatomic.h> directly.
 #pragma once
@@ -111,3 +111,59 @@ typedef struct sync_once {
 // fn must not call sync_once_do on the same o, or it will deadlock. Calling
 // sync_once_do on a different sync_once is safe.
 void sync_once_do(sync_once* o, void (*fn)(void*), void* arg);
+
+// --- WaitGroup ---
+
+// sync_wait_group waits for a collection of operations to finish.
+//
+// Call sync_wait_group_add to set the number of operations to wait for, then
+// each operation calls sync_wait_group_done when finished. Meanwhile,
+// sync_wait_group_wait blocks until the counter reaches zero.
+//
+// The zero value is ready to use: no init or free is needed. A sync_wait_group
+// may be reused after sync_wait_group_wait returns, provided no new add races
+// with wait returning. A sync_wait_group must not be copied after first use.
+typedef struct sync_wait_group {
+    _Atomic uint64_t state;  // high 32 bits: counter (int32_t); low 32 bits: waiters
+} sync_wait_group;
+
+// sync_wait_group_add adds delta, which may be negative, to wg's counter.
+// If the counter becomes zero, all threads blocked on sync_wait_group_wait
+// are released. If the counter goes negative, it panics.
+void sync_wait_group_add(sync_wait_group* wg, so_int delta);
+
+// sync_wait_group_done decrements wg's counter by one.
+void sync_wait_group_done(sync_wait_group* wg);
+
+// sync_wait_group_wait blocks until wg's counter is zero.
+void sync_wait_group_wait(sync_wait_group* wg);
+
+// --- Threads ---
+
+// sync_thread is a handle to a running OS thread. Start a thread with
+// sync_thread_start, then either wait for it to finish with sync_thread_join
+// or release its handle with sync_thread_detach. Every started thread must
+// be joined or detached exactly once, or its OS resources will leak.
+typedef struct sync_thread {
+#ifdef _WIN32
+    void* opaque;
+#else
+    _Alignas(max_align_t) unsigned char opaque[16];
+#endif
+} sync_thread;
+
+// sync_thread_start launches an OS thread running fn(arg) and returns its
+// handle. arg must point to storage that outlives the thread's use of it.
+sync_thread sync_thread_start(void (*fn)(void*), void* arg);
+
+// sync_thread_join blocks until th terminates and releases its resources.
+// Call join exactly once per thread, and never on a detached thread.
+void sync_thread_join(sync_thread th);
+
+// sync_thread_detach detaches th so its resources are reclaimed automatically
+// when it terminates. A detached thread must not be joined.
+void sync_thread_detach(sync_thread th);
+
+// sync_num_cpu returns the number of logical CPUs available to the current
+// process (at least 1).
+so_int sync_num_cpu(void);

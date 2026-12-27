@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "so/sync/sys.h"
 
@@ -16,6 +17,8 @@ _Static_assert(sizeof(pthread_cond_t) <= sizeof(((sync_cond*)0)->opaque),
                "sync_cond opaque buffer too small for pthread_cond_t");
 _Static_assert(offsetof(sync_cond, opaque) % _Alignof(pthread_cond_t) == 0,
                "sync_cond opaque field misaligned for pthread_cond_t");
+_Static_assert(sizeof(pthread_t) <= sizeof(((sync_thread*)0)->opaque),
+               "sync_thread opaque buffer too small for pthread_t");
 
 static inline pthread_mutex_t* raw_mutex(sync_mutex* m) {
     return (pthread_mutex_t*)(void*)m->opaque;
@@ -169,6 +172,105 @@ void sync__once_broadcast(void) {
     if (pthread_cond_broadcast(&once_cv) != 0) {
         so_panic("sync: once broadcast failed");
     }
+}
+
+// --- WaitGroup coordination ---
+
+static pthread_mutex_t wg_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t wg_cv = PTHREAD_COND_INITIALIZER;
+
+void sync__wg_lock(void) {
+    if (pthread_mutex_lock(&wg_mu) != 0) {
+        so_panic("sync: wait_group lock failed");
+    }
+}
+
+void sync__wg_unlock(void) {
+    if (pthread_mutex_unlock(&wg_mu) != 0) {
+        so_panic("sync: wait_group unlock failed");
+    }
+}
+
+void sync__wg_wait(void) {
+    if (pthread_cond_wait(&wg_cv, &wg_mu) != 0) {
+        so_panic("sync: wait_group wait failed");
+    }
+}
+
+void sync__wg_broadcast(void) {
+    if (pthread_cond_broadcast(&wg_cv) != 0) {
+        so_panic("sync: wait_group broadcast failed");
+    }
+}
+
+// --- Threads ---
+
+typedef struct thread_start_ctx {
+    void (*fn)(void*);
+    void* arg;
+    bool ready;
+} thread_start_ctx;
+
+static pthread_mutex_t start_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t start_cv = PTHREAD_COND_INITIALIZER;
+
+static void* thread_entry(void* param) {
+    thread_start_ctx* ctx = (thread_start_ctx*)param;
+    void (*fn)(void*) = ctx->fn;
+    void* arg = ctx->arg;
+
+    pthread_mutex_lock(&start_mu);
+    ctx->ready = true;
+    pthread_cond_broadcast(&start_cv);
+    pthread_mutex_unlock(&start_mu);
+
+    fn(arg);
+    return NULL;
+}
+
+static inline pthread_t load_thread(sync_thread th) {
+    pthread_t t;
+    memcpy(&t, th.opaque, sizeof(t));
+    return t;
+}
+
+static inline sync_thread store_thread(pthread_t t) {
+    sync_thread th = {0};
+    memcpy(th.opaque, &t, sizeof(t));
+    return th;
+}
+
+sync_thread sync__thread_start(void (*fn)(void*), void* arg) {
+    thread_start_ctx ctx = {.fn = fn, .arg = arg, .ready = false};
+    pthread_t t;
+    if (pthread_create(&t, NULL, thread_entry, &ctx) != 0) {
+        so_panic("sync: thread start failed");
+    }
+
+    pthread_mutex_lock(&start_mu);
+    while (!ctx.ready) {
+        pthread_cond_wait(&start_cv, &start_mu);
+    }
+    pthread_mutex_unlock(&start_mu);
+
+    return store_thread(t);
+}
+
+void sync__thread_join(sync_thread th) {
+    if (pthread_join(load_thread(th), NULL) != 0) {
+        so_panic("sync: thread join failed");
+    }
+}
+
+void sync__thread_detach(sync_thread th) {
+    if (pthread_detach(load_thread(th)) != 0) {
+        so_panic("sync: thread detach failed");
+    }
+}
+
+so_int sync__num_cpu(void) {
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return n > 0 ? (so_int)n : 1;
 }
 
 #endif  // __STDC_HOSTED__ && !defined(_WIN32)
