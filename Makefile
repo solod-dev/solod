@@ -18,12 +18,12 @@ ARGS := $(if $(v),-v) $(run)
 DOCKER_ALPINE = docker run --rm -v $(CURDIR):/src -w /src --platform $(1) alpine:edge
 
 ifeq ($(mode),default)
-  CC := clang
+  CC := cc
   CFLAGS := $(CFLAGS_CORE) $(SANITIZE)
   BIN := $(OUT)/test
   RUN := $(BIN) $(ARGS)
 else ifeq ($(mode),fast)
-  CC := clang
+  CC := cc
   CFLAGS := $(CFLAGS_CORE) -DSO_NO_ASSERT
   BIN := $(OUT)/test
   RUN := $(BIN) $(ARGS)
@@ -75,8 +75,8 @@ BENCH_CPU := $(shell sysctl -n machdep.cpu.brand_string 2>/dev/null || \
 
 bench:
 	@mkdir -p build/bench
-	@clang $(BENCH_CFLAGS) -o build/bench/bench $(SRC) $(BENCHES)
-	@echo "cc: $$(clang --version | head -1)"
+	@cc $(BENCH_CFLAGS) -o build/bench/bench $(SRC) $(BENCHES)
+	@echo "cc: $$(cc --version | head -1)"
 	@echo "cflags: $(BENCH_CFLAGS)"
 	@echo "alloc: system malloc"
 	@echo "cpu: $(BENCH_CPU)"
@@ -106,6 +106,7 @@ vectors:
 	cd gen && GOOS=wasip1 GOARCH=wasm go build -o ../build/gen-rand.wasm ./rand
 	wasmtime run --dir=$(CURDIR)/so/rand/testdata build/gen-rand.wasm $(CURDIR)/so/rand/testdata
 	cd gen && go run ./sha256 ../so/sha256/testdata
+	cd gen && go run ./sha512 ../so/sha512/testdata
 	cd gen && go run ./slices ../so/slices/testdata
 	cd gen && go run ./slog ../so/slog/testdata
 	cd gen && go run ./strconv ../so/strconv

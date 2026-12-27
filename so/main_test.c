@@ -46,6 +46,8 @@ extern const testing_suite rand_tests;
 extern const testing_suite rand_examples;
 extern const testing_suite sha256_tests;
 extern const testing_suite sha256_examples;
+extern const testing_suite sha512_tests;
+extern const testing_suite sha512_examples;
 extern const testing_suite bits_tests;
 extern const testing_suite bits_examples;
 extern const testing_suite unicode_tests;
@@ -118,6 +120,8 @@ int main(int argc, char** argv) {
         rand_examples,
         sha256_tests,
         sha256_examples,
+        sha512_tests,
+        sha512_examples,
         slices_tests,
         slices_sort_tests,
         slices_examples,

@@ -13,6 +13,7 @@ extern const testing_bench_suite netip_benchmarks;
 extern const testing_bench_suite path_benchmarks;
 extern const testing_bench_suite rand_benchmarks;
 extern const testing_bench_suite sha256_benchmarks;
+extern const testing_bench_suite sha512_benchmarks;
 extern const testing_bench_suite slices_benchmarks;
 extern const testing_bench_suite slog_benchmarks;
 extern const testing_bench_suite strconv_benchmarks;
@@ -34,6 +35,7 @@ int main(int argc, char** argv) {
         path_benchmarks,
         rand_benchmarks,
         sha256_benchmarks,
+        sha512_benchmarks,
         slices_benchmarks,
         slog_benchmarks,
         strconv_benchmarks,
