@@ -46,8 +46,8 @@ static void print_out(flag_set* f, so_string s) {
 static void print_usage(flag_set* f, so_string s) {
     so_string line;
     bool first = true;
-    strings_seq it = strings_split_seq(s, so_str("\n"));
-    while (strings_seq_next(&it, &line)) {
+    strings_iter it = strings_split(s, so_str("\n"));
+    while (strings_iter_next(&it, &line)) {
         if (!first) print_out(f, so_str("\n    \t"));
         print_out(f, line);
         first = false;

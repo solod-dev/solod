@@ -88,7 +88,7 @@ static void test_scan_rune(testing_t* t) {
     }
 }
 
-// Test that the word splitter returns the same data as strings_fields_seq.
+// Test that the word splitter returns the same data as strings_fields.
 static void test_scan_words(testing_t* t) {
     static const so_string word_scan_tests[] = {
         so_str(""),
@@ -108,9 +108,9 @@ static void test_scan_words(testing_t* t) {
         strings_reader sr = strings_new_reader(test);
         bufio_scanner s = bufio_new_scanner(a, strings_reader_as_reader(&sr));
         bufio_scanner_split(&s, bufio_scan_words);
-        strings_seq words = strings_fields_seq(test);
+        strings_iter words = strings_fields(test);
         so_string word;
-        while (strings_seq_next(&words, &word)) {
+        while (strings_iter_next(&words, &word)) {
             if (!testing_want_true(t, bufio_scanner_scan(&s))) break;
             testing_want_equal(t, bufio_scanner_text(&s), word);
         }

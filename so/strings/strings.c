@@ -614,33 +614,35 @@ bool strings_cut_suffix(so_string s, so_string suffix, so_string* before) {
 
 // --- Iterators ---
 
-enum { seq_split,
-       seq_split_after,
-       seq_fields,
-       seq_lines };
+enum {
+    iter_split,
+    iter_split_after,
+    iter_fields,
+    iter_lines,
+};
 
-strings_seq strings_split_seq(so_string s, so_string sep) {
-    return (strings_seq){.kind = seq_split, .rest = s, .sep = sep};
+strings_iter strings_split(so_string s, so_string sep) {
+    return (strings_iter){.kind = iter_split, .rest = s, .sep = sep};
 }
 
-strings_seq strings_split_after_seq(so_string s, so_string sep) {
-    return (strings_seq){.kind = seq_split_after, .rest = s, .sep = sep};
+strings_iter strings_split_after(so_string s, so_string sep) {
+    return (strings_iter){.kind = iter_split_after, .rest = s, .sep = sep};
 }
 
-strings_seq strings_fields_seq(so_string s) {
-    return (strings_seq){.kind = seq_fields, .rest = s, .f = unicode_is_space};
+strings_iter strings_fields(so_string s) {
+    return (strings_iter){.kind = iter_fields, .rest = s, .f = unicode_is_space};
 }
 
-strings_seq strings_fields_func_seq(so_string s, bool (*f)(so_rune)) {
-    return (strings_seq){.kind = seq_fields, .rest = s, .f = f};
+strings_iter strings_fields_func(so_string s, bool (*f)(so_rune)) {
+    return (strings_iter){.kind = iter_fields, .rest = s, .f = f};
 }
 
-strings_seq strings_lines(so_string s) {
-    return (strings_seq){.kind = seq_lines, .rest = s};
+strings_iter strings_lines(so_string s) {
+    return (strings_iter){.kind = iter_lines, .rest = s};
 }
 
 // next_split yields the next part for split and split_after.
-static bool next_split(strings_seq* it, so_string* part) {
+static bool next_split(strings_iter* it, so_string* part) {
     so_string s = it->rest;
     if (it->sep.len == 0) {
         // Split after each UTF-8 sequence.
@@ -659,14 +661,14 @@ static bool next_split(strings_seq* it, so_string* part) {
         it->done = true;
         return true;
     }
-    so_int save = it->kind == seq_split_after ? it->sep.len : 0;
+    so_int save = it->kind == iter_split_after ? it->sep.len : 0;
     *part = so_string_slice(s, 0, i + save);
     it->rest = so_string_slice(s, i + it->sep.len, s.len);
     return true;
 }
 
 // next_field yields the next run of code points not satisfying it->f.
-static bool next_field(strings_seq* it, so_string* part) {
+static bool next_field(strings_iter* it, so_string* part) {
     so_string s = it->rest;
     so_int start = index_func(s, it->f, false);
     if (start < 0) {
@@ -682,7 +684,7 @@ static bool next_field(strings_seq* it, so_string* part) {
 }
 
 // next_line yields the next line, including its newline.
-static bool next_line(strings_seq* it, so_string* part) {
+static bool next_line(strings_iter* it, so_string* part) {
     so_string s = it->rest;
     if (s.len == 0) return false;
     so_int i = strings_index_byte(s, '\n');
@@ -692,16 +694,16 @@ static bool next_line(strings_seq* it, so_string* part) {
     return true;
 }
 
-bool strings_seq_next(strings_seq* it, so_string* part) {
+bool strings_iter_next(strings_iter* it, so_string* part) {
     if (it->done) return false;
     so_string p;
     bool ok;
     switch (it->kind) {
-        case seq_split:
-        case seq_split_after:
+        case iter_split:
+        case iter_split_after:
             ok = next_split(it, &p);
             break;
-        case seq_fields:
+        case iter_fields:
             ok = next_field(it, &p);
             break;
         default:
@@ -716,11 +718,11 @@ bool strings_seq_next(strings_seq* it, so_string* part) {
     return true;
 }
 
-strings_rune_seq strings_runes_seq(so_string s) {
-    return (strings_rune_seq){.s = s};
+strings_rune_iter strings_runes(so_string s) {
+    return (strings_rune_iter){.s = s};
 }
 
-bool strings_rune_seq_next(strings_rune_seq* it, so_int* i, so_rune* r) {
+bool strings_rune_iter_next(strings_rune_iter* it, so_int* i, so_rune* r) {
     if (it->i >= it->s.len) return false;
     so_int n;
     so_rune c = decode_rune(so_string_slice(it->s, it->i, it->s.len), &n);

@@ -1,7 +1,7 @@
 // Package strings implements simple functions to manipulate UTF-8 encoded
 // strings. Ported from Go's strings.
 //
-// Trim, cut and the substring iterators (split_seq and friends) return
+// Trim, cut and the substring iterators (split and friends) return
 // views of the input. They never allocate.
 //
 // Functions that take an allocator (clone, repeat, etc.) always return
@@ -155,77 +155,77 @@ bool strings_cut_suffix(so_string s, so_string suffix, so_string* before);
 
 // --- Iterators ---
 
-// strings_seq is a single-use iterator over substrings of a string, created
-// by strings_split_seq and the functions below. strings_seq_next yields the
+// strings_iter is a single-use iterator over substrings of a string, created
+// by strings_split and the functions below. strings_iter_next yields the
 // substrings in turn:
 //
-//	strings_seq it = strings_split_seq(s, so_str(","));
+//	strings_iter it = strings_split(s, so_str(","));
 //	so_string part;
-//	while (strings_seq_next(&it, &part)) { ... }
+//	while (strings_iter_next(&it, &part)) { ... }
 //
 // The substrings are views of the input; the iterator never allocates.
 // Its fields are private.
-typedef struct strings_seq {
+typedef struct strings_iter {
     int kind;
     so_string rest;
     so_string sep;
     bool (*f)(so_rune);
     bool done;
-} strings_seq;
+} strings_iter;
 
-// strings_seq_next sets part (if not NULL) to the next substring and reports
+// strings_iter_next sets part (if not NULL) to the next substring and reports
 // whether there was one. Once it returns false, it keeps returning false.
-bool strings_seq_next(strings_seq* it, so_string* part);
+bool strings_iter_next(strings_iter* it, so_string* part);
 
-// strings_split_seq returns an iterator over all substrings of s separated
+// strings_split returns an iterator over all substrings of s separated
 // by sep. If s does not contain sep and sep is not empty, it yields s alone.
 // If sep is empty, it splits after each UTF-8 sequence. If both s and sep
 // are empty, it yields nothing.
-strings_seq strings_split_seq(so_string s, so_string sep);
+strings_iter strings_split(so_string s, so_string sep);
 
-// strings_split_after_seq returns an iterator over substrings of s split
+// strings_split_after returns an iterator over substrings of s split
 // after each instance of sep. The substrings include sep. Otherwise it is
-// like strings_split_seq.
-strings_seq strings_split_after_seq(so_string s, so_string sep);
+// like strings_split.
+strings_iter strings_split_after(so_string s, so_string sep);
 
-// strings_fields_seq returns an iterator over substrings of s split around
+// strings_fields returns an iterator over substrings of s split around
 // runs of whitespace characters, as defined by unicode_is_space. If s
 // contains only white space, it yields nothing.
-strings_seq strings_fields_seq(so_string s);
+strings_iter strings_fields(so_string s);
 
-// strings_fields_func_seq returns an iterator over substrings of s split
+// strings_fields_func returns an iterator over substrings of s split
 // around runs of Unicode code points satisfying f(c). If all code points in
 // s satisfy f(c), or s is empty, it yields nothing.
-strings_seq strings_fields_func_seq(so_string s, bool (*f)(so_rune));
+strings_iter strings_fields_func(so_string s, bool (*f)(so_rune));
 
 // strings_lines returns an iterator over the newline-terminated lines in s.
 // The lines include their terminating newlines. If s is empty, it yields no
 // lines at all. If s does not end in a newline, the final line does not end
 // in a newline.
-strings_seq strings_lines(so_string s);
+strings_iter strings_lines(so_string s);
 
-// strings_rune_seq is a single-use iterator over the runes of a string,
-// created by strings_runes_seq:
+// strings_rune_iter is a single-use iterator over the runes of a string,
+// created by strings_runes:
 //
-//	strings_rune_seq it = strings_runes_seq(s);
+//	strings_rune_iter it = strings_runes(s);
 //	so_int i;
 //	so_rune r;
-//	while (strings_rune_seq_next(&it, &i, &r)) { ... }
+//	while (strings_rune_iter_next(&it, &i, &r)) { ... }
 //
 // Its fields are private.
-typedef struct strings_rune_seq {
+typedef struct strings_rune_iter {
     so_string s;
     so_int i;
-} strings_rune_seq;
+} strings_rune_iter;
 
-// strings_runes_seq returns an iterator over the runes of s.
-strings_rune_seq strings_runes_seq(so_string s);
+// strings_runes returns an iterator over the runes of s.
+strings_rune_iter strings_runes(so_string s);
 
-// strings_rune_seq_next sets i (if not NULL) to the byte offset of the next
+// strings_rune_iter_next sets i (if not NULL) to the byte offset of the next
 // rune in the string and r (if not NULL) to the rune itself, and reports
 // whether there was one. An invalid UTF-8 byte yields utf8_rune_error and
 // advances by one byte. Once it returns false, it keeps returning false.
-bool strings_rune_seq_next(strings_rune_seq* it, so_int* i, so_rune* r);
+bool strings_rune_iter_next(strings_rune_iter* it, so_int* i, so_rune* r);
 
 // --- Builder ---
 

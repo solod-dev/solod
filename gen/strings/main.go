@@ -247,7 +247,7 @@ var joinTests = []struct {
 	{[]string{"日本", "語"}, "\xff"},
 }
 
-// splitTests are {s, sep} inputs for split_seq and split_after_seq (Go's
+// splitTests are {s, sep} inputs for split and split_after (Go's
 // splittests and splitaftertests, plus edge cases).
 var splitTests = [][2]string{
 	{"abcd", ""}, {"☺☻☹", ""}, {"a,b,c,d", ","}, {"1 2 3 4", " "}, {"1 2", " "},
@@ -257,7 +257,7 @@ var splitTests = [][2]string{
 	{"aaa", "aa"}, {"abc", "abc"}, {"abc", "abcd"},
 }
 
-// fieldsTests are inputs for fields_seq (Go's fieldstests).
+// fieldsTests are inputs for fields (Go's fieldstests).
 var fieldsTests = []string{
 	"", " ", " \t ", "\u2000", "  abc  ", "1 2 3 4", "1  2  3  4", "1\t\t2\t\t3\t4",
 	"1\u20002\u20013\u20024", "\u2000\u2001\u2002", "\n™\t™\n", "\n\u20001™2\u2000 \u2001 ™",
@@ -270,7 +270,7 @@ var linesTests = []string{
 	"", "\n", "\n\n", "abc", "abc\n", "abc\ndef", "abc\ndef\n", "a\r\nb", "\nabc\n\n", "☺\n☻",
 }
 
-// runesTests are inputs for runes_seq, with invalid, truncated, overlong,
+// runesTests are inputs for runes, with invalid, truncated, overlong,
 // surrogate and out-of-range UTF-8.
 var runesTests = []string{
 	"", "abc", "héllo", "Hello, 世界", "\U0010FFFF", "�", "\x00\x7f\x80", "\xff",
@@ -541,7 +541,7 @@ func main() {
 	}
 	write(dir, "split.inc", sp)
 
-	// Fields: {f, s, fields}, with f = NULL for fields_seq.
+	// Fields: {f, s, fields}, with f = NULL for fields.
 	var fl []string
 	for _, s := range fieldsTests {
 		fl = append(fl, fmt.Sprintf("{NULL, %s, %s},", cstr(s), cstrs(slices.Collect(strings.FieldsSeq(s)))))

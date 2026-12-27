@@ -173,17 +173,17 @@ static const runes_case runes_cases[] = {
 #include "so/strings/testdata/runes.inc"
 };
 
-// want_seq checks that it yields want, as views of s, and then stays done.
-static void want_seq(testing_t* t, strings_seq it, so_string s, so_strings want) {
+// want_iter checks that it yields want, as views of s, and then stays done.
+static void want_iter(testing_t* t, strings_iter it, so_string s, so_strings want) {
     so_string part;
     so_int n = 0;
-    while (strings_seq_next(&it, &part)) {
+    while (strings_iter_next(&it, &part)) {
         if (n < want.len) testing_want_equal(t, part, want.data[n]);
         testing_want_true(t, part.len == 0 || (part.data >= s.data && part.data + part.len <= s.data + s.len));
         n++;
     }
     testing_want_equal(t, n, want.len);
-    testing_want_equal(t, strings_seq_next(&it, &part), false);
+    testing_want_equal(t, strings_iter_next(&it, &part), false);
 }
 
 static void test_index(testing_t* t) {
@@ -406,21 +406,21 @@ static void test_replace(testing_t* t) {
     }
 }
 
-static void test_split_seq(testing_t* t) {
+static void test_split(testing_t* t) {
     for (so_int i = 0; i < so_countof(split_cases); i++) {
         testing_row(t, i);
         const split_case* c = &split_cases[i];
-        want_seq(t, strings_split_seq(c->s, c->sep), c->s, c->split);
-        want_seq(t, strings_split_after_seq(c->s, c->sep), c->s, c->split_after);
+        want_iter(t, strings_split(c->s, c->sep), c->s, c->split);
+        want_iter(t, strings_split_after(c->s, c->sep), c->s, c->split_after);
     }
 }
 
-static void test_fields_seq(testing_t* t) {
+static void test_fields(testing_t* t) {
     for (so_int i = 0; i < so_countof(fields_cases); i++) {
         testing_row(t, i);
         const fields_case* c = &fields_cases[i];
-        strings_seq it = c->f ? strings_fields_func_seq(c->s, c->f) : strings_fields_seq(c->s);
-        want_seq(t, it, c->s, c->fields);
+        strings_iter it = c->f ? strings_fields_func(c->s, c->f) : strings_fields(c->s);
+        want_iter(t, it, c->s, c->fields);
     }
 }
 
@@ -428,26 +428,26 @@ static void test_lines(testing_t* t) {
     for (so_int i = 0; i < so_countof(lines_cases); i++) {
         testing_row(t, i);
         const lines_case* c = &lines_cases[i];
-        want_seq(t, strings_lines(c->s), c->s, c->lines);
+        want_iter(t, strings_lines(c->s), c->s, c->lines);
     }
 }
 
-static void test_seq_null_part(testing_t* t) {
+static void test_iter_null_part(testing_t* t) {
     // part may be NULL, for example to count the parts.
-    strings_seq it = strings_split_seq(so_str("a,b,c"), so_str(","));
+    strings_iter it = strings_split(so_str("a,b,c"), so_str(","));
     so_int n = 0;
-    while (strings_seq_next(&it, NULL)) n++;
+    while (strings_iter_next(&it, NULL)) n++;
     testing_want_equal(t, n, 3);
 }
 
-static void test_runes_seq(testing_t* t) {
+static void test_runes(testing_t* t) {
     for (so_int k = 0; k < so_countof(runes_cases); k++) {
         testing_row(t, k);
         const runes_case* c = &runes_cases[k];
-        strings_rune_seq it = strings_runes_seq(c->s);
+        strings_rune_iter it = strings_runes(c->s);
         so_int i, n = 0;
         so_rune r;
-        while (strings_rune_seq_next(&it, &i, &r)) {
+        while (strings_rune_iter_next(&it, &i, &r)) {
             if (n < c->n) {
                 testing_want_equal(t, i, c->offsets[n]);
                 testing_want_equal(t, r, c->runes[n]);
@@ -455,22 +455,22 @@ static void test_runes_seq(testing_t* t) {
             n++;
         }
         testing_want_equal(t, n, c->n);
-        testing_want_equal(t, strings_rune_seq_next(&it, &i, &r), false);
+        testing_want_equal(t, strings_rune_iter_next(&it, &i, &r), false);
     }
 }
 
-static void test_runes_seq_null(testing_t* t) {
+static void test_runes_null(testing_t* t) {
     // i and r may be NULL, for example to count the runes.
     so_string s = so_str("a\xffé世");
-    strings_rune_seq it = strings_runes_seq(s);
+    strings_rune_iter it = strings_runes(s);
     so_int n = 0;
-    while (strings_rune_seq_next(&it, NULL, NULL)) n++;
+    while (strings_rune_iter_next(&it, NULL, NULL)) n++;
     testing_want_equal(t, n, utf8_rune_count_in_string(s));
 
-    it = strings_runes_seq(s);
+    it = strings_runes(s);
     so_rune r;
     so_rune want[] = {'a', utf8_rune_error, 0xe9, 0x4e16};
-    for (n = 0; strings_rune_seq_next(&it, NULL, &r); n++) testing_want_equal(t, r, want[n]);
+    for (n = 0; strings_rune_iter_next(&it, NULL, &r); n++) testing_want_equal(t, r, want[n]);
     testing_want_equal(t, n, 4);
 }
 
@@ -564,7 +564,7 @@ static const testing_test tests[] = {
     {"cut_alias", test_cut_alias},
     {"cut", test_cut},
     {"equal_fold", test_equal_fold},
-    {"fields_seq", test_fields_seq},
+    {"fields", test_fields},
     {"func", test_func},
     {"index_any", test_index_any},
     {"index_byte", test_index_byte},
@@ -578,10 +578,10 @@ static const testing_test tests[] = {
     {"repeat_panics", test_repeat_panics},
     {"repeat", test_repeat},
     {"replace", test_replace},
-    {"runes_seq_null", test_runes_seq_null},
-    {"runes_seq", test_runes_seq},
-    {"seq_null_part", test_seq_null_part},
-    {"split_seq", test_split_seq},
+    {"runes_null", test_runes_null},
+    {"runes", test_runes},
+    {"iter_null_part", test_iter_null_part},
+    {"split", test_split},
     {"trim_space", test_trim_space},
     {"trim", test_trim},
     {"views", test_views},

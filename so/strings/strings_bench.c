@@ -29,9 +29,9 @@ static void bench_compare(testing_b* b) {
 static void bench_fields(testing_b* b) {
     so_string str = strings_repeat(&mem_system, so_str("01234567890αβ γδεζ"), 16);
     while (testing_b_loop(b)) {
-        strings_seq it = strings_fields_seq(str);
+        strings_iter it = strings_fields(str);
         so_int n = 0;
-        while (strings_seq_next(&it, NULL)) n++;
+        while (strings_iter_next(&it, NULL)) n++;
         sink_int = n;
     }
     mem_delete_string(&mem_system, str);
@@ -84,9 +84,9 @@ static void bench_replace_all(testing_b* b) {
 static void bench_split(testing_b* b) {
     so_string str = strings_repeat(&mem_system, so_str("01234567890αβγδεζ"), 16);
     while (testing_b_loop(b)) {
-        strings_seq it = strings_split_seq(str, so_str("γ"));
+        strings_iter it = strings_split(str, so_str("γ"));
         so_int n = 0;
-        while (strings_seq_next(&it, NULL)) n++;
+        while (strings_iter_next(&it, NULL)) n++;
         sink_int = n;
     }
     mem_delete_string(&mem_system, str);

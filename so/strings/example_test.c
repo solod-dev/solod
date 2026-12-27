@@ -28,33 +28,33 @@ static void example_operations(testing_t* t) {
 
 static void example_iterators(testing_t* t) {
     // Split a string into parts (views, no allocation).
-    strings_seq parts = strings_split_seq(so_str("a,b,c"), so_str(","));
+    strings_iter parts = strings_split(so_str("a,b,c"), so_str(","));
     so_string part;
     so_int count = 0;
     // Iterate over the parts of a string (a/b/c).
-    while (strings_seq_next(&parts, &part)) {
+    while (strings_iter_next(&parts, &part)) {
         count++;
     }
     testing_want_equal(t, count, 3);
 
     // Split a string into words around whitespace.
-    strings_seq words = strings_fields_seq(so_str("  one two\tthree\n"));
+    strings_iter words = strings_fields(so_str("  one two\tthree\n"));
     so_string word;
-    strings_seq_next(&words, &word);
+    strings_iter_next(&words, &word);
     testing_want_equal(t, word, so_str("one"));
-    strings_seq_next(&words, &word);
+    strings_iter_next(&words, &word);
     testing_want_equal(t, word, so_str("two"));
 
     // Iterate over the runes (Unicode code points) of a string.
     // i is the byte offset of the rune r.
-    strings_rune_seq runes = strings_runes_seq(so_str("añb"));
+    strings_rune_iter runes = strings_runes(so_str("añb"));
     so_int i;
     so_rune r;
-    strings_rune_seq_next(&runes, &i, &r);
+    strings_rune_iter_next(&runes, &i, &r);
     testing_want_equal(t, r, 'a');
-    strings_rune_seq_next(&runes, &i, &r);
+    strings_rune_iter_next(&runes, &i, &r);
     testing_want_equal(t, r, 0xF1);  // ñ
-    strings_rune_seq_next(&runes, &i, &r);
+    strings_rune_iter_next(&runes, &i, &r);
     testing_want_equal(t, r, 'b');
     testing_want_equal(t, i, 3);  // ñ takes 2 bytes
 }
