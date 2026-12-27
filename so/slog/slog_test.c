@@ -231,6 +231,21 @@ static void test_new_panics(testing_t* t) {
     testing_want_panic(t, slog_new((slog_handler){0}));
 }
 
+static void test_discard_handler(testing_t* t) {
+    slog_logger log = slog_new(slog_discard_handler);
+    testing_want_true(t, !slog_logger_enabled(&log, slog_level_debug));
+    testing_want_true(t, !slog_logger_enabled(&log, slog_level_info));
+    testing_want_true(t, !slog_logger_enabled(&log, slog_level_warn));
+    testing_want_true(t, !slog_logger_enabled(&log, slog_level_error));
+    so_int max = (so_int)(((uint64_t)1 << (sizeof(so_int) * 8 - 1)) - 1);
+    testing_want_true(t, !slog_logger_enabled(&log, max));
+
+    slog_logger_error(&log, so_str("ignored"), slog_attrs_of(slog_int(so_str("n"), 1)));
+
+    slog_record r = {.level = slog_level_error, .message = so_str("direct")};
+    testing_want_equal(t, slog_discard_handler.handle(slog_discard_handler.self, &r), NULL);
+}
+
 static void test_text_level(testing_t* t) {
     static sink out;
     out = (sink){0};
@@ -288,6 +303,7 @@ static const testing_test tests[] = {
     {"attrs", test_attrs},
     {"logger", test_logger},
     {"new_panics", test_new_panics},
+    {"discard_handler", test_discard_handler},
     {"text_level", test_text_level},
     {"text_write_error", test_text_write_error},
     {"text_unlike_go", test_text_unlike_go},

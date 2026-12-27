@@ -67,6 +67,26 @@ slog_attr slog_uint64(so_string key, uint64_t v) {
     return (slog_attr){key, {.kind = slog_kind_uint64, .u64 = v}};
 }
 
+// --- Handlers ---
+
+static bool discard_enabled(void* self, slog_level level) {
+    (void)self;
+    (void)level;
+    return false;
+}
+
+static so_error* discard_handle(void* self, const slog_record* r) {
+    (void)self;
+    (void)r;
+    return NULL;
+}
+
+const slog_handler slog_discard_handler = {
+    .self = NULL,
+    .enabled = discard_enabled,
+    .handle = discard_handle,
+};
+
 // --- Loggers ---
 
 slog_logger slog_new(slog_handler h) {

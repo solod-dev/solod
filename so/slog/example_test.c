@@ -72,10 +72,18 @@ static void example_handler(testing_t* t) {
     testing_want_equal(t, c.counts[2], 2);  // warn
 }
 
+static void example_discard_handler(testing_t* t) {
+    // A logger with slog_discard_handler drops all records without formatting.
+    slog_logger log = slog_new(slog_discard_handler);
+    testing_want_true(t, !slog_logger_enabled(&log, slog_level_error));
+    slog_logger_error(&log, so_str("dropped"), slog_attrs_of(slog_int(so_str("code"), 500)));
+}
+
 static const testing_test tests[] = {
     {"text_handler", example_text_handler},
     {"attrs", example_attrs},
     {"handler", example_handler},
+    {"discard_handler", example_discard_handler},
 };
 
 const testing_suite slog_examples = {"slog_examples", tests, so_countof(tests)};

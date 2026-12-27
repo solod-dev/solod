@@ -181,6 +181,11 @@ slog_text_handler slog_new_text_handler(io_writer w, slog_level level);
 // slog_text_handler_as_handler returns h as a slog_handler.
 slog_handler slog_text_handler_as_handler(slog_text_handler* h);
 
+// slog_discard_handler is a handler that discards all log output.
+// Its enabled method always returns false, and its handle method succeeds
+// without doing anything.
+extern const slog_handler slog_discard_handler;
+
 // --- Loggers ---
 
 // slog_logger records structured information about each call to its log
