@@ -21,6 +21,7 @@ extern const testing_bench_suite slices_benchmarks;
 extern const testing_bench_suite slog_benchmarks;
 extern const testing_bench_suite strconv_benchmarks;
 extern const testing_bench_suite strings_benchmarks;
+extern const testing_bench_suite sync_benchmarks;
 extern const testing_bench_suite time_benchmarks;
 extern const testing_bench_suite utf8_benchmarks;
 
@@ -46,6 +47,7 @@ int main(int argc, char** argv) {
         slog_benchmarks,
         strconv_benchmarks,
         strings_benchmarks,
+        sync_benchmarks,
         time_benchmarks,
         utf8_benchmarks,
     };

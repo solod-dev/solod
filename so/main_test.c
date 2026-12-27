@@ -70,6 +70,8 @@ extern const testing_suite strings_tests;
 extern const testing_suite strings_builder_tests;
 extern const testing_suite strings_reader_tests;
 extern const testing_suite strings_examples;
+extern const testing_suite sync_tests;
+extern const testing_suite sync_examples;
 extern const testing_suite testing_benchmark_tests;
 extern const testing_suite time_tests;
 extern const testing_suite time_examples;
@@ -127,6 +129,8 @@ int main(int argc, char** argv) {
         net_unix_tests,
         os_tests,
         os_examples,
+        sync_tests,
+        sync_examples,
 #endif
         path_tests,
         path_examples,
