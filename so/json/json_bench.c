@@ -9,44 +9,48 @@ static const so_string bench_doc = so_str(
 
 static const so_string uni_doc = so_str("\"\\uD83D\\uDE01\"");
 
+static void emit_doc_with(json_encoder* enc) {
+    json_encoder_begin_object(enc);
+    json_encoder_cstr(enc, "id");
+    json_encoder_int(enc, 12345);
+    json_encoder_cstr(enc, "name");
+    json_encoder_cstr(enc, "widget");
+    json_encoder_cstr(enc, "active");
+    json_encoder_bool(enc, true);
+    json_encoder_cstr(enc, "ratio");
+    json_encoder_float(enc, 0.75);
+    json_encoder_cstr(enc, "note");
+    json_encoder_cstr(enc, "a\"b\tc");
+    json_encoder_cstr(enc, "tags");
+    json_encoder_begin_array(enc);
+    json_encoder_cstr(enc, "alpha");
+    json_encoder_cstr(enc, "beta");
+    json_encoder_cstr(enc, "gamma");
+    json_encoder_end_array(enc);
+    json_encoder_cstr(enc, "nested");
+    json_encoder_begin_object(enc);
+    json_encoder_cstr(enc, "x");
+    json_encoder_int(enc, 1);
+    json_encoder_cstr(enc, "y");
+    json_encoder_int(enc, 2);
+    json_encoder_cstr(enc, "z");
+    json_encoder_begin_array(enc);
+    json_encoder_int(enc, 10);
+    json_encoder_int(enc, 20);
+    json_encoder_int(enc, 30);
+    json_encoder_end_array(enc);
+    json_encoder_end_object(enc);
+    json_encoder_cstr(enc, "missing");
+    json_encoder_null(enc);
+    json_encoder_cstr(enc, "count");
+    json_encoder_int(enc, 42);
+    json_encoder_end_object(enc);
+    json_encoder_flush(enc);
+}
+
 static void emit_doc(io_writer w) {
     json_encoder enc = json_new_encoder(w);
-    json_encoder_begin_object(&enc);
-    json_encoder_cstr(&enc, "id");
-    json_encoder_int(&enc, 12345);
-    json_encoder_cstr(&enc, "name");
-    json_encoder_cstr(&enc, "widget");
-    json_encoder_cstr(&enc, "active");
-    json_encoder_bool(&enc, true);
-    json_encoder_cstr(&enc, "ratio");
-    json_encoder_float(&enc, 0.75);
-    json_encoder_cstr(&enc, "note");
-    json_encoder_cstr(&enc, "a\"b\tc");
-    json_encoder_cstr(&enc, "tags");
-    json_encoder_begin_array(&enc);
-    json_encoder_cstr(&enc, "alpha");
-    json_encoder_cstr(&enc, "beta");
-    json_encoder_cstr(&enc, "gamma");
-    json_encoder_end_array(&enc);
-    json_encoder_cstr(&enc, "nested");
-    json_encoder_begin_object(&enc);
-    json_encoder_cstr(&enc, "x");
-    json_encoder_int(&enc, 1);
-    json_encoder_cstr(&enc, "y");
-    json_encoder_int(&enc, 2);
-    json_encoder_cstr(&enc, "z");
-    json_encoder_begin_array(&enc);
-    json_encoder_int(&enc, 10);
-    json_encoder_int(&enc, 20);
-    json_encoder_int(&enc, 30);
-    json_encoder_end_array(&enc);
-    json_encoder_end_object(&enc);
-    json_encoder_cstr(&enc, "missing");
-    json_encoder_null(&enc);
-    json_encoder_cstr(&enc, "count");
-    json_encoder_int(&enc, 42);
-    json_encoder_end_object(&enc);
-    json_encoder_flush(&enc);
+    emit_doc_with(&enc);
 }
 
 static void bench_decode_bytes(testing_b* b) {
@@ -136,11 +140,28 @@ static void bench_encode(testing_b* b) {
     testing_keep(&sink);
 }
 
+static void bench_encode_indent(testing_b* b) {
+    so_byte out[1024];
+    bytes_buffer buf = bytes_fixed_buffer((so_bytes){out, 0, sizeof(out)});
+    json_encoder enc = json_new_encoder_indent(bytes_buffer_as_writer(&buf), so_str("  "));
+    emit_doc_with(&enc);
+    testing_b_set_bytes(b, bytes_buffer_len(&buf));
+    int64_t sink = 0;
+    while (testing_b_loop(b)) {
+        bytes_buffer_reset(&buf);
+        enc = json_new_encoder_indent(bytes_buffer_as_writer(&buf), so_str("  "));
+        emit_doc_with(&enc);
+        sink += bytes_buffer_len(&buf);
+    }
+    testing_keep(&sink);
+}
+
 static const testing_benchmark benchmarks[] = {
     {"decode_bytes", bench_decode_bytes},
     {"decode_reader", bench_decode_reader},
     {"decode_unicode", bench_decode_unicode},
     {"encode", bench_encode},
+    {"encode_indent", bench_encode_indent},
 };
 
 const testing_bench_suite json_benchmarks = {"json", benchmarks, so_countof(benchmarks)};

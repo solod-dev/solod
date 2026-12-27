@@ -314,8 +314,98 @@ static void test_writer_errors(testing_t* t) {
     testing_want_equal(t, bytes_buffer_string(&b), so_str("[1"));
 }
 
+static void test_indent(testing_t* t) {
+    so_byte out[512];
+    bytes_buffer b = bytes_fixed_buffer((so_bytes){out, 0, sizeof(out)});
+    json_encoder e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str("  "));
+
+    json_encoder_begin_object(&e);
+    json_encoder_cstr(&e, "a");
+    json_encoder_int(&e, 1);
+    json_encoder_cstr(&e, "b");
+    json_encoder_begin_array(&e);
+    json_encoder_int(&e, 2);
+    json_encoder_int(&e, 3);
+    json_encoder_end_array(&e);
+    json_encoder_cstr(&e, "c");
+    json_encoder_begin_object(&e);
+    json_encoder_end_object(&e);
+    json_encoder_cstr(&e, "d");
+    json_encoder_begin_array(&e);
+    json_encoder_end_array(&e);
+    json_encoder_end_object(&e);
+    json_encoder_flush(&e);
+
+    so_string want = so_str(
+        "{\n"
+        "  \"a\": 1,\n"
+        "  \"b\": [\n"
+        "    2,\n"
+        "    3\n"
+        "  ],\n"
+        "  \"c\": {},\n"
+        "  \"d\": []\n"
+        "}");
+    testing_want_equal(t, json_encoder_err(&e), NULL);
+    testing_want_equal(t, bytes_buffer_string(&b), want);
+
+    // Output must be valid JSON accepted by json_decoder.
+    json_decoder d = json_bytes_decoder(testing_allocator(t), bytes_buffer_bytes(&b));
+    while (json_decoder_next(&d)) {
+    }
+    testing_want_equal(t, json_decoder_err(&d), NULL);
+    json_decoder_free(&d);
+
+    // Tab indentation.
+    bytes_buffer_reset(&b);
+    e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str("\t"));
+    json_encoder_begin_array(&e);
+    json_encoder_begin_object(&e);
+    json_encoder_cstr(&e, "k");
+    json_encoder_bool(&e, true);
+    json_encoder_end_object(&e);
+    json_encoder_end_array(&e);
+    json_encoder_flush(&e);
+    testing_want_equal(t, json_encoder_err(&e), NULL);
+    testing_want_equal(t, bytes_buffer_string(&b), so_str("[\n\t{\n\t\t\"k\": true\n\t}\n]"));
+
+    // Empty containers and primitives stay compact.
+    bytes_buffer_reset(&b);
+    e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str("  "));
+    json_encoder_begin_object(&e);
+    json_encoder_end_object(&e);
+    json_encoder_flush(&e);
+    testing_want_equal(t, bytes_buffer_string(&b), so_str("{}"));
+
+    bytes_buffer_reset(&b);
+    e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str("  "));
+    json_encoder_begin_array(&e);
+    json_encoder_end_array(&e);
+    json_encoder_flush(&e);
+    testing_want_equal(t, bytes_buffer_string(&b), so_str("[]"));
+
+    bytes_buffer_reset(&b);
+    e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str("  "));
+    json_encoder_int(&e, 42);
+    json_encoder_flush(&e);
+    testing_want_equal(t, bytes_buffer_string(&b), so_str("42"));
+
+    // Empty indent string behaves like json_new_encoder.
+    bytes_buffer_reset(&b);
+    e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str(""));
+    json_encoder_begin_object(&e);
+    json_encoder_cstr(&e, "x");
+    json_encoder_int(&e, 1);
+    json_encoder_end_object(&e);
+    json_encoder_flush(&e);
+    testing_want_equal(t, bytes_buffer_string(&b), so_str("{\"x\":1}"));
+}
+
 static void test_panics(testing_t* t) {
     testing_want_panic(t, json_new_encoder((io_writer){0}));
+    testing_want_panic(t, json_new_encoder_indent((io_writer){0}, so_str("  ")));
+    testing_want_panic(t, json_new_encoder_indent(io_discard, so_str("  x")));
+    testing_want_panic(t, json_new_encoder_indent(io_discard, so_str("\n")));
     json_encoder e = json_new_encoder(io_discard);
     testing_want_panic(t, json_encoder_cstr(&e, NULL));
 }
@@ -324,6 +414,7 @@ static const testing_test tests[] = {
     {"primitives", test_primitives},
     {"strings", test_strings},
     {"containers", test_containers},
+    {"indent", test_indent},
     {"long_output_roundtrip", test_long_output_roundtrip},
     {"errors", test_errors},
     {"writer_errors", test_writer_errors},

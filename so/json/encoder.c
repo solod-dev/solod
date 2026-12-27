@@ -106,6 +106,13 @@ static bool allow_nest(json_encoder* e) {
     return true;
 }
 
+static void write_indent(json_encoder* e) {
+    enc_write_byte(e, '\n');
+    for (so_int i = 0; i < e->depth; i++) {
+        enc_write(e, e->indent);
+    }
+}
+
 static void write_sep(json_encoder* e) {
     if (e->depth == 0) {
         e->has_root = true;
@@ -117,12 +124,22 @@ static void write_sep(json_encoder* e) {
     uint8_t next = (cnt == 1) ? 2 : 1;
     e->stack[e->depth - 1] = (uint8_t)((top & enc_obj_flag) | next);
     if (cnt == 0) {
+        if (e->indent.len > 0) {
+            write_indent(e);
+        }
         return;
     }
     if (is_obj && cnt == 1) {
-        enc_write_byte(e, ':');
+        if (e->indent.len > 0) {
+            enc_write(e, so_str(": "));
+        } else {
+            enc_write_byte(e, ':');
+        }
     } else {
         enc_write_byte(e, ',');
+        if (e->indent.len > 0) {
+            write_indent(e);
+        }
     }
 }
 
@@ -223,6 +240,17 @@ json_encoder json_new_encoder(io_writer w) {
     return (json_encoder){.w = w};
 }
 
+json_encoder json_new_encoder_indent(io_writer w, so_string indent) {
+    so_assert(w.write != NULL, "json_new_encoder_indent: null writer");
+#if !defined(SO_NO_ASSERT)
+    for (so_int i = 0; i < indent.len; i++) {
+        so_byte c = indent.data[i];
+        so_assert(c == ' ' || c == '\t', "json_new_encoder_indent: indent must be spaces or tabs");
+    }
+#endif
+    return (json_encoder){.w = w, .indent = indent};
+}
+
 void json_encoder_begin_object(json_encoder* e) {
     if (!allow_value(e) || !allow_nest(e)) {
         return;
@@ -245,7 +273,11 @@ void json_encoder_end_object(json_encoder* e) {
         e->err = &json_err_syntax;  // no open object, or key without value
         return;
     }
+    bool non_empty = (top & enc_count_mask) != 0;
     pop_frame(e);
+    if (non_empty && e->indent.len > 0) {
+        write_indent(e);
+    }
     enc_write_byte(e, '}');
 }
 
@@ -262,11 +294,20 @@ void json_encoder_end_array(json_encoder* e) {
     if (e->err != NULL) {
         return;
     }
-    if (e->depth == 0 || (e->stack[e->depth - 1] & enc_obj_flag) != 0) {
+    if (e->depth == 0) {
         e->err = &json_err_syntax;
         return;
     }
+    uint8_t top = e->stack[e->depth - 1];
+    if ((top & enc_obj_flag) != 0) {
+        e->err = &json_err_syntax;
+        return;
+    }
+    bool non_empty = (top & enc_count_mask) != 0;
     pop_frame(e);
+    if (non_empty && e->indent.len > 0) {
+        write_indent(e);
+    }
     enc_write_byte(e, ']');
 }
 

@@ -189,6 +189,7 @@ bool json_decoder_bool(json_decoder* d);
 // All fields are private.
 typedef struct json_encoder {
     io_writer w;
+    so_string indent;
     uint8_t stack[json_max_depth];
     so_int depth;
     bool has_root;
@@ -197,9 +198,14 @@ typedef struct json_encoder {
     so_int out_n;
 } json_encoder;
 
-// json_new_encoder returns an encoder that writes to w. It does not allocate
-// heap memory. Call json_encoder_flush when the document is complete.
+// json_new_encoder returns an encoder that writes compact JSON to w. It does
+// not allocate heap memory. Call json_encoder_flush when the document is complete.
 json_encoder json_new_encoder(io_writer w);
+
+// json_new_encoder_indent returns an encoder that formats output with the given
+// indentation string (which must consist only of spaces or tabs). An empty
+// indent produces compact output, identical to json_new_encoder.
+json_encoder json_new_encoder_indent(io_writer w, so_string indent);
 
 // json_encoder_begin_object writes '{'.
 void json_encoder_begin_object(json_encoder* e);

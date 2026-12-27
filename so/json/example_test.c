@@ -101,6 +101,29 @@ static void example_encoder(testing_t* t) {
                        so_str("{\"name\":\"Alice\",\"balance\":{\"currency\":\"USD\",\"amount\":100}}"));
 }
 
+static void example_encoder_indent(testing_t* t) {
+    so_byte buf[256];
+    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, sizeof(buf)});
+    json_encoder enc = json_new_encoder_indent(bytes_buffer_as_writer(&out), so_str("  "));
+
+    person p = {
+        .name = so_str("Alice"),
+        .balance = {.currency = so_str("USD"), .amount = 100},
+    };
+    person_encode(&p, &enc);
+    json_encoder_flush(&enc);
+
+    testing_want_equal(t, json_encoder_err(&enc), NULL);
+    testing_want_equal(t, bytes_buffer_string(&out),
+                       so_str("{\n"
+                              "  \"name\": \"Alice\",\n"
+                              "  \"balance\": {\n"
+                              "    \"currency\": \"USD\",\n"
+                              "    \"amount\": 100\n"
+                              "  }\n"
+                              "}"));
+}
+
 static void example_bytes_decoder(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     so_string src = so_str("{\"name\":\"Alice\",\"balance\":{\"currency\":\"USD\",\"amount\":100}}");
@@ -142,6 +165,7 @@ static void example_stream_decoder(testing_t* t) {
 
 static const testing_test examples[] = {
     {"encoder", example_encoder},
+    {"encoder_indent", example_encoder_indent},
     {"bytes_decoder", example_bytes_decoder},
     {"stream_decoder", example_stream_decoder},
 };
