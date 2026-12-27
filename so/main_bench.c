@@ -24,6 +24,7 @@ extern const testing_bench_suite strings_benchmarks;
 extern const testing_bench_suite sync_benchmarks;
 extern const testing_bench_suite time_benchmarks;
 extern const testing_bench_suite utf8_benchmarks;
+extern const testing_bench_suite uuid_benchmarks;
 
 int main(int argc, char** argv) {
     const testing_bench_suite suites[] = {
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
         sync_benchmarks,
         time_benchmarks,
         utf8_benchmarks,
+        uuid_benchmarks,
     };
     return testing_bench_main(argc, argv, suites, so_countof(suites));
 }

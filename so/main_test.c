@@ -77,6 +77,8 @@ extern const testing_suite time_tests;
 extern const testing_suite time_examples;
 extern const testing_suite utf8_tests;
 extern const testing_suite utf8_examples;
+extern const testing_suite uuid_tests;
+extern const testing_suite uuid_examples;
 
 int main(int argc, char** argv) {
     const testing_suite suites[] = {
@@ -158,6 +160,8 @@ int main(int argc, char** argv) {
         unicode_examples,
         utf8_tests,
         utf8_examples,
+        uuid_tests,
+        uuid_examples,
     };
     return testing_main(argc, argv, suites, so_countof(suites));
 }
