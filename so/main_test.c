@@ -26,6 +26,8 @@ extern const testing_suite filepath_examples;
 extern const testing_suite hash_tests;
 extern const testing_suite hex_tests;
 extern const testing_suite hex_examples;
+extern const testing_suite hmac_tests;
+extern const testing_suite hmac_examples;
 extern const testing_suite io_tests;
 extern const testing_suite io_examples;
 extern const testing_suite mem_tests;
@@ -98,6 +100,8 @@ int main(int argc, char** argv) {
         hash_tests,
         hex_tests,
         hex_examples,
+        hmac_tests,
+        hmac_examples,
         io_tests,
         io_examples,
         mem_tests,

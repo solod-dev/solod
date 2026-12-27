@@ -96,6 +96,7 @@ vectors:
 	cd gen && GOOS=windows GOARCH=amd64 go build -o ../build/gen-filepath.exe ./filepath
 	wine build/gen-filepath.exe Z:$(GO_FILEPATH_TEST) Z:$(CURDIR)/so/filepath/testdata windows >/dev/null 2>&1
 	cd gen && go run ./hex ../so/hex/testdata
+	cd gen && go run ./hmac ../so/hmac/testdata
 	cd gen && go run ./mem ../so/mem/testdata
 	cd gen && go run ./net ../so/net/testdata
 	cd gen && go run ./netip ../so/netip/testdata
