@@ -30,6 +30,9 @@ extern const testing_suite hmac_tests;
 extern const testing_suite hmac_examples;
 extern const testing_suite io_tests;
 extern const testing_suite io_examples;
+extern const testing_suite json_decoder_tests;
+extern const testing_suite json_encoder_tests;
+extern const testing_suite json_examples;
 extern const testing_suite mem_tests;
 extern const testing_suite mem_examples;
 extern const testing_suite net_tests;
@@ -104,6 +107,9 @@ int main(int argc, char** argv) {
         hmac_examples,
         io_tests,
         io_examples,
+        json_decoder_tests,
+        json_encoder_tests,
+        json_examples,
         mem_tests,
         mem_examples,
         netip_tests,
