@@ -1,7 +1,7 @@
 # Usage: make test [mode=default|fast|gcc|bare|i386|riscv64|windows] [run=Filter] [v=1]
 #        make bench [run=Filter] [n=Iterations]  (make bench > doc/benchmarks.txt
 #                                                  to update the baseline)
-#        make dist [version=X.Y.Z] | vectors | fmt
+#        make dist [version=X.Y.Z] | loc [pkg=Name] | vectors | fmt
 
 mode ?= default
 heap ?= 4194304
@@ -57,7 +57,7 @@ else
   $(error unknown mode: $(mode))
 endif
 
-.PHONY: test build bench vectors fmt dist clean
+.PHONY: test build bench loc vectors fmt dist clean
 
 test: build
 	$(RUN)
@@ -119,6 +119,12 @@ vectors:
 
 fmt:
 	clang-format -i $(wildcard so/*.c so/*/*.[ch] so/*/*/*.[ch])
+
+LOC_FILES = $(filter-out %_test.c %_bench.c,$(wildcard so/$(if $(pkg),$(pkg),*)/*.[ch]))
+
+loc:
+	@test -n "$(LOC_FILES)" || { echo "unknown package: $(pkg)" >&2; exit 1; }
+	@scc --no-cocomo --no-size $(LOC_FILES)
 
 # dist packs the library sources and generated tables
 # (without tests, benchmarks, test data, or test harnesses)

@@ -3,7 +3,7 @@
 
 static volatile so_string sink;
 
-#define sample_path "/usr/local/share/doc/solod/design.md"
+#define sample_path "/usr/local/share/doc/solod/readme.md"
 #define dirty_path "/a/b/../c/./d//e/../../f/g"
 
 static void clean(testing_b* b, so_string p) {

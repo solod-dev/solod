@@ -1,4 +1,4 @@
-# Solod library design
+# Concepts
 
 Most of the design decisions are obvious from the code. This document explains the rest.
 
