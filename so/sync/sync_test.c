@@ -447,6 +447,252 @@ static void test_num_cpu(testing_t* t) {
     testing_want_true(t, sync_num_cpu() >= 1);
 }
 
+// --- Channels ---
+
+sync_define_chan(int_chan, so_int);
+
+typedef struct chan_item {
+    so_int id;
+    so_string tag;
+} chan_item;
+
+sync_define_chan(item_chan, chan_item);
+
+static void test_chan_basic(testing_t* t) {
+    so_int buf[3];
+    int_chan ch;
+    sync_chan_init(&ch, buf, so_countof(buf));
+
+    testing_want_equal(t, sync_chan_cap(&ch), 3);
+    testing_want_equal(t, sync_chan_len(&ch), 0);
+
+    // Fill, partially drain, and wrap around the ring buffer.
+    sync_chan_send(&ch, 10);
+    sync_chan_send(&ch, 20);
+    sync_chan_send(&ch, 30);
+    testing_want_equal(t, sync_chan_len(&ch), 3);
+
+    so_int v = 0;
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 10);
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 20);
+    testing_want_equal(t, sync_chan_len(&ch), 1);
+
+    sync_chan_send(&ch, 40);
+    sync_chan_send(&ch, 50);
+    testing_want_equal(t, sync_chan_len(&ch), 3);
+
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 30);
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 40);
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 50);
+    testing_want_equal(t, sync_chan_len(&ch), 0);
+
+    // Receiving with NULL out discards the value.
+    sync_chan_send(&ch, 60);
+    testing_want_true(t, sync_chan_recv(&ch, NULL));
+    testing_want_equal(t, sync_chan_len(&ch), 0);
+
+    sync_chan_free(&ch);
+
+    // Capacity 1 and struct elements.
+    chan_item item_buf[1];
+    item_chan ich;
+    sync_chan_init(&ich, item_buf, so_countof(item_buf));
+    sync_chan_send(&ich, ((chan_item){.id = 7, .tag = so_str("ok")}));
+    chan_item got = {0};
+    testing_want_true(t, sync_chan_recv(&ich, &got));
+    testing_want_equal(t, got.id, 7);
+    testing_want_equal(t, got.tag, so_str("ok"));
+    sync_chan_free(&ich);
+}
+
+static void test_chan_close_drain(testing_t* t) {
+    so_int buf[4];
+    int_chan ch;
+    sync_chan_init(&ch, buf, so_countof(buf));
+
+    sync_chan_send(&ch, 1);
+    sync_chan_send(&ch, 2);
+    sync_chan_send(&ch, 3);
+    sync_chan_close(&ch);
+
+    so_int v = 0;
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 1);
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 2);
+    testing_want_true(t, sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 3);
+
+    // Once drained, recv returns false and zeroes *out.
+    v = 999;
+    testing_want_true(t, !sync_chan_recv(&ch, &v));
+    testing_want_equal(t, v, 0);
+    testing_want_true(t, !sync_chan_recv(&ch, NULL));
+
+    sync_chan_free(&ch);
+}
+
+typedef struct chan_spsc_state {
+    int_chan ch;
+    so_int count;
+} chan_spsc_state;
+
+static void chan_producer(void* arg) {
+    chan_spsc_state* st = (chan_spsc_state*)arg;
+    for (so_int i = 0; i < st->count; i++) {
+        sync_chan_send(&st->ch, i);
+    }
+    sync_chan_close(&st->ch);
+}
+
+static void test_chan_blocking(testing_t* t) {
+    enum { cap = 4,
+           count = 200 };
+    so_int buf[cap];
+    chan_spsc_state st = {.count = count};
+    sync_chan_init(&st.ch, buf, so_countof(buf));
+
+    sync_thread prod = sync_thread_start(chan_producer, &st);
+
+    so_int expected = 0;
+    so_int v = 0;
+    while (sync_chan_recv(&st.ch, &v)) {
+        testing_want_equal(t, v, expected);
+        expected++;
+    }
+    testing_want_equal(t, expected, count);
+
+    sync_thread_join(prod);
+    sync_chan_free(&st.ch);
+}
+
+typedef struct chan_mpmc_state {
+    int_chan ch;
+    so_int per_producer;
+    _Atomic int64_t sum;
+    _Atomic so_int received;
+} chan_mpmc_state;
+
+static void chan_mpmc_producer(void* arg) {
+    chan_mpmc_state* st = (chan_mpmc_state*)arg;
+    for (so_int i = 1; i <= st->per_producer; i++) {
+        sync_chan_send(&st->ch, i);
+    }
+}
+
+static void chan_mpmc_consumer(void* arg) {
+    chan_mpmc_state* st = (chan_mpmc_state*)arg;
+    so_int v = 0;
+    while (sync_chan_recv(&st->ch, &v)) {
+        atomic_fetch_add(&st->sum, (int64_t)v);
+        atomic_fetch_add(&st->received, 1);
+    }
+}
+
+static void test_chan_mpmc(testing_t* t) {
+    enum { n_prod = 4,
+           n_cons = 4,
+           cap = 3,
+           per_prod = 1000 };
+    so_int buf[cap];
+    chan_mpmc_state st = {.per_producer = per_prod};
+    sync_chan_init(&st.ch, buf, so_countof(buf));
+
+    sync_thread producers[n_prod];
+    sync_thread consumers[n_cons];
+    for (so_int i = 0; i < n_cons; i++) {
+        consumers[i] = sync_thread_start(chan_mpmc_consumer, &st);
+    }
+    for (so_int i = 0; i < n_prod; i++) {
+        producers[i] = sync_thread_start(chan_mpmc_producer, &st);
+    }
+
+    for (so_int i = 0; i < n_prod; i++) {
+        sync_thread_join(producers[i]);
+    }
+    sync_chan_close(&st.ch);
+    for (so_int i = 0; i < n_cons; i++) {
+        sync_thread_join(consumers[i]);
+    }
+
+    int64_t want_sum = (int64_t)n_prod * (int64_t)per_prod * (int64_t)(per_prod + 1) / 2;
+    testing_want_equal(t, atomic_load(&st.received), n_prod * per_prod);
+    testing_want_equal(t, atomic_load(&st.sum), want_sum);
+
+    sync_chan_free(&st.ch);
+}
+
+typedef struct chan_waiters_state {
+    int_chan ch;
+    _Atomic so_int closed_seen;
+} chan_waiters_state;
+
+static void chan_waiter(void* arg) {
+    chan_waiters_state* st = (chan_waiters_state*)arg;
+    so_int v = 42;
+    if (!sync_chan_recv(&st->ch, &v) && v == 0) {
+        atomic_fetch_add(&st->closed_seen, 1);
+    }
+}
+
+static void test_chan_close_wakes_waiters(testing_t* t) {
+    enum { n_waiters = 4 };
+    so_int buf[2];
+    chan_waiters_state st = {0};
+    sync_chan_init(&st.ch, buf, so_countof(buf));
+
+    sync_thread waiters[n_waiters];
+    for (so_int i = 0; i < n_waiters; i++) {
+        waiters[i] = sync_thread_start(chan_waiter, &st);
+    }
+
+    time_sleep(10 * time_millisecond);
+    testing_want_equal(t, atomic_load(&st.closed_seen), 0);
+
+    sync_chan_close(&st.ch);
+    for (so_int i = 0; i < n_waiters; i++) {
+        sync_thread_join(waiters[i]);
+    }
+    testing_want_equal(t, atomic_load(&st.closed_seen), n_waiters);
+
+    sync_chan_free(&st.ch);
+}
+
+static void delayed_closer(void* arg) {
+    int_chan* ch = (int_chan*)arg;
+    time_sleep(10 * time_millisecond);
+    sync_chan_close(ch);
+}
+
+static void test_chan_panics(testing_t* t) {
+    so_int buf[2];
+    int_chan ch;
+
+    testing_want_panic(t, sync_chan_init(&ch, NULL, 2));
+    testing_want_panic(t, sync_chan_init(&ch, buf, 0));
+    testing_want_panic(t, sync_chan_init(&ch, buf, -1));
+
+    sync_chan_init(&ch, buf, so_countof(buf));
+    sync_chan_close(&ch);
+    testing_want_panic(t, sync_chan_send(&ch, 1));
+    testing_want_panic(t, sync_chan_close(&ch));
+    sync_chan_free(&ch);
+
+    // A sender blocked on a full channel panics when another thread closes it.
+    so_int one_buf[1];
+    sync_chan_init(&ch, one_buf, so_countof(one_buf));
+    sync_chan_send(&ch, 1);
+    sync_thread closer = sync_thread_start(delayed_closer, &ch);
+    testing_want_panic(t, sync_chan_send(&ch, 2));
+    sync_thread_join(closer);
+    sync_chan_free(&ch);
+}
+
 static const testing_test tests[] = {
     {"mutex_basic", test_mutex_basic},
     {"mutex_try_lock_contended", test_mutex_try_lock_contended},
@@ -465,6 +711,12 @@ static const testing_test tests[] = {
     {"thread_start_join", test_thread_start_join},
     {"thread_detach", test_thread_detach},
     {"num_cpu", test_num_cpu},
+    {"chan_basic", test_chan_basic},
+    {"chan_close_drain", test_chan_close_drain},
+    {"chan_blocking", test_chan_blocking},
+    {"chan_mpmc", test_chan_mpmc},
+    {"chan_close_wakes_waiters", test_chan_close_wakes_waiters},
+    {"chan_panics", test_chan_panics},
 };
 
 const testing_suite sync_tests = {"sync", tests, so_countof(tests)};

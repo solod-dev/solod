@@ -101,12 +101,57 @@ static void example_wait_group(testing_t* t) {
     testing_want_equal(t, atomic_load(&st.total), n_workers);
 }
 
+sync_define_chan(example_int_chan, so_int);
+
+typedef struct pool_server {
+    example_int_chan in;
+    _Atomic so_int total;
+} pool_server;
+
+static void pool_worker(void* arg) {
+    pool_server* srv = (pool_server*)arg;
+    so_int v = 0;
+    while (sync_chan_recv(&srv->in, &v)) {
+        atomic_fetch_add(&srv->total, v);
+    }
+}
+
+static void example_chan(testing_t* t) {
+    // Use a fixed-size buffered channel to bound concurrency across workers.
+    enum { n_workers = 4,
+           q_len = 8 };
+    so_int buf[n_workers + q_len];
+    pool_server srv = {0};
+    sync_chan_init(&srv.in, buf, so_countof(buf));
+
+    // Start the workers.
+    sync_thread workers[n_workers];
+    for (so_int i = 0; i < n_workers; i++) {
+        workers[i] = sync_thread_start(pool_worker, &srv);
+    }
+
+    // Process 100 units of work.
+    for (so_int i = 0; i < 100; i++) {
+        sync_chan_send(&srv.in, i);
+    }
+    sync_chan_close(&srv.in);
+
+    // Wait for the workers to finish.
+    for (so_int i = 0; i < n_workers; i++) {
+        sync_thread_join(workers[i]);
+    }
+    sync_chan_free(&srv.in);
+
+    testing_want_equal(t, atomic_load(&srv.total), 4950);
+}
+
 static const testing_test tests[] = {
     {"mutex", example_mutex},
     {"cond", example_cond},
     {"once", example_once},
     {"thread", example_thread},
     {"wait_group", example_wait_group},
+    {"chan", example_chan},
 };
 
 const testing_suite sync_examples = {"sync_examples", tests, so_countof(tests)};

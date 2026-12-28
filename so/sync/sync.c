@@ -176,4 +176,128 @@ so_int sync_num_cpu(void) {
     return sync__num_cpu();
 }
 
+// --- Channels ---
+
+void sync__chan_init(sync__chan* c, void* buf, so_int cap) {
+    so_assert(c != NULL, "sync: nil chan");
+    so_assert(buf != NULL, "sync: nil chan buffer");
+    so_assert(cap > 0, "sync: non-positive chan capacity");
+    sync_mutex_init(&c->mu);
+    sync_cond_init(&c->not_empty, &c->mu);
+    sync_cond_init(&c->not_full, &c->mu);
+    c->cap = cap;
+    c->len = 0;
+    c->head = 0;
+    c->tail = 0;
+    c->send_waiters = 0;
+    c->recv_waiters = 0;
+    c->closed = false;
+}
+
+void sync__chan_send(sync__chan* c, void* buf, so_int elem_size, const void* val) {
+    so_assert(c != NULL, "sync: nil chan");
+    so_assert(buf != NULL && c->cap > 0, "sync: uninitialized chan");
+    sync_mutex_lock(&c->mu);
+    if (c->len == c->cap && !c->closed) {
+        c->send_waiters++;
+        while (c->len == c->cap && !c->closed) {
+            sync_cond_wait(&c->not_full);
+        }
+        c->send_waiters--;
+    }
+    if (c->closed) {
+        sync_mutex_unlock(&c->mu);
+        so_panic("sync: send on closed chan");
+    }
+    memcpy((so_byte*)buf + (size_t)c->tail * (size_t)elem_size, val, (size_t)elem_size);
+    c->tail++;
+    if (c->tail == c->cap) {
+        c->tail = 0;
+    }
+    c->len++;
+    if (c->recv_waiters > 0) {
+        sync_cond_signal(&c->not_empty);
+    }
+    sync_mutex_unlock(&c->mu);
+}
+
+bool sync__chan_recv(sync__chan* c, void* buf, so_int elem_size, void* out) {
+    so_assert(c != NULL, "sync: nil chan");
+    so_assert(buf != NULL && c->cap > 0, "sync: uninitialized chan");
+    sync_mutex_lock(&c->mu);
+    if (c->len == 0 && !c->closed) {
+        c->recv_waiters++;
+        while (c->len == 0 && !c->closed) {
+            sync_cond_wait(&c->not_empty);
+        }
+        c->recv_waiters--;
+    }
+    if (c->len == 0) {
+        sync_mutex_unlock(&c->mu);
+        if (out != NULL) {
+            memset(out, 0, (size_t)elem_size);
+        }
+        return false;
+    }
+    if (out != NULL) {
+        memcpy(out, (const so_byte*)buf + (size_t)c->head * (size_t)elem_size, (size_t)elem_size);
+    }
+    c->head++;
+    if (c->head == c->cap) {
+        c->head = 0;
+    }
+    c->len--;
+    if (c->send_waiters > 0) {
+        sync_cond_signal(&c->not_full);
+    }
+    sync_mutex_unlock(&c->mu);
+    return true;
+}
+
+void sync__chan_close(sync__chan* c) {
+    so_assert(c != NULL, "sync: nil chan");
+    so_assert(c->cap > 0, "sync: uninitialized chan");
+    sync_mutex_lock(&c->mu);
+    if (c->closed) {
+        sync_mutex_unlock(&c->mu);
+        so_panic("sync: close of closed chan");
+    }
+    c->closed = true;
+    if (c->recv_waiters > 0) {
+        sync_cond_broadcast(&c->not_empty);
+    }
+    if (c->send_waiters > 0) {
+        sync_cond_broadcast(&c->not_full);
+    }
+    sync_mutex_unlock(&c->mu);
+}
+
+so_int sync__chan_len(sync__chan* c) {
+    so_assert(c != NULL, "sync: nil chan");
+    so_assert(c->cap > 0, "sync: uninitialized chan");
+    sync_mutex_lock(&c->mu);
+    so_int n = c->len;
+    sync_mutex_unlock(&c->mu);
+    return n;
+}
+
+so_int sync__chan_cap(const sync__chan* c) {
+    so_assert(c != NULL, "sync: nil chan");
+    return c->cap;
+}
+
+void sync__chan_free(sync__chan* c) {
+    so_assert(c != NULL, "sync: nil chan");
+    sync_cond_free(&c->not_full);
+    sync_cond_free(&c->not_empty);
+    sync_mutex_free(&c->mu);
+    c->cap = 0;
+    c->len = 0;
+    c->head = 0;
+    c->tail = 0;
+    c->send_waiters = 0;
+    c->recv_waiters = 0;
+    c->closed = false;
+}
+
 #endif  // __STDC_HOSTED__
