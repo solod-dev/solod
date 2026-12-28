@@ -85,26 +85,31 @@ typedef struct maps__raw {
 #define maps_len(m) ((m)->raw.len)
 
 // maps_has reports whether key is present in m.
-#define maps_has(m, key) ({ \
-    __auto_type maps_has__m = (m); \
-    __typeof__(*maps_has__m->keys) maps_has__k = (key); \
-    maps__find(&maps_has__m->raw, maps_has__m->keys, (so_int)sizeof(*maps_has__m->keys), &maps_has__k) >= 0; \
-})
+#define maps_has(m, key) maps_lookup((m), (key), NULL)
 
-// maps_lookup returns the value for key, or the zero value if key is absent.
-// If ok is not NULL, *ok is set to whether key was found.
-#define maps_lookup(m, key, ok) ({ \
+// maps_lookup reports whether key is present in m. If out is not NULL, *out
+// is set to the value for key, or the zero value if key is absent.
+#define maps_lookup(m, key, out) ({ \
     __auto_type maps_lookup__m = (m); \
     __typeof__(*maps_lookup__m->keys) maps_lookup__k = (key); \
-    bool* maps_lookup__ok = (ok); \
+    __typeof__(*maps_lookup__m->vals)* maps_lookup__out = (out); \
     so_int maps_lookup__i = \
         maps__find(&maps_lookup__m->raw, maps_lookup__m->keys, (so_int)sizeof(*maps_lookup__m->keys), &maps_lookup__k); \
-    if (maps_lookup__ok != NULL) *maps_lookup__ok = (maps_lookup__i >= 0); \
-    maps_lookup__i >= 0 ? maps_lookup__m->vals[maps_lookup__i] : (__typeof__(*maps_lookup__m->vals)){0}; \
+    if (maps_lookup__out != NULL) { \
+        *maps_lookup__out = \
+            maps_lookup__i >= 0 ? maps_lookup__m->vals[maps_lookup__i] : (__typeof__(*maps_lookup__m->vals)){0}; \
+    } \
+    maps_lookup__i >= 0; \
 })
 
 // maps_get returns the value for key, or the zero value if key is absent.
-#define maps_get(m, key) maps_lookup((m), (key), NULL)
+#define maps_get(m, key) ({ \
+    __auto_type maps_get__m = (m); \
+    __typeof__(*maps_get__m->keys) maps_get__k = (key); \
+    so_int maps_get__i = \
+        maps__find(&maps_get__m->raw, maps_get__m->keys, (so_int)sizeof(*maps_get__m->keys), &maps_get__k); \
+    maps_get__i >= 0 ? maps_get__m->vals[maps_get__i] : (__typeof__(*maps_get__m->vals)){0}; \
+})
 
 // maps_set sets key to val in m, overwriting any existing value.
 // It panics if m is a zero map (not created with maps_new or maps_new_func).

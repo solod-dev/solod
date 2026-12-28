@@ -16,9 +16,8 @@ static void example_basic(testing_t* t) {
     testing_want_equal(t, maps_get(&ages, so_str("Carol")), 0);
 
     // Use maps_lookup to distinguish a missing key from a zero value.
-    bool ok = false;
-    so_int age = maps_lookup(&ages, so_str("Bob"), &ok);
-    testing_want_equal(t, ok, true);
+    so_int age = 0;
+    testing_want_equal(t, maps_lookup(&ages, so_str("Bob"), &age), true);
     testing_want_equal(t, age, 25);
 
     maps_delete(&ages, so_str("Bob"));

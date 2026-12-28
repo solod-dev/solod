@@ -27,9 +27,9 @@ static void test_basic_int(testing_t* t) {
     testing_want_equal(t, maps_has(&m, 1), false);
     testing_want_equal(t, maps_get(&m, 1), 0);
 
-    bool ok = true;
-    testing_want_equal(t, maps_lookup(&m, 1, &ok), 0);
-    testing_want_equal(t, ok, false);
+    so_int v = 999;
+    testing_want_equal(t, maps_lookup(&m, 1, &v), false);
+    testing_want_equal(t, v, 0);
 
     maps_set(&m, 1, 10);
     maps_set(&m, 2, 0);  // explicit zero value
@@ -38,11 +38,14 @@ static void test_basic_int(testing_t* t) {
 
     testing_want_equal(t, maps_has(&m, 1), true);
     testing_want_equal(t, maps_get(&m, 1), 10);
-    testing_want_equal(t, maps_lookup(&m, 2, &ok), 0);
-    testing_want_equal(t, ok, true);
-    testing_want_equal(t, maps_lookup(&m, 99, &ok), 0);
-    testing_want_equal(t, ok, false);
-    testing_want_equal(t, maps_lookup(&m, -5, NULL), 50);
+    v = 999;
+    testing_want_equal(t, maps_lookup(&m, 2, &v), true);
+    testing_want_equal(t, v, 0);
+    v = 999;
+    testing_want_equal(t, maps_lookup(&m, 99, &v), false);
+    testing_want_equal(t, v, 0);
+    testing_want_equal(t, maps_lookup(&m, -5, NULL), true);
+    testing_want_equal(t, maps_lookup(&m, 99, NULL), false);
 
     // Overwrite existing key.
     maps_set(&m, 1, 100);
@@ -81,9 +84,9 @@ static void test_basic_string(testing_t* t) {
     testing_want_equal(t, maps_len(&m), 8);
 
     // Zero string equals empty string.
-    bool ok = false;
-    testing_want_equal(t, maps_lookup(&m, (so_string){0}, &ok), 1);
-    testing_want_equal(t, ok, true);
+    so_int v = 0;
+    testing_want_equal(t, maps_lookup(&m, (so_string){0}, &v), true);
+    testing_want_equal(t, v, 1);
 
     // Lookup using a distinct backing buffer (value equality, not pointer equality).
     so_byte buf[] = "a_longer_key_that_exceeds_sixteen_bytes_easily";
@@ -108,9 +111,9 @@ static void test_zero_map(testing_t* t) {
     testing_want_equal(t, maps_has(&m, 1), false);
     testing_want_equal(t, maps_get(&m, 1), 0);
 
-    bool ok = true;
-    testing_want_equal(t, maps_lookup(&m, 1, &ok), 0);
-    testing_want_equal(t, ok, false);
+    so_int v = 999;
+    testing_want_equal(t, maps_lookup(&m, 1, &v), false);
+    testing_want_equal(t, v, 0);
 
     maps_delete(&m, 1);
     maps_clear(&m);
@@ -220,9 +223,8 @@ static void test_growth_and_delete(testing_t* t) {
     }
     testing_want_equal(t, maps_len(&m), n);
     for (so_int i = 0; i < n; i++) {
-        bool ok = false;
-        so_int v = maps_lookup(&m, i, &ok);
-        if (!ok || v != i * 3 + 1) {
+        so_int v;
+        if (!maps_lookup(&m, i, &v) || v != i * 3 + 1) {
             testing_fail(t, "lookup mismatch after growth");
             break;
         }
@@ -234,8 +236,8 @@ static void test_growth_and_delete(testing_t* t) {
     }
     testing_want_equal(t, maps_len(&m), n / 2);
     for (so_int i = 0; i < n; i++) {
-        bool ok = false;
-        so_int v = maps_lookup(&m, i, &ok);
+        so_int v;
+        bool ok = maps_lookup(&m, i, &v);
         if (i % 2 == 1) {
             if (ok) {
                 testing_fail(t, "deleted odd key still present");
@@ -304,8 +306,8 @@ static void test_hash_collisions(testing_t* t) {
         maps_delete(&m, i);
     }
     for (so_int i = 0; i < n; i++) {
-        bool ok = false;
-        so_int v = maps_lookup(&m, i, &ok);
+        so_int v;
+        bool ok = maps_lookup(&m, i, &v);
         if (i % 3 == 0) {
             testing_want_equal(t, ok, false);
         } else {
@@ -556,9 +558,8 @@ static void test_custom_struct_and_large_val(testing_t* t) {
         memset(&k, 0x55, sizeof(k));  // different padding bytes
         k.x = i;
         k.y = (int64_t)i * 1000;
-        bool ok = false;
-        big_val v = maps_lookup(&m, k, &ok);
-        testing_want_equal(t, ok, true);
+        big_val v;
+        testing_want_equal(t, maps_lookup(&m, k, &v), true);
         bool match = true;
         for (so_int j = 0; j < 100; j++) {
             if (v.data[j] != (so_byte)((i + j) & 0xff)) {
@@ -576,9 +577,9 @@ static void check_const_map(testing_t* t, const int_map* m) {
     testing_want_equal(t, maps_len(m), 3);
     testing_want_equal(t, maps_has(m, 2), true);
     testing_want_equal(t, maps_get(m, 2), 20);
-    bool ok = false;
-    testing_want_equal(t, maps_lookup(m, 3, &ok), 30);
-    testing_want_equal(t, ok, true);
+    so_int v = 0;
+    testing_want_equal(t, maps_lookup(m, 3, &v), true);
+    testing_want_equal(t, v, 30);
 
     so_int sum = 0;
     maps_iter it = maps_range(m);
