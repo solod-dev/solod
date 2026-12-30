@@ -8,7 +8,7 @@
 //	os_file f = os_stderr();
 //	slog_text_handler h = slog_new_text_handler(os_file_as_writer(&f), slog_level_info);
 //	slog_logger log = slog_new(slog_text_handler_as_handler(&h));
-//	slog_logger_info(&log, so_str("hello"), slog_attrs_of(slog_int(so_str("count"), 3)));
+//	slog_logger_info(&log, "hello", slog_attrs_of(slog_int("count", 3)));
 //
 // writes:
 //
@@ -92,38 +92,71 @@ so_define_slice(slog_attrs, slog_attr);
 // slog_attrs_of returns a slice of the given attributes, which lives until
 // the end of the enclosing block:
 //
-//	slog_attrs_of(slog_str(so_str("user"), name), slog_int(so_str("id"), id))
+//	slog_attrs_of(slog_str("user", name), slog_int("id", id))
 #define slog_attrs_of(...) \
     ((slog_attrs){(slog_attr[]){__VA_ARGS__}, \
                   (so_int)(sizeof((slog_attr[]){__VA_ARGS__}) / sizeof(slog_attr)), \
                   (so_int)(sizeof((slog_attr[]){__VA_ARGS__}) / sizeof(slog_attr))})
 
 // slog_bool returns an attribute for a bool.
-slog_attr slog_bool(so_string key, bool v);
+static inline slog_attr slog_bool(const char* key, bool v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_bool, .b = v}};
+}
 
 // slog_duration returns an attribute for a time_duration.
-slog_attr slog_duration(so_string key, time_duration v);
+static inline slog_attr slog_duration(const char* key, time_duration v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_duration, .dur = v}};
+}
 
 // slog_err returns an attribute for an error, which may be NULL.
-slog_attr slog_err(so_string key, so_error* v);
+static inline slog_attr slog_err(const char* key, so_error* v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_error, .err = v}};
+}
 
 // slog_float64 returns an attribute for a floating-point number.
-slog_attr slog_float64(so_string key, double v);
-
-// slog_int returns an attribute for an so_int, of kind slog_kind_int64.
-slog_attr slog_int(so_string key, so_int v);
+static inline slog_attr slog_float64(const char* key, double v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_float64, .f64 = v}};
+}
 
 // slog_int64 returns an attribute for an int64_t.
-slog_attr slog_int64(so_string key, int64_t v);
+static inline slog_attr slog_int64(const char* key, int64_t v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_int64, .i64 = v}};
+}
+
+// slog_int returns an attribute for an so_int, of kind slog_kind_int64.
+static inline slog_attr slog_int(const char* key, so_int v) {
+    return slog_int64(key, v);
+}
 
 // slog_str returns an attribute for a string.
-slog_attr slog_str(so_string key, so_string v);
+static inline slog_attr slog_str(const char* key, so_string v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_string, .str = v}};
+}
+
+// slog_cstr returns an attribute for a NUL-terminated C string, which must
+// not be NULL.
+static inline slog_attr slog_cstr(const char* key, const char* v) {
+    so_assert(v != NULL, "slog_cstr: null string");
+    return slog_str(key, so_make_string(v));
+}
 
 // slog_time returns an attribute for a time_time.
-slog_attr slog_time(so_string key, time_time v);
+static inline slog_attr slog_time(const char* key, time_time v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_time, .time = v}};
+}
 
 // slog_uint64 returns an attribute for a uint64_t.
-slog_attr slog_uint64(so_string key, uint64_t v);
+static inline slog_attr slog_uint64(const char* key, uint64_t v) {
+    so_assert(key != NULL, "slog: null key");
+    return (slog_attr){so_make_string(key), {.kind = slog_kind_uint64, .u64 = v}};
+}
 
 // --- Handlers ---
 
@@ -202,19 +235,19 @@ slog_logger slog_new(slog_handler h);
 // slog_logger_log logs a message at the given level with the given
 // attributes, if the handler is enabled at that level. The record gets the
 // current time.
-void slog_logger_log(const slog_logger* l, slog_level level, so_string msg, slog_attrs attrs);
+void slog_logger_log(const slog_logger* l, slog_level level, const char* msg, slog_attrs attrs);
 
 // slog_logger_debug logs at slog_level_debug.
-void slog_logger_debug(const slog_logger* l, so_string msg, slog_attrs attrs);
+void slog_logger_debug(const slog_logger* l, const char* msg, slog_attrs attrs);
 
 // slog_logger_info logs at slog_level_info.
-void slog_logger_info(const slog_logger* l, so_string msg, slog_attrs attrs);
+void slog_logger_info(const slog_logger* l, const char* msg, slog_attrs attrs);
 
 // slog_logger_warn logs at slog_level_warn.
-void slog_logger_warn(const slog_logger* l, so_string msg, slog_attrs attrs);
+void slog_logger_warn(const slog_logger* l, const char* msg, slog_attrs attrs);
 
 // slog_logger_error logs at slog_level_error.
-void slog_logger_error(const slog_logger* l, so_string msg, slog_attrs attrs);
+void slog_logger_error(const slog_logger* l, const char* msg, slog_attrs attrs);
 
 // slog_logger_enabled reports whether the logger's handler handles records
 // at the given level.

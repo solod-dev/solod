@@ -102,26 +102,27 @@ static time_time make_time(int64_t sec, int32_t nsec, int32_t off) {
 }
 
 static slog_attr make_attr(const attr_spec* a) {
+    const char* key = (const char*)a->key.data;
     switch (a->kind) {
         case slog_kind_bool:
-            return slog_bool(a->key, a->b);
+            return slog_bool(key, a->b);
         case slog_kind_duration:
-            return slog_duration(a->key, a->i);
+            return slog_duration(key, a->i);
         case slog_kind_error:
-            return slog_err(a->key, a->err);
+            return slog_err(key, a->err);
         case slog_kind_float64: {
             double f;
             memcpy(&f, &a->u, sizeof(f));
-            return slog_float64(a->key, f);
+            return slog_float64(key, f);
         }
         case slog_kind_int64:
-            return slog_int64(a->key, a->i);
+            return slog_int64(key, a->i);
         case slog_kind_string:
-            return slog_str(a->key, a->s);
+            return slog_str(key, a->s);
         case slog_kind_time:
-            return slog_time(a->key, make_time(a->sec, a->nsec, a->off));
+            return slog_time(key, make_time(a->sec, a->nsec, a->off));
         case slog_kind_uint64:
-            return slog_uint64(a->key, a->u);
+            return slog_uint64(key, a->u);
     }
     so_panic("bad kind");
 }
@@ -180,29 +181,36 @@ static void test_level_string(testing_t* t) {
 }
 
 static void test_attrs(testing_t* t) {
-    slog_attr a = slog_int(so_str("n"), -3);
+    slog_attr a = slog_int("n", -3);
     testing_want_equal(t, a.key, so_str("n"));
     testing_want_true(t, a.value.kind == slog_kind_int64);
     testing_want_equal(t, a.value.i64, -3);
-    a = slog_str(so_str("s"), so_str("v"));
+    a = slog_str("s", so_str("v"));
     testing_want_true(t, a.value.kind == slog_kind_string);
     testing_want_equal(t, a.value.str, so_str("v"));
-    a = slog_err(so_str("e"), &err_boom);
+    a = slog_cstr("c", "v");
+    testing_want_equal(t, a.key, so_str("c"));
+    testing_want_true(t, a.value.kind == slog_kind_string);
+    testing_want_equal(t, a.value.str, so_str("v"));
+    a = slog_err("e", &err_boom);
     testing_want_true(t, a.value.kind == slog_kind_error);
     testing_want_equal(t, a.value.err, &err_boom);
 
-    slog_attrs attrs = slog_attrs_of(slog_bool(so_str("a"), true), slog_uint64(so_str("b"), 7));
+    slog_attrs attrs = slog_attrs_of(slog_bool("a", true), slog_uint64("b", 7));
     testing_want_equal(t, attrs.len, 2);
     testing_want_equal(t, attrs.data[1].key, so_str("b"));
     testing_want_equal(t, attrs.data[1].value.u64, 7);
+
+    testing_want_panic(t, slog_int(NULL, 1));
+    testing_want_panic(t, slog_cstr("c", NULL));
 }
 
 static void test_logger(testing_t* t) {
     recorder rec = {.level = slog_level_info};
     slog_logger log = slog_new(recorder_handler(&rec));
     time_time before = time_now();
-    slog_attrs attrs = slog_attrs_of(slog_int(so_str("n"), 1));
-    slog_logger_warn(&log, so_str("msg"), attrs);
+    slog_attrs attrs = slog_attrs_of(slog_int("n", 1));
+    slog_logger_warn(&log, "msg", attrs);
     testing_want_equal(t, rec.calls, 1);
     testing_want_equal(t, rec.last.level, slog_level_warn);
     testing_want_equal(t, rec.last.message, so_str("msg"));
@@ -210,21 +218,24 @@ static void test_logger(testing_t* t) {
     testing_want_equal(t, rec.last.attrs.len, 1);
     testing_want_true(t, !time_time_before(rec.last.time, before));
 
-    slog_logger_info(&log, so_str("i"), (slog_attrs){0});
+    slog_logger_info(&log, "i", (slog_attrs){0});
     testing_want_equal(t, rec.last.level, slog_level_info);
     testing_want_equal(t, rec.last.attrs.len, 0);
-    slog_logger_error(&log, so_str("e"), (slog_attrs){0});
+    slog_logger_error(&log, "e", (slog_attrs){0});
     testing_want_equal(t, rec.last.level, slog_level_error);
-    slog_logger_log(&log, slog_level_info + 1, so_str("l"), (slog_attrs){0});
+    slog_logger_log(&log, slog_level_info + 1, "l", (slog_attrs){0});
     testing_want_equal(t, rec.last.level, slog_level_info + 1);
     testing_want_equal(t, rec.calls, 4);
 
     // Below the handler's level, nothing is handled.
-    slog_logger_debug(&log, so_str("d"), (slog_attrs){0});
-    slog_logger_log(&log, slog_level_info - 1, so_str("d"), (slog_attrs){0});
+    slog_logger_debug(&log, "d", (slog_attrs){0});
+    slog_logger_log(&log, slog_level_info - 1, "d", (slog_attrs){0});
     testing_want_equal(t, rec.calls, 4);
     testing_want_true(t, !slog_logger_enabled(&log, slog_level_debug));
     testing_want_true(t, slog_logger_enabled(&log, slog_level_info));
+
+    testing_want_panic(t, slog_logger_info(&log, NULL, (slog_attrs){0}));
+    testing_want_panic(t, slog_logger_debug(&log, NULL, (slog_attrs){0}));
 }
 
 static void test_new_panics(testing_t* t) {
@@ -240,7 +251,7 @@ static void test_discard_handler(testing_t* t) {
     so_int max = (so_int)(((uint64_t)1 << (sizeof(so_int) * 8 - 1)) - 1);
     testing_want_true(t, !slog_logger_enabled(&log, max));
 
-    slog_logger_error(&log, so_str("ignored"), slog_attrs_of(slog_int(so_str("n"), 1)));
+    slog_logger_error(&log, "ignored", slog_attrs_of(slog_int("n", 1)));
 
     slog_record r = {.level = slog_level_error, .message = so_str("direct")};
     testing_want_equal(t, slog_discard_handler.handle(slog_discard_handler.self, &r), NULL);
@@ -253,9 +264,9 @@ static void test_text_level(testing_t* t) {
     slog_logger log = slog_new(slog_text_handler_as_handler(&th));
     testing_want_true(t, !slog_logger_enabled(&log, slog_level_info));
     testing_want_true(t, slog_logger_enabled(&log, slog_level_warn));
-    slog_logger_info(&log, so_str("dropped"), (slog_attrs){0});
+    slog_logger_info(&log, "dropped", (slog_attrs){0});
     testing_want_equal(t, out.writes, 0);
-    slog_logger_error(&log, so_str("kept"), slog_attrs_of(slog_int(so_str("n"), 1)));
+    slog_logger_error(&log, "kept", slog_attrs_of(slog_int("n", 1)));
     testing_want_equal(t, out.writes, 1);
     so_string s = sink_string(&out);
     testing_want_true(t, strings_has_prefix(s, so_str("time=")));
@@ -281,7 +292,7 @@ static void test_text_write_error(testing_t* t) {
 
     // The logger discards the error.
     slog_logger log = slog_new(h);
-    slog_logger_info(&log, so_str("hi"), (slog_attrs){0});
+    slog_logger_info(&log, "hi", (slog_attrs){0});
     testing_want_equal(t, out.writes, 2);
 }
 

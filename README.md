@@ -90,7 +90,7 @@ Solod is pre-1.0, so package APIs may change.
 | [hash](so/hash/hash.h) | Digest algorithm interface | 50 LOC |
 | [hex](so/hex/hex.h) | Hexadecimal encoding and decoding | 100 LOC |
 | [hmac](so/hmac/hmac.h) | Keyed-Hash Message Authentication Code (HMAC) | 100 LOC |
-| [io](so/io/io.h) | Basic I/O interfaces (`io_reader`, `io_writer`) and helpers | 150 LOC |
+| [io](so/io/io.h) | Basic I/O interfaces (reader, writer) and helpers | 150 LOC |
 | [json](so/json/json.h) | Streaming RFC 8259 JSON decoder and encoder | 1,300 LOC |
 | [maps](so/maps/maps.h) | Typed, allocator-backed hash maps | 650 LOC |
 | [mem](so/mem/mem.h) | Allocator interface, system allocator, arena, and tracker | 300 LOC |
@@ -103,9 +103,9 @@ Solod is pre-1.0, so package APIs may change.
 | [sha512](so/sha512/sha512.h) | SHA-384 and SHA-512 hash algorithms | 250 LOC |
 | [slices](so/slices/slices.h) | Generic slice operations: append, search, clone, min/max, sort | 600 LOC |
 | [slog](so/slog/slog.h) | Structured logging with levels and key-value attributes | 350 LOC |
-| [strconv](so/strconv/strconv.h) | Conversions between strings and numbers/booleans, quoting | 1,500 LOC |
+| [strconv](so/strconv/strconv.h) | Conversions between strings and numbers, quoting | 1,500 LOC |
 | [strings](so/strings/strings.h) | UTF-8 string manipulation, iterators, builder, and reader | 1,000 LOC |
-| [sync](so/sync/sync.h) | Mutexes, condvars, once, wait groups, threads, and typed channels | 800 LOC |
+| [sync](so/sync/sync.h) | Mutexes, condvars, once, wait groups, threads, and channels | 800 LOC |
 | [testing](so/testing/testing.h) | Unit testing and benchmarking harness | 700 LOC |
 | [time](so/time/time.h) | Clocks, durations, dates, formatting, and parsing | 1,100 LOC |
 | [unicode](so/unicode/unicode.h) | Unicode code point predicates and case mappings | 200 LOC |
@@ -113,7 +113,7 @@ Solod is pre-1.0, so package APIs may change.
 | [uuid](so/uuid/uuid.h) | UUID v4 and v7 generation, parsing, and formatting (RFC 9562) | 150 LOC |
 | **Total** | **34 packages** | **17,000 LOC** |
 
-> Package sizes count non-blank, non-comment C and header lines (`scc`), excluding tests, benchmarks, and generated lookup tables (`*.inc`).
+> Package sizes include non-blank, non-comment C and header lines, excluding tests, benchmarks, and generated lookup tables (`*.inc`).
 
 ## Installation
 
