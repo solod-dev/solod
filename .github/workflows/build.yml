@@ -1,0 +1,39 @@
+name: build
+
+on:
+    push:
+        branches: [main]
+        paths-ignore:
+            - "doc/**"
+            - "README.md"
+    pull_request:
+    workflow_dispatch:
+
+jobs:
+    build:
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, macos-latest, windows-latest]
+
+        defaults:
+            run:
+                shell: bash
+
+        steps:
+            - uses: actions/checkout@v5
+
+            - name: Set up build tools (Windows)
+              if: runner.os == 'Windows'
+              run: |
+                  C:/msys64/usr/bin/pacman -S --noconfirm --needed make mingw-w64-x86_64-gcc
+                  echo "C:/msys64/mingw64/bin" >> $GITHUB_PATH
+                  echo "C:/msys64/usr/bin" >> $GITHUB_PATH
+
+            - run: make test
+              if: runner.os != 'Windows'
+
+            # mingw gcc lacks the sanitizers in the default CFLAGS.
+            - run: make test mode=fast
+              if: runner.os == 'Windows'

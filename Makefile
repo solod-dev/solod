@@ -17,15 +17,22 @@ ARGS := $(if $(v),-v) $(run)
 
 DOCKER_ALPINE = docker run --rm -v $(CURDIR):/src -w /src --platform $(1) alpine:edge
 
+ifeq ($(OS),Windows_NT)
+  HOST_EXE := .exe
+  HOST_LDLIBS := -lbcrypt -lws2_32
+endif
+
 ifeq ($(mode),default)
   CC := cc
   CFLAGS := $(CFLAGS_CORE) $(SANITIZE)
-  BIN := $(OUT)/test
+  LDLIBS := $(HOST_LDLIBS)
+  BIN := $(OUT)/test$(HOST_EXE)
   RUN := $(BIN) $(ARGS)
 else ifeq ($(mode),fast)
   CC := cc
   CFLAGS := $(CFLAGS_CORE) -DSO_NO_ASSERT
-  BIN := $(OUT)/test
+  LDLIBS := $(HOST_LDLIBS)
+  BIN := $(OUT)/test$(HOST_EXE)
   RUN := $(BIN) $(ARGS)
 else ifeq ($(mode),gcc)
   CC := docker run --rm -v $(CURDIR):/src -w /src gcc:15.2.0 gcc
@@ -50,7 +57,8 @@ else ifeq ($(mode),riscv64)
   RUN := $(call DOCKER_ALPINE,linux/riscv64) $(BIN) $(ARGS)
 else ifeq ($(mode),windows)
   CC := zig cc --target=x86_64-windows-gnu
-  CFLAGS := $(CFLAGS_CORE) -lbcrypt -lws2_32
+  CFLAGS := $(CFLAGS_CORE)
+  LDLIBS := -lbcrypt -lws2_32
   BIN := $(OUT)/test.exe
   RUN := wine $(BIN) $(ARGS)
 else
@@ -64,7 +72,7 @@ test: build
 
 build:
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS)
+	$(CC) $(CFLAGS) -o $(BIN) $(SRC) $(TESTS) $(LDLIBS)
 
 # bench builds natively without sanitizers or asserts, like mode=fast, and
 # with LTO so calls between packages can be inlined. It prints the setup
@@ -75,12 +83,12 @@ BENCH_CPU := $(shell sysctl -n machdep.cpu.brand_string 2>/dev/null || \
 
 bench:
 	@mkdir -p build/bench
-	@cc $(BENCH_CFLAGS) -o build/bench/bench $(SRC) $(BENCHES)
+	@cc $(BENCH_CFLAGS) -o build/bench/bench$(HOST_EXE) $(SRC) $(BENCHES) $(HOST_LDLIBS)
 	@echo "cc: $$(cc --version | head -1)"
 	@echo "cflags: $(BENCH_CFLAGS)"
 	@echo "alloc: system malloc"
 	@echo "cpu: $(BENCH_CPU)"
-	@build/bench/bench $(if $(n),-n $(n)) $(run)
+	@build/bench/bench$(HOST_EXE) $(if $(n),-n $(n)) $(run)
 
 vectors: GO_FILEPATH_TEST = $(shell go env GOROOT)/src/path/filepath/path_test.go
 vectors:
