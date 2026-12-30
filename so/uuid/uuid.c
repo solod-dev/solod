@@ -9,27 +9,27 @@
 
 so_error uuid_err_invalid = errors_new("uuid: invalid uuid");
 
-static inline void set_version(uuid_id* u, so_byte ver) {
+static inline void set_version(uuid_uuid* u, so_byte ver) {
     u->bytes[6] = (so_byte)((u->bytes[6] & 0x0f) | (ver << 4));
 }
 
-static inline void set_variant(uuid_id* u) {
+static inline void set_variant(uuid_uuid* u) {
     u->bytes[8] = (so_byte)((u->bytes[8] & 0x3f) | 0x80);
 }
 
-uuid_id uuid_new_v4(void) {
-    uuid_id u;
+uuid_uuid uuid_new_v4(void) {
+    uuid_uuid u;
     crand_read(so_make_slice(so_bytes, u.bytes));
     set_version(&u, 4);
     set_variant(&u);
     return u;
 }
 
-uuid_id uuid_new_v7(void) {
+uuid_uuid uuid_new_v7(void) {
     return uuid_new_v7_at(time_now());
 }
 
-uuid_id uuid_new_v7_at(time_time t) {
+uuid_uuid uuid_new_v7_at(time_time t) {
     // UUIDv7 is defined in RFC 9562 section 5.7 as:
     //  0                   1                   2                   3
     //  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
@@ -64,7 +64,7 @@ uuid_id uuid_new_v7_at(time_time t) {
     // 48-bit Unix timestamp in ms + 4-bit version (7) + 12-bit sub-ms fraction.
     uint64_t hibits = (ms << 16) | ((uint64_t)7 << 12) | (sub & 0xfffULL);
 
-    uuid_id u;
+    uuid_uuid u;
     so_bytes b = so_make_slice(so_bytes, u.bytes);
     binary_be_put_uint64(so_slice(b, 0, 8), hibits);
     crand_read(so_slice(b, 8, 16));
@@ -78,7 +78,7 @@ static bool decode_part(so_byte* dst, so_int dst_len, const so_byte* src, so_int
     return hex_decode(d, s, NULL) == NULL;
 }
 
-so_error* uuid_parse(so_string s, uuid_id* out) {
+so_error* uuid_parse(so_string s, uuid_uuid* out) {
     so_assert(out != NULL, "uuid: nil out");
     *out = uuid_nil();
 
@@ -96,7 +96,7 @@ so_error* uuid_parse(so_string s, uuid_id* out) {
         s = so_string_slice(s, 1, s.len - 1);
     } else if (s.len == 32) {
         // 00000000000000000000000000000000
-        uuid_id dst;
+        uuid_uuid dst;
         if (!decode_part(dst.bytes, 16, s.data, 32)) {
             return &uuid_err_invalid;
         }
@@ -112,7 +112,7 @@ so_error* uuid_parse(so_string s, uuid_id* out) {
         return &uuid_err_invalid;
     }
 
-    uuid_id dst;
+    uuid_uuid dst;
     if (!decode_part(dst.bytes + 0, 4, s.data + 0, 8) ||
         !decode_part(dst.bytes + 4, 2, s.data + 9, 4) ||
         !decode_part(dst.bytes + 6, 2, s.data + 14, 4) ||
@@ -125,15 +125,15 @@ so_error* uuid_parse(so_string s, uuid_id* out) {
     return NULL;
 }
 
-uuid_id uuid_must_parse(so_string s) {
-    uuid_id u;
+uuid_uuid uuid_must_parse(so_string s) {
+    uuid_uuid u;
     if (uuid_parse(s, &u) != NULL) {
         so_panic("uuid: invalid uuid");
     }
     return u;
 }
 
-so_string uuid_string(uuid_id u, so_bytes dst) {
+so_string uuid_string(uuid_uuid u, so_bytes dst) {
     so_assert(dst.len >= uuid_len, "uuid: buffer too short");
     so_bytes src = so_make_slice(so_bytes, u.bytes);
     hex_encode(so_slice(dst, 0, 8), so_slice(src, 0, 4));
@@ -148,7 +148,7 @@ so_string uuid_string(uuid_id u, so_bytes dst) {
     return (so_string){dst.data, uuid_len};
 }
 
-time_time uuid_time(uuid_id u) {
+time_time uuid_time(uuid_uuid u) {
     if (uuid_version(u) != 7) {
         return (time_time){0};
     }
@@ -157,11 +157,11 @@ time_time uuid_time(uuid_id u) {
     return time_unix_milli(ms);
 }
 
-bool uuid_equal(uuid_id a, uuid_id b) {
+bool uuid_equal(uuid_uuid a, uuid_uuid b) {
     return memcmp(a.bytes, b.bytes, sizeof(a.bytes)) == 0;
 }
 
-so_int uuid_compare(uuid_id a, uuid_id b) {
+so_int uuid_compare(uuid_uuid a, uuid_uuid b) {
     int c = memcmp(a.bytes, b.bytes, sizeof(a.bytes));
     return c < 0 ? -1 : (c > 0 ? 1 : 0);
 }
