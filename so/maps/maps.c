@@ -309,7 +309,7 @@ static void insert_unique(maps__raw* m, maps__bufs bufs, maps__type t, uint64_t 
 
 static void grow(maps__raw* m, maps__bufs* bufs, maps__type t) {
     if (m->cap == 0) {
-        if (m->seed == 0) m->seed = rand_rand_uint64(rand_global());
+        if (m->seed == 0) m->seed = rand_uint64(rand_global());
         *bufs = alloc_slab(m, min_cap, t);
         return;
     }
@@ -346,7 +346,7 @@ maps__bufs maps__init(maps__raw* m, mem_allocator* a, so_int cap, maps__type t, 
     if (cap == 0) {
         return (maps__bufs){0};
     }
-    m->seed = rand_rand_uint64(rand_global());
+    m->seed = rand_uint64(rand_global());
     return alloc_slab(m, cap_for_hint(cap), t);
 }
 

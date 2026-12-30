@@ -68,13 +68,13 @@ static void test_writer_append(testing_t* t) {
 
         // While not recommended, it is valid to append to a shifted buffer.
         // This forces write to copy the input.
-        if (rand_rand_intn(&rn, 8) == 0 && b.cap > 0) b = so_slice(b, 1, 1);
+        if (rand_intn(&rn, 8) == 0 && b.cap > 0) b = so_slice(b, 1, 1);
 
         // Append a random integer of varying width. Go's append would move
         // to new memory if b is too small; use a scratch buffer for that.
         so_byte scratch[16];
         if (b.cap < 12) b = (so_bytes){scratch, 0, so_countof(scratch)};
-        int64_t n = (int64_t)rand_rand_intn(&rn, (so_int)1 << rand_rand_intn(&rn, 30));
+        int64_t n = (int64_t)rand_intn(&rn, (so_int)1 << rand_intn(&rn, 30));
         want = so_append(strconv_append_int(want, n, 10), ' ');
         b = so_append(strconv_append_int(b, n, 10), ' ');
         bufio_writer_write(&w, b, NULL);

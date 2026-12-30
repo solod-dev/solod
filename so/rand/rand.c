@@ -10,7 +10,7 @@
 // 32-bit targets. It gives the same output sequence as uint64n.
 static uint32_t uint32n(rand_rand* r, uint32_t n) {
     if ((n & (n - 1)) == 0) {  // n is a power of two, can mask
-        return (uint32_t)rand_rand_uint64(r) & (n - 1);
+        return (uint32_t)rand_uint64(r) & (n - 1);
     }
     // In terms of 32-bit halves, uint64n computes
     //   x1:x0 := r.Uint64()
@@ -18,7 +18,7 @@ static uint32_t uint32n(rand_rand* r, uint32_t n) {
     // Writing it out with bits_mul32 avoids the computations involving the
     // zeros.
     uint32_t lo0, lo1a, lo1b, lo1, hi, c;
-    uint64_t x = rand_rand_uint64(r);
+    uint64_t x = rand_uint64(r);
     lo1a = bits_mul32((uint32_t)x, n, &lo0);
     hi = bits_mul32((uint32_t)(x >> 32), n, &lo1b);
     lo1 = bits_add32(lo1a, lo1b, 0, &c);
@@ -27,7 +27,7 @@ static uint32_t uint32n(rand_rand* r, uint32_t n) {
         uint64_t n64 = n;
         uint32_t thresh = (uint32_t)(-n64 % n64);
         while (lo1 == 0 && lo0 < thresh) {
-            x = rand_rand_uint64(r);
+            x = rand_uint64(r);
             lo1a = bits_mul32((uint32_t)x, n, &lo0);
             hi = bits_mul32((uint32_t)(x >> 32), n, &lo1b);
             lo1 = bits_add32(lo1a, lo1b, 0, &c);
@@ -43,7 +43,7 @@ static uint64_t uint64n(rand_rand* r, uint64_t n) {
         return uint32n(r, (uint32_t)n);
     }
     if ((n & (n - 1)) == 0) {  // n is a power of two, can mask
-        return rand_rand_uint64(r) & (n - 1);
+        return rand_uint64(r) & (n - 1);
     }
 
     // To reduce a uniform x in [0,2⁶⁴) to [0,n), take the high word of the
@@ -58,78 +58,78 @@ static uint64_t uint64n(rand_rand* r, uint64_t n) {
     // https://lemire.me/blog/2016/06/27/a-fast-alternative-to-the-modulo-reduction
     // https://lemire.me/blog/2016/06/30/fast-random-shuffling
     uint64_t lo;
-    uint64_t hi = bits_mul64(rand_rand_uint64(r), n, &lo);
+    uint64_t hi = bits_mul64(rand_uint64(r), n, &lo);
     if (lo < n) {
         uint64_t thresh = -n % n;
         while (lo < thresh) {
-            hi = bits_mul64(rand_rand_uint64(r), n, &lo);
+            hi = bits_mul64(rand_uint64(r), n, &lo);
         }
     }
     return hi;
 }
 
-so_int rand_rand_int(rand_rand* r) {
+so_int rand_int(rand_rand* r) {
     return (so_int)((so_uint)rand_source_uint64(r->src) << 1 >> 1);
 }
 
-so_int rand_rand_intn(rand_rand* r, so_int n) {
+so_int rand_intn(rand_rand* r, so_int n) {
     so_assert(n > 0, "rand: invalid argument to intn");
     return (so_int)uint64n(r, (uint64_t)n);
 }
 
-int32_t rand_rand_int32(rand_rand* r) {
+int32_t rand_int32(rand_rand* r) {
     return (int32_t)(rand_source_uint64(r->src) >> 33);
 }
 
-int32_t rand_rand_int32n(rand_rand* r, int32_t n) {
+int32_t rand_int32n(rand_rand* r, int32_t n) {
     so_assert(n > 0, "rand: invalid argument to int32n");
     return (int32_t)uint64n(r, (uint64_t)n);
 }
 
-int64_t rand_rand_int64(rand_rand* r) {
+int64_t rand_int64(rand_rand* r) {
     return (int64_t)(rand_source_uint64(r->src) & ~(UINT64_C(1) << 63));
 }
 
-int64_t rand_rand_int64n(rand_rand* r, int64_t n) {
+int64_t rand_int64n(rand_rand* r, int64_t n) {
     so_assert(n > 0, "rand: invalid argument to int64n");
     return (int64_t)uint64n(r, (uint64_t)n);
 }
 
-so_uint rand_rand_uint(rand_rand* r) {
+so_uint rand_uint(rand_rand* r) {
     return (so_uint)rand_source_uint64(r->src);
 }
 
-so_uint rand_rand_uintn(rand_rand* r, so_uint n) {
+so_uint rand_uintn(rand_rand* r, so_uint n) {
     so_assert(n != 0, "rand: invalid argument to uintn");
     return (so_uint)uint64n(r, n);
 }
 
-uint32_t rand_rand_uint32(rand_rand* r) {
+uint32_t rand_uint32(rand_rand* r) {
     return (uint32_t)(rand_source_uint64(r->src) >> 32);
 }
 
-uint32_t rand_rand_uint32n(rand_rand* r, uint32_t n) {
+uint32_t rand_uint32n(rand_rand* r, uint32_t n) {
     so_assert(n != 0, "rand: invalid argument to uint32n");
     return (uint32_t)uint64n(r, n);
 }
 
-uint64_t rand_rand_uint64(rand_rand* r) {
+uint64_t rand_uint64(rand_rand* r) {
     return rand_source_uint64(r->src);
 }
 
-uint64_t rand_rand_uint64n(rand_rand* r, uint64_t n) {
+uint64_t rand_uint64n(rand_rand* r, uint64_t n) {
     so_assert(n != 0, "rand: invalid argument to uint64n");
     return uint64n(r, n);
 }
 
-float rand_rand_float32(rand_rand* r) {
+float rand_float32(rand_rand* r) {
     // There are exactly 1<<24 floats in [0,1). Use intn(1<<24) / (1<<24).
-    return (float)(rand_rand_uint32(r) << 8 >> 8) / (float)(1 << 24);
+    return (float)(rand_uint32(r) << 8 >> 8) / (float)(1 << 24);
 }
 
-double rand_rand_float64(rand_rand* r) {
+double rand_float64(rand_rand* r) {
     // There are exactly 1<<53 doubles in [0,1). Use intn(1<<53) / (1<<53).
-    return (double)(rand_rand_uint64(r) << 11 >> 11) / (double)(UINT64_C(1) << 53);
+    return (double)(rand_uint64(r) << 11 >> 11) / (double)(UINT64_C(1) << 53);
 }
 
 // --- Global generator ---

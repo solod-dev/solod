@@ -4,12 +4,12 @@
 static void example_global(testing_t* t) {
     // The global generator needs no setup:
     // each thread seeds its own on first use.
-    so_int die = rand_rand_intn(rand_global(), 6) + 1;
+    so_int die = rand_intn(rand_global(), 6) + 1;
     testing_want_true(t, die >= 1 && die <= 6);
 
     // Keep the pointer for more than one call.
     rand_rand* r = rand_global();
-    double f = rand_rand_float64(r);
+    double f = rand_float64(r);
     testing_want_true(t, f >= 0.0 && f < 1.0);
 }
 
@@ -17,9 +17,9 @@ static void example_rand(testing_t* t) {
     // A seeded generator gives the same sequence on every run and target.
     rand_pcg p = rand_new_pcg(1, 2);
     rand_rand r = rand_new(rand_pcg_as_source(&p));
-    testing_want_equal(t, rand_rand_uint64(&r), UINT64_C(0xc4f5a58656eef510));
-    testing_want_equal(t, rand_rand_intn(&r, 100), 61);
-    testing_want_equal(t, rand_rand_uint32n(&r, 10), 7);
+    testing_want_equal(t, rand_uint64(&r), UINT64_C(0xc4f5a58656eef510));
+    testing_want_equal(t, rand_intn(&r, 100), 61);
+    testing_want_equal(t, rand_uint32n(&r, 10), 7);
 }
 
 static void example_pcg_save(testing_t* t) {

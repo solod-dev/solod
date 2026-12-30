@@ -20,6 +20,8 @@ Common naming patterns:
 - `package_variable` (`io_eof`).
 - `package_constant` (`io_seek_start`).
 
+The type part in the method name is often omitted for a package's main type (`rand_intn` instead of `rand_rand_intn`) if it doesn't lead to name collisions.
+
 Built-ins (`so/builtin/builtin.h`) use `so` as name prefix: `so_string`, `so_append`, etc. Other packages use their own package name as the prefix.
 
 ## Built-in types

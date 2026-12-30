@@ -16,7 +16,7 @@ static void bench_global_uint64(testing_b* b) {
     rand_rand* r = rand_global();
     uint64_t t = 0;
     while (testing_b_loop(b)) {
-        t += rand_rand_uint64(r);
+        t += rand_uint64(r);
     }
     sink = t;
 }
@@ -26,7 +26,7 @@ static void bench_uint64(testing_b* b) {
     rand_rand r = rand_new(rand_pcg_as_source(&pcg));
     uint64_t t = 0;
     while (testing_b_loop(b)) {
-        t += rand_rand_uint64(&r);
+        t += rand_uint64(&r);
     }
     sink = t;
 }
@@ -36,7 +36,7 @@ static void int64n(testing_b* b, int64_t n) {
     rand_rand r = rand_new(rand_pcg_as_source(&pcg));
     int64_t t = 0;
     while (testing_b_loop(b)) {
-        t += rand_rand_int64n(&r, n);
+        t += rand_int64n(&r, n);
     }
     sink = (uint64_t)t;
 }
@@ -50,7 +50,7 @@ static void bench_float64(testing_b* b) {
     rand_rand r = rand_new(rand_pcg_as_source(&pcg));
     double t = 0;
     while (testing_b_loop(b)) {
-        t += rand_rand_float64(&r);
+        t += rand_float64(&r);
     }
     sink = (uint64_t)t;
 }

@@ -65,7 +65,7 @@ static double zig_exp(double x) {
 }
 
 // zig_log returns the natural logarithm of x for 0 <= x < 1, where x is a
-// rand_rand_float64 result: a multiple of 2**-53, so never subnormal. It is
+// rand_float64 result: a multiple of 2**-53, so never subnormal. It is
 // Go's math.Log without the cases for negative, infinite and NaN arguments.
 static double zig_log(double x) {
     const double sqrt1_2 = 0.70710678118654752440;
@@ -279,15 +279,15 @@ static const float fe[256] = {
     0.0027887989f, 0.0021459677f, 0.0015362998f, 0.0009672693f,
     0.00045413437f};
 
-double rand_rand_exp_float64(rand_rand* r) {
+double rand_exp_float64(rand_rand* r) {
     for (;;) {
         uint64_t u = rand_source_uint64(r->src);
         uint32_t j = (uint32_t)u;
         uint32_t i = (uint32_t)(u >> 32) & 0xff;
         double x = (double)j * (double)we[i];
         if (j < ke[i]) return x;
-        if (i == 0) return re - zig_log(rand_rand_float64(r));
-        if (fe[i] + (float)rand_rand_float64(r) * (fe[i - 1] - fe[i]) < (float)zig_exp(-x)) return x;
+        if (i == 0) return re - zig_log(rand_float64(r));
+        if (fe[i] + (float)rand_float64(r) * (fe[i - 1] - fe[i]) < (float)zig_exp(-x)) return x;
     }
 }
 
@@ -385,7 +385,7 @@ static const float fn[128] = {
     0.025693292f, 0.022103304f, 0.018592102f, 0.015167298f,
     0.011839478f, 0.008624485f, 0.005548995f, 0.0026696292f};
 
-double rand_rand_norm_float64(rand_rand* r) {
+double rand_norm_float64(rand_rand* r) {
     for (;;) {
         uint64_t u = rand_source_uint64(r->src);
         int32_t j = (int32_t)(uint32_t)u;  // possibly negative
@@ -400,13 +400,13 @@ double rand_rand_norm_float64(rand_rand* r) {
         if (i == 0) {
             // This extra work is only required for the base strip.
             for (;;) {
-                x = -zig_log(rand_rand_float64(r)) * (1.0 / rn);
-                double y = -zig_log(rand_rand_float64(r));
+                x = -zig_log(rand_float64(r)) * (1.0 / rn);
+                double y = -zig_log(rand_float64(r));
                 if (y + y >= x * x) break;
             }
             return j > 0 ? rn + x : -rn - x;
         }
-        if (fn[i] + (float)rand_rand_float64(r) * (fn[i - 1] - fn[i]) < (float)zig_exp(-.5 * x * x)) {
+        if (fn[i] + (float)rand_float64(r) * (fn[i - 1] - fn[i]) < (float)zig_exp(-.5 * x * x)) {
             return x;
         }
     }

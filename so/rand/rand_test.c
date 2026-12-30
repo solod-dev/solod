@@ -227,15 +227,15 @@ static void test_plain(testing_t* t) {
     for (so_int i = 0; i < so_countof(plain_cases); i++) {
         testing_row(t, i);
         const plain_case* c = &plain_cases[i];
-        testing_want_equal(t, rand_rand_uint64(&r1), c->u64);
-        testing_want_equal(t, rand_rand_int64(&r2), c->i64);
-        testing_want_equal(t, rand_rand_uint32(&r3), c->u32);
-        testing_want_equal(t, rand_rand_int32(&r4), c->i32);
-        testing_want_equal(t, f64_bits(rand_rand_float64(&r5)), c->f64);
-        testing_want_equal(t, f32_bits(rand_rand_float32(&r6)), c->f32);
+        testing_want_equal(t, rand_uint64(&r1), c->u64);
+        testing_want_equal(t, rand_int64(&r2), c->i64);
+        testing_want_equal(t, rand_uint32(&r3), c->u32);
+        testing_want_equal(t, rand_int32(&r4), c->i32);
+        testing_want_equal(t, f64_bits(rand_float64(&r5)), c->f64);
+        testing_want_equal(t, f32_bits(rand_float32(&r6)), c->f32);
         // int and uint are word-sized, so they come from the uint64 value.
-        testing_want_equal(t, rand_rand_uint(&r7), (so_uint)c->u64);
-        testing_want_equal(t, rand_rand_int(&r8), (so_int)((so_uint)c->u64 << 1 >> 1));
+        testing_want_equal(t, rand_uint(&r7), (so_uint)c->u64);
+        testing_want_equal(t, rand_int(&r8), (so_int)((so_uint)c->u64 << 1 >> 1));
     }
 }
 
@@ -244,7 +244,7 @@ static void test_uint64n(testing_t* t) {
     rand_rand r = rand_new(rand_pcg_as_source(&p));
     for (so_int i = 0; i < so_countof(uint64n_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, rand_rand_uint64n(&r, uint64n_cases[i].n), uint64n_cases[i].want);
+        testing_want_equal(t, rand_uint64n(&r, uint64n_cases[i].n), uint64n_cases[i].want);
     }
 }
 
@@ -253,7 +253,7 @@ static void test_int64n(testing_t* t) {
     rand_rand r = rand_new(rand_pcg_as_source(&p));
     for (so_int i = 0; i < so_countof(int64n_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, rand_rand_int64n(&r, int64n_cases[i].n), int64n_cases[i].want);
+        testing_want_equal(t, rand_int64n(&r, int64n_cases[i].n), int64n_cases[i].want);
     }
 }
 
@@ -262,7 +262,7 @@ static void test_uint32n(testing_t* t) {
     rand_rand r = rand_new(rand_pcg_as_source(&p));
     for (so_int i = 0; i < so_countof(uint32n_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, rand_rand_uint32n(&r, uint32n_cases[i].n), uint32n_cases[i].want);
+        testing_want_equal(t, rand_uint32n(&r, uint32n_cases[i].n), uint32n_cases[i].want);
     }
 }
 
@@ -271,7 +271,7 @@ static void test_int32n(testing_t* t) {
     rand_rand r = rand_new(rand_pcg_as_source(&p));
     for (so_int i = 0; i < so_countof(int32n_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, rand_rand_int32n(&r, int32n_cases[i].n), int32n_cases[i].want);
+        testing_want_equal(t, rand_int32n(&r, int32n_cases[i].n), int32n_cases[i].want);
     }
 }
 
@@ -280,7 +280,7 @@ static void test_intn(testing_t* t) {
     rand_rand r = rand_new(rand_pcg_as_source(&p));
     for (so_int i = 0; i < so_countof(intn_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, rand_rand_intn(&r, intn_cases[i].n), (so_int)intn_cases[i].want);
+        testing_want_equal(t, rand_intn(&r, intn_cases[i].n), (so_int)intn_cases[i].want);
     }
 }
 
@@ -289,7 +289,7 @@ static void test_uintn(testing_t* t) {
     rand_rand r = rand_new(rand_pcg_as_source(&p));
     for (so_int i = 0; i < so_countof(uintn_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, rand_rand_uintn(&r, uintn_cases[i].n), (so_uint)uintn_cases[i].want);
+        testing_want_equal(t, rand_uintn(&r, uintn_cases[i].n), (so_uint)uintn_cases[i].want);
     }
 }
 
@@ -301,11 +301,11 @@ static void test_rejection(testing_t* t) {
         const seq_case* c = &seq_cases[i];
         seq s = {c->vals, so_countof(c->vals), 0};
         rand_rand r = rand_new((rand_source){&s, seq_uint64});
-        testing_want_equal(t, rand_rand_uint64n(&r, c->n), c->want);
+        testing_want_equal(t, rand_uint64n(&r, c->n), c->want);
         testing_want_equal(t, s.used, c->used);
         if (c->n <= UINT32_MAX) {
             s.used = 0;
-            testing_want_equal(t, rand_rand_uint32n(&r, (uint32_t)c->n), (uint32_t)c->want);
+            testing_want_equal(t, rand_uint32n(&r, (uint32_t)c->n), (uint32_t)c->want);
             testing_want_equal(t, s.used, c->used);
         }
     }
@@ -314,15 +314,15 @@ static void test_rejection(testing_t* t) {
 static void test_invalid_n(testing_t* t) {
     rand_pcg p = new_pcg();
     rand_rand r = rand_new(rand_pcg_as_source(&p));
-    testing_want_panic(t, rand_rand_uint64n(&r, 0));
-    testing_want_panic(t, rand_rand_uint32n(&r, 0));
-    testing_want_panic(t, rand_rand_uintn(&r, 0));
-    testing_want_panic(t, rand_rand_int64n(&r, 0));
-    testing_want_panic(t, rand_rand_int64n(&r, -1));
-    testing_want_panic(t, rand_rand_int32n(&r, 0));
-    testing_want_panic(t, rand_rand_int32n(&r, INT32_MIN));
-    testing_want_panic(t, rand_rand_intn(&r, 0));
-    testing_want_panic(t, rand_rand_intn(&r, -5));
+    testing_want_panic(t, rand_uint64n(&r, 0));
+    testing_want_panic(t, rand_uint32n(&r, 0));
+    testing_want_panic(t, rand_uintn(&r, 0));
+    testing_want_panic(t, rand_int64n(&r, 0));
+    testing_want_panic(t, rand_int64n(&r, -1));
+    testing_want_panic(t, rand_int32n(&r, 0));
+    testing_want_panic(t, rand_int32n(&r, INT32_MIN));
+    testing_want_panic(t, rand_intn(&r, 0));
+    testing_want_panic(t, rand_intn(&r, -5));
 }
 
 // --- Distributions ---
@@ -333,8 +333,8 @@ static void test_dist(testing_t* t) {
     rand_rand r2 = rand_new(rand_pcg_as_source(&p2));
     for (so_int i = 0; i < so_countof(dist_cases); i++) {
         testing_row(t, i);
-        testing_want_equal(t, f64_bits(rand_rand_norm_float64(&r1)), dist_cases[i].norm);
-        testing_want_equal(t, f64_bits(rand_rand_exp_float64(&r2)), dist_cases[i].exp);
+        testing_want_equal(t, f64_bits(rand_norm_float64(&r1)), dist_cases[i].norm);
+        testing_want_equal(t, f64_bits(rand_exp_float64(&r2)), dist_cases[i].exp);
     }
 }
 
@@ -352,16 +352,16 @@ static void test_dist_slow(testing_t* t, const head_case* cases, so_int n, doubl
 }
 
 static void test_norm_slow(testing_t* t) {
-    test_dist_slow(t, norm_cases, so_countof(norm_cases), rand_rand_norm_float64);
+    test_dist_slow(t, norm_cases, so_countof(norm_cases), rand_norm_float64);
 }
 
 static void test_exp_slow(testing_t* t) {
-    test_dist_slow(t, exp_cases, so_countof(exp_cases), rand_rand_exp_float64);
+    test_dist_slow(t, exp_cases, so_countof(exp_cases), rand_exp_float64);
 }
 
 static void test_tail(testing_t* t) {
     // A large j in strip 0 starts the tail, where the result comes from
-    // log(rand_rand_float64) on u. For the normal, 0 as the second value
+    // log(rand_float64) on u. For the normal, 0 as the second value
     // makes y infinite, so the loop ends at once. u comes from a PCG.
     rand_pcg p = rand_new_pcg(3, 4);
     for (so_int i = 0; i < so_countof(tail_cases); i++) {
@@ -371,10 +371,10 @@ static void test_tail(testing_t* t) {
         uint64_t norm_vals[] = {0x7fffffff, u, 0};
         seq s = {norm_vals, so_countof(norm_vals), 0};
         rand_rand r = rand_new((rand_source){&s, seq_uint64});
-        testing_want_equal(t, f64_bits(rand_rand_norm_float64(&r)), c->norm);
+        testing_want_equal(t, f64_bits(rand_norm_float64(&r)), c->norm);
         uint64_t exp_vals[] = {0xffffffff, u};
         s = (seq){exp_vals, so_countof(exp_vals), 0};
-        testing_want_equal(t, f64_bits(rand_rand_exp_float64(&r)), c->exp);
+        testing_want_equal(t, f64_bits(rand_exp_float64(&r)), c->exp);
     }
 }
 
@@ -383,14 +383,14 @@ static void test_tail(testing_t* t) {
 static void test_global_range(testing_t* t) {
     rand_rand* r = rand_global();
     for (so_int i = 0; i < 1000; i++) {
-        testing_want_true(t, rand_rand_int64n(r, 10) < 10);
-        testing_want_true(t, rand_rand_int64n(r, 10) >= 0);
-        testing_want_true(t, rand_rand_intn(r, 3) < 3);
-        testing_want_true(t, rand_rand_intn(r, 3) >= 0);
-        double f = rand_rand_float64(r);
+        testing_want_true(t, rand_int64n(r, 10) < 10);
+        testing_want_true(t, rand_int64n(r, 10) >= 0);
+        testing_want_true(t, rand_intn(r, 3) < 3);
+        testing_want_true(t, rand_intn(r, 3) >= 0);
+        double f = rand_float64(r);
         testing_want_true(t, f >= 0.0 && f < 1.0);
     }
-    testing_want_panic(t, rand_rand_intn(r, 0));
+    testing_want_panic(t, rand_intn(r, 0));
 }
 
 static void test_global_same(testing_t* t) {
@@ -402,11 +402,11 @@ static void test_global_varies(testing_t* t) {
     // 1000 draws from [0,8) hit every value; uniform draws miss one with
     // probability below 8 * (7/8)^1000.
     bool seen[8] = {0};
-    for (so_int i = 0; i < 1000; i++) seen[rand_rand_intn(rand_global(), 8)] = true;
+    for (so_int i = 0; i < 1000; i++) seen[rand_intn(rand_global(), 8)] = true;
     for (so_int i = 0; i < 8; i++) testing_want_true(t, seen[i]);
 
     rand_rand* r = rand_global();
-    uint64_t a = rand_rand_uint64(r), b = rand_rand_uint64(r), c = rand_rand_uint64(r);
+    uint64_t a = rand_uint64(r), b = rand_uint64(r), c = rand_uint64(r);
     testing_want_true(t, a != b || b != c);
 }
 
