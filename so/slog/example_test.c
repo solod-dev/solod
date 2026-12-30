@@ -10,9 +10,9 @@ static void example_text_handler(testing_t* t) {
     slog_text_handler h = slog_new_text_handler(bytes_buffer_as_writer(&out), slog_level_info);
     slog_logger log = slog_new(slog_text_handler_as_handler(&h));
 
-    slog_logger_info(&log, "user logged in", slog_attrs_of(slog_cstr("user", "alice"), slog_int("id", 42)));
+    slog_logger_info(&log, "user logged in", slog_cstr("user", "alice"), slog_int("id", 42));
     // Below the handler's level, nothing is written.
-    slog_logger_debug(&log, "details", (slog_attrs){0});
+    slog_logger_debug(&log, "details");
 
     // The record starts with the current time, as in
     // time=2025-01-15T10:30:00.000Z.
@@ -61,10 +61,10 @@ static so_error* counter_handle(void* self, const slog_record* r) {
 static void example_handler(testing_t* t) {
     counter c = {0};
     slog_logger log = slog_new((slog_handler){&c, counter_enabled, counter_handle});
-    slog_logger_debug(&log, "ignored", (slog_attrs){0});
-    slog_logger_info(&log, "one", (slog_attrs){0});
-    slog_logger_warn(&log, "two", (slog_attrs){0});
-    slog_logger_warn(&log, "three", (slog_attrs){0});
+    slog_logger_debug(&log, "ignored");
+    slog_logger_info(&log, "one");
+    slog_logger_warn(&log, "two");
+    slog_logger_warn(&log, "three");
     testing_want_equal(t, c.counts[0], 0);  // debug
     testing_want_equal(t, c.counts[1], 1);  // info
     testing_want_equal(t, c.counts[2], 2);  // warn
@@ -74,7 +74,7 @@ static void example_discard_handler(testing_t* t) {
     // A logger with slog_discard_handler drops all records without formatting.
     slog_logger log = slog_new(slog_discard_handler);
     testing_want_true(t, !slog_logger_enabled(&log, slog_level_error));
-    slog_logger_error(&log, "dropped", slog_attrs_of(slog_int("code", 500)));
+    slog_logger_error(&log, "dropped", slog_int("code", 500));
 }
 
 static const testing_test tests[] = {

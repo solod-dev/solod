@@ -26,10 +26,9 @@ static void bench_disabled(testing_b* b) {
     time_time t = time_date(2022, time_may, 1, 0, 0, 0, 0, time_utc);
     while (testing_b_loop(b)) {
         testing_keep(&th.level);
-        slog_logger_debug(&log, test_msg,
-                          slog_attrs_of(slog_str("string", test_str), slog_int("status", 32768),
-                                        slog_duration("duration", 23 * time_second), slog_time("time", t),
-                                        slog_err("error", &err_fail)));
+        slog_logger_debug(&log, test_msg, slog_str("string", test_str), slog_int("status", 32768),
+                          slog_duration("duration", 23 * time_second), slog_time("time", t),
+                          slog_err("error", &err_fail));
     }
 }
 
@@ -37,10 +36,9 @@ static void bench_noop_attrs(testing_b* b) {
     slog_logger log = slog_new((slog_handler){NULL, noop_enabled, noop_handle});
     time_time t = time_date(2022, time_may, 1, 0, 0, 0, 0, time_utc);
     while (testing_b_loop(b)) {
-        slog_logger_info(&log, test_msg,
-                         slog_attrs_of(slog_str("string", test_str), slog_int("status", 32768),
-                                       slog_duration("duration", 23 * time_second), slog_time("time", t),
-                                       slog_err("error", &err_fail)));
+        slog_logger_info(&log, test_msg, slog_str("string", test_str), slog_int("status", 32768),
+                         slog_duration("duration", 23 * time_second), slog_time("time", t),
+                         slog_err("error", &err_fail));
     }
 }
 
@@ -48,7 +46,7 @@ static void bench_text_no_attrs(testing_b* b) {
     slog_text_handler th = slog_new_text_handler(io_discard, slog_level_info);
     slog_logger log = slog_new(slog_text_handler_as_handler(&th));
     while (testing_b_loop(b)) {
-        slog_logger_info(&log, "hello", (slog_attrs){0});
+        slog_logger_info(&log, "hello");
     }
 }
 
@@ -57,10 +55,9 @@ static void bench_text_attrs(testing_b* b) {
     slog_logger log = slog_new(slog_text_handler_as_handler(&th));
     time_time t = time_date(2022, time_may, 1, 0, 0, 0, 0, time_utc);
     while (testing_b_loop(b)) {
-        slog_logger_info(&log, test_msg,
-                         slog_attrs_of(slog_str("string", test_str), slog_int("status", 32768),
-                                       slog_duration("duration", 23 * time_second), slog_time("time", t),
-                                       slog_err("error", &err_fail)));
+        slog_logger_info(&log, test_msg, slog_str("string", test_str), slog_int("status", 32768),
+                         slog_duration("duration", 23 * time_second), slog_time("time", t),
+                         slog_err("error", &err_fail));
     }
 }
 

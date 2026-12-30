@@ -209,33 +209,34 @@ static void test_logger(testing_t* t) {
     recorder rec = {.level = slog_level_info};
     slog_logger log = slog_new(recorder_handler(&rec));
     time_time before = time_now();
-    slog_attrs attrs = slog_attrs_of(slog_int("n", 1));
-    slog_logger_warn(&log, "msg", attrs);
+    slog_logger_warn(&log, "msg", slog_int("n", 1));
     testing_want_equal(t, rec.calls, 1);
     testing_want_equal(t, rec.last.level, slog_level_warn);
     testing_want_equal(t, rec.last.message, so_str("msg"));
-    testing_want_true(t, rec.last.attrs.data == attrs.data);  // a view
     testing_want_equal(t, rec.last.attrs.len, 1);
     testing_want_true(t, !time_time_before(rec.last.time, before));
 
-    slog_logger_info(&log, "i", (slog_attrs){0});
+    slog_logger_info(&log, "i");
     testing_want_equal(t, rec.last.level, slog_level_info);
     testing_want_equal(t, rec.last.attrs.len, 0);
-    slog_logger_error(&log, "e", (slog_attrs){0});
+    slog_logger_error(&log, "e");
     testing_want_equal(t, rec.last.level, slog_level_error);
-    slog_logger_log(&log, slog_level_info + 1, "l", (slog_attrs){0});
+    slog_attrs attrs = slog_attrs_of(slog_int("n", 1));
+    slog_logger_log(&log, slog_level_info + 1, "l", attrs);
     testing_want_equal(t, rec.last.level, slog_level_info + 1);
+    testing_want_true(t, rec.last.attrs.data == attrs.data);  // a view
+    testing_want_equal(t, rec.last.attrs.len, 1);
     testing_want_equal(t, rec.calls, 4);
 
     // Below the handler's level, nothing is handled.
-    slog_logger_debug(&log, "d", (slog_attrs){0});
+    slog_logger_debug(&log, "d");
     slog_logger_log(&log, slog_level_info - 1, "d", (slog_attrs){0});
     testing_want_equal(t, rec.calls, 4);
     testing_want_true(t, !slog_logger_enabled(&log, slog_level_debug));
     testing_want_true(t, slog_logger_enabled(&log, slog_level_info));
 
-    testing_want_panic(t, slog_logger_info(&log, NULL, (slog_attrs){0}));
-    testing_want_panic(t, slog_logger_debug(&log, NULL, (slog_attrs){0}));
+    testing_want_panic(t, slog_logger_info(&log, NULL));
+    testing_want_panic(t, slog_logger_debug(&log, NULL));
 }
 
 static void test_new_panics(testing_t* t) {
@@ -251,7 +252,7 @@ static void test_discard_handler(testing_t* t) {
     so_int max = (so_int)(((uint64_t)1 << (sizeof(so_int) * 8 - 1)) - 1);
     testing_want_true(t, !slog_logger_enabled(&log, max));
 
-    slog_logger_error(&log, "ignored", slog_attrs_of(slog_int("n", 1)));
+    slog_logger_error(&log, "ignored", slog_int("n", 1));
 
     slog_record r = {.level = slog_level_error, .message = so_str("direct")};
     testing_want_equal(t, slog_discard_handler.handle(slog_discard_handler.self, &r), NULL);
@@ -264,9 +265,9 @@ static void test_text_level(testing_t* t) {
     slog_logger log = slog_new(slog_text_handler_as_handler(&th));
     testing_want_true(t, !slog_logger_enabled(&log, slog_level_info));
     testing_want_true(t, slog_logger_enabled(&log, slog_level_warn));
-    slog_logger_info(&log, "dropped", (slog_attrs){0});
+    slog_logger_info(&log, "dropped");
     testing_want_equal(t, out.writes, 0);
-    slog_logger_error(&log, "kept", slog_attrs_of(slog_int("n", 1)));
+    slog_logger_error(&log, "kept", slog_int("n", 1));
     testing_want_equal(t, out.writes, 1);
     so_string s = sink_string(&out);
     testing_want_true(t, strings_has_prefix(s, so_str("time=")));
@@ -292,7 +293,7 @@ static void test_text_write_error(testing_t* t) {
 
     // The logger discards the error.
     slog_logger log = slog_new(h);
-    slog_logger_info(&log, "hi", (slog_attrs){0});
+    slog_logger_info(&log, "hi");
     testing_want_equal(t, out.writes, 2);
 }
 

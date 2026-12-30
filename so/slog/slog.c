@@ -63,22 +63,6 @@ void slog_logger_log(const slog_logger* l, slog_level level, const char* msg, sl
     (void)l->handler.handle(l->handler.self, &r);
 }
 
-void slog_logger_debug(const slog_logger* l, const char* msg, slog_attrs attrs) {
-    slog_logger_log(l, slog_level_debug, msg, attrs);
-}
-
-void slog_logger_info(const slog_logger* l, const char* msg, slog_attrs attrs) {
-    slog_logger_log(l, slog_level_info, msg, attrs);
-}
-
-void slog_logger_warn(const slog_logger* l, const char* msg, slog_attrs attrs) {
-    slog_logger_log(l, slog_level_warn, msg, attrs);
-}
-
-void slog_logger_error(const slog_logger* l, const char* msg, slog_attrs attrs) {
-    slog_logger_log(l, slog_level_error, msg, attrs);
-}
-
 bool slog_logger_enabled(const slog_logger* l, slog_level level) {
     return l->handler.enabled(l->handler.self, level);
 }

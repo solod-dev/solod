@@ -8,14 +8,16 @@
 //	os_file f = os_stderr();
 //	slog_text_handler h = slog_new_text_handler(os_file_as_writer(&f), slog_level_info);
 //	slog_logger log = slog_new(slog_text_handler_as_handler(&h));
-//	slog_logger_info(&log, "hello", slog_attrs_of(slog_int("count", 3)));
+//	slog_logger_info(&log, "hello", slog_int("count", 3));
 //
 // writes:
 //
 //	time=2025-01-15T10:30:00.000Z level=INFO msg=hello count=3
 //
-// Log functions take their attributes as a slice: build one with
-// slog_attrs_of, or pass (slog_attrs){0} for none.
+// The level macros (slog_logger_debug, slog_logger_info, slog_logger_warn,
+// slog_logger_error) take zero or more slog_attr arguments directly. Use
+// slog_logger_log to log at an arbitrary level or pass a prepared slog_attrs
+// slice (build one with slog_attrs_of, or pass (slog_attrs){0} for none).
 //
 // Nothing in this package allocates memory. A logger with a text handler
 // keeps no state between records, so it can log from several threads if
@@ -237,17 +239,17 @@ slog_logger slog_new(slog_handler h);
 // current time.
 void slog_logger_log(const slog_logger* l, slog_level level, const char* msg, slog_attrs attrs);
 
-// slog_logger_debug logs at slog_level_debug.
-void slog_logger_debug(const slog_logger* l, const char* msg, slog_attrs attrs);
+// slog_logger_debug logs at slog_level_debug with zero or more slog_attr arguments.
+#define slog_logger_debug(l, msg, ...) slog_logger_log((l), slog_level_debug, (msg), slog_attrs_of(__VA_ARGS__))
 
-// slog_logger_info logs at slog_level_info.
-void slog_logger_info(const slog_logger* l, const char* msg, slog_attrs attrs);
+// slog_logger_info logs at slog_level_info with zero or more slog_attr arguments.
+#define slog_logger_info(l, msg, ...) slog_logger_log((l), slog_level_info, (msg), slog_attrs_of(__VA_ARGS__))
 
-// slog_logger_warn logs at slog_level_warn.
-void slog_logger_warn(const slog_logger* l, const char* msg, slog_attrs attrs);
+// slog_logger_warn logs at slog_level_warn with zero or more slog_attr arguments.
+#define slog_logger_warn(l, msg, ...) slog_logger_log((l), slog_level_warn, (msg), slog_attrs_of(__VA_ARGS__))
 
-// slog_logger_error logs at slog_level_error.
-void slog_logger_error(const slog_logger* l, const char* msg, slog_attrs attrs);
+// slog_logger_error logs at slog_level_error with zero or more slog_attr arguments.
+#define slog_logger_error(l, msg, ...) slog_logger_log((l), slog_level_error, (msg), slog_attrs_of(__VA_ARGS__))
 
 // slog_logger_enabled reports whether the logger's handler handles records
 // at the given level.
