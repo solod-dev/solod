@@ -16,15 +16,6 @@ enum { max_name = 255 };
 // max_dial is the most addresses net_dial_tcp_host tries.
 enum { max_dial = 8 };
 
-// copy_name copies s into buf as a NUL-terminated string, reporting
-// false if s is too long or contains a NUL byte.
-static bool copy_name(char buf[max_name + 1], so_string s) {
-    if (s.len > max_name || memchr(s.data, 0, (size_t)s.len) != NULL) return false;
-    memcpy(buf, s.data, (size_t)s.len);
-    buf[s.len] = 0;
-    return true;
-}
-
 so_error* net_lookup_host(netip_addrs addrs, so_string host, so_int* n) {
     so_int m = 0;
     if (n == NULL) n = &m;
@@ -39,7 +30,8 @@ so_error* net_lookup_host(netip_addrs addrs, so_string host, so_int* n) {
     // The resolver would accept a zone and drop it, but netip_addr has no
     // zones.
     char name[max_name + 1];
-    if (host.len == 0 || memchr(host.data, '%', (size_t)host.len) != NULL || !copy_name(name, host)) {
+    if (host.len == 0 || memchr(host.data, '%', (size_t)host.len) != NULL ||
+        !so_string_cstr(host, name, so_countof(name))) {
         return &net_err_no_such_host;
     }
     return net__sys_lookup_host(addrs, name, n);
@@ -58,7 +50,7 @@ so_error* net_lookup_port(so_string service, uint16_t* port) {
         return NULL;
     }
     char name[max_name + 1];
-    if (!copy_name(name, service)) return &net_err_invalid_port;
+    if (!so_string_cstr(service, name, so_countof(name))) return &net_err_invalid_port;
     return net__sys_lookup_port(name, port);
 }
 

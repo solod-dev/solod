@@ -48,20 +48,10 @@ static so_error* map_errno(int e) {
     }
 }
 
-// c_string copies s into buf as a NUL-terminated string. It returns false
-// if s is longer than max or contains a NUL byte.
-static bool c_string(so_string s, char* buf, so_int max) {
-    if (s.len > max) return false;
-    if (s.len > 0 && memchr(s.data, 0, (size_t)s.len) != NULL) return false;
-    if (s.len > 0) memcpy(buf, s.data, (size_t)s.len);
-    buf[s.len] = '\0';
-    return true;
-}
-
 // c_path copies name into buf as a NUL-terminated string. It returns false
 // if name is too long or contains a NUL byte.
 static bool c_path(so_string name, char buf[os_max_path_len + 1]) {
-    return c_string(name, buf, os_max_path_len);
+    return so_string_cstr(name, buf, os_max_path_len + 1);
 }
 
 #if defined(_WIN32)
@@ -380,7 +370,7 @@ so_error* os_rename(so_string oldpath, so_string newpath) {
 // if key is not a valid name for a variable.
 static bool env_key(so_string key, char buf[os_max_path_len + 1]) {
     if (key.len == 0 || memchr(key.data, '=', (size_t)key.len) != NULL) return false;
-    return c_string(key, buf, os_max_path_len);
+    return so_string_cstr(key, buf, os_max_path_len + 1);
 }
 
 so_error* os_lookup_env(so_bytes buf, so_string key, so_string* value) {
@@ -403,7 +393,7 @@ so_string os_getenv(so_bytes buf, so_string key) {
 so_error* os_setenv(so_string key, so_string value) {
     char ckey[os_max_path_len + 1];
     static char cvalue[os_max_env_len + 1];  // too large for the stack
-    if (!env_key(key, ckey) || !c_string(value, cvalue, os_max_env_len)) return &os_err_invalid;
+    if (!env_key(key, ckey) || !so_string_cstr(value, cvalue, os_max_env_len + 1)) return &os_err_invalid;
     int e = os__sys_setenv(ckey, cvalue);
     return e != 0 ? map_errno(e) : NULL;
 }

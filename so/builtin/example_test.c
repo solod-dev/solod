@@ -11,6 +11,11 @@ static void example_strings(testing_t* t) {
     so_string hello = so_make_string(cstr);
     testing_want_equal(t, hello, so_str("hello"));
 
+    // Copy a string into a NUL-terminated C string buffer.
+    char buf[16];
+    testing_want_true(t, so_string_cstr(hello, buf, so_countof(buf)));
+    testing_want_equal(t, so_make_string(buf), so_str("hello"));
+
     // Take a substring (a view, not a copy).
     so_string world = so_string_slice(s, 6, 11);
     testing_want_equal(t, world, so_str("world"));

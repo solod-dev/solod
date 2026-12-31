@@ -115,6 +115,22 @@ static inline so_string so_string_slice(so_string s, so_int lo, so_int hi) {
     return (so_string){lo != 0 ? s.data + lo : s.data, hi - lo};
 }
 
+// so_string_cstr copies s into buf as a NUL-terminated C string.
+// It returns false if s does not fit (needs s.len + 1 <= size) or contains a NUL byte.
+static inline bool so_string_cstr(so_string s, char* buf, so_int size) {
+    if (size <= 0 || s.len >= size) return false;
+#if __STDC_HOSTED__
+    if (s.len > 0 && memchr(s.data, 0, (size_t)s.len) != NULL) return false;
+#else
+    for (so_int i = 0; i < s.len; i++) {
+        if (s.data[i] == 0) return false;
+    }
+#endif
+    if (s.len > 0) memcpy(buf, s.data, (size_t)s.len);
+    buf[s.len] = '\0';
+    return true;
+}
+
 // --- Slices ---
 
 // so_define_slice declares a slice type with the given name and element type.

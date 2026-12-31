@@ -12,10 +12,9 @@
 // copy_path stores path in buf as a NUL-terminated string, or returns
 // net_err_invalid if path is empty, too long or contains a NUL byte.
 static so_error* copy_path(so_string path, char buf[net_max_unix_path_len + 1]) {
-    if (path.len == 0 || path.len > net_max_unix_path_len) return &net_err_invalid;
-    if (memchr(path.data, 0, (size_t)path.len) != NULL) return &net_err_invalid;
-    memcpy(buf, path.data, (size_t)path.len);
-    buf[path.len] = 0;
+    if (path.len == 0 || !so_string_cstr(path, buf, net_max_unix_path_len + 1)) {
+        return &net_err_invalid;
+    }
     return NULL;
 }
 

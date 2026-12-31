@@ -18,6 +18,39 @@ static void test_string(testing_t* t) {
     testing_want_equal(t, b.data[5], 'o');
 }
 
+static void test_string_cstr(testing_t* t) {
+    so_string s = so_str("héllo");
+    char buf[8];
+
+    // Normal copy and exact fit.
+    testing_want_true(t, so_string_cstr(s, buf, so_countof(buf)));
+    testing_want_equal(t, so_make_string(buf), s);
+    testing_want_equal(t, buf[6], '\0');
+
+    testing_want_true(t, so_string_cstr(s, buf, 7));
+    testing_want_equal(t, so_make_string(buf), s);
+
+    // Empty and nil strings.
+    char tiny[1] = {'x'};
+    testing_want_true(t, so_string_cstr(so_str(""), tiny, so_countof(tiny)));
+    testing_want_equal(t, tiny[0], '\0');
+    tiny[0] = 'x';
+    testing_want_true(t, so_string_cstr((so_string){0}, tiny, so_countof(tiny)));
+    testing_want_equal(t, tiny[0], '\0');
+
+    // Too small: leaves buffer untouched.
+    buf[0] = 'z';
+    testing_want_true(t, !so_string_cstr(s, buf, 6));
+    testing_want_true(t, !so_string_cstr(so_str(""), buf, 0));
+    testing_want_true(t, !so_string_cstr(so_str(""), buf, -1));
+    testing_want_equal(t, buf[0], 'z');
+
+    // Embedded NUL byte: rejected without modifying buffer.
+    testing_want_true(t, !so_string_cstr(so_str("a\0b"), buf, so_countof(buf)));
+    testing_want_true(t, !so_string_cstr(so_str("\0"), buf, so_countof(buf)));
+    testing_want_equal(t, buf[0], 'z');
+}
+
 static void test_countof(testing_t* t) {
     int a[7];
     so_byte b[] = "abc";
@@ -167,6 +200,7 @@ static void test_panic(testing_t* t) {
 
 static const testing_test tests[] = {
     {"string", test_string},
+    {"string_cstr", test_string_cstr},
     {"countof", test_countof},
     {"slice", test_slice},
     {"at", test_at},
