@@ -61,8 +61,13 @@ typedef struct testing_t testing_t;
     testing__want_panicked((t), testing_want_panic__panicked, #expr, __FILE__, __LINE__); \
 })
 #else
+static inline bool testing__no_panic(testing_t* t) {
+    (void)t;
+    return true;
+}
+
 // sizeof type-checks expr without evaluating it.
-#define testing_want_panic(t, expr) ((void)(t), (void)sizeof((expr), 0), true)
+#define testing_want_panic(t, expr) ((void)sizeof((void)(expr), 0), testing__no_panic(t))
 #endif
 
 // --- Actions ---

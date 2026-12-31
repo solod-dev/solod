@@ -131,7 +131,7 @@ static void test_write_to_short(testing_t* t) {
 
     // An impossible count panics.
     lw.limit = -1;
-    testing_want_panic(t, strings_reader_write_to(&r, w, NULL));
+    testing_want_panic(t, strings_reader_write_to(&r, (io_writer){.self = &lw, .write = limit_write}, NULL));
 }
 
 static void test_len_size(testing_t* t) {

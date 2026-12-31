@@ -528,14 +528,13 @@ static void test_stream_limits_and_errors(testing_t* t) {
 
 static void test_panics(testing_t* t) {
     chunk_reader cr = {0};
-    io_reader r = chunk_as_reader(&cr);
     mem_allocator* a = testing_allocator(t);
 
     testing_want_panic(t, json_bytes_decoder(NULL, (so_bytes){0}));
-    testing_want_panic(t, json_new_decoder(NULL, r));
+    testing_want_panic(t, json_new_decoder(NULL, chunk_as_reader(&cr)));
     testing_want_panic(t, json_new_decoder(a, (io_reader){0}));
-    testing_want_panic(t, json_new_decoder_with(a, r, (json_decoder_options){.buf_size = -1}));
-    testing_want_panic(t, json_new_decoder_with(a, r, (json_decoder_options){.max_token_size = -1}));
+    testing_want_panic(t, json_new_decoder_with(a, chunk_as_reader(&cr), (json_decoder_options){.buf_size = -1}));
+    testing_want_panic(t, json_new_decoder_with(a, chunk_as_reader(&cr), (json_decoder_options){.max_token_size = -1}));
 }
 
 static const testing_test tests[] = {
