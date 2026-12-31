@@ -1,0 +1,44 @@
+name: publish
+
+on:
+    push:
+        tags:
+            - "v*"
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: "Release tag, e.g. v0.5.0 (defaults to checked-out tag)"
+                required: false
+
+permissions:
+    contents: write
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v5
+
+            - name: Build tarball and create draft release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  INPUT_TAG: ${{ inputs.tag }}
+              run: |
+                  if [ -n "$INPUT_TAG" ]; then
+                      TAG="$INPUT_TAG"
+                  elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+                      TAG="$GITHUB_REF_NAME"
+                  else
+                      echo "Error: set the tag input or run from a tag" >&2
+                      exit 1
+                  fi
+                  VERSION="${TAG#v}"
+
+                  make dist version="$VERSION"
+
+                  gh release create "$TAG" "build/solod-${VERSION}.tar.gz" \
+                      --draft \
+                      --target "$GITHUB_SHA" \
+                      --title "$TAG" \
+                      --generate-notes
