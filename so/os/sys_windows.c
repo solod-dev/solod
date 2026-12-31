@@ -155,6 +155,10 @@ static time_time filetime_time(FILETIME ft) {
     return time_unix(t / 10000000, t % 10000000 * 100);
 }
 
+#ifndef IO_REPARSE_TAG_AF_UNIX
+#define IO_REPARSE_TAG_AF_UNIX 0x80000023
+#endif
+
 // is_surrogate reports whether the reparse tag is a name surrogate: a link
 // to another file, such as a symbolic link or a mount point.
 static bool is_surrogate(DWORD tag) {
@@ -171,17 +175,15 @@ static os_file_mode win_mode(DWORD attrs, DWORD tag) {
     if (!is_surrogate(tag) && (attrs & FILE_ATTRIBUTE_DIRECTORY)) m |= os_mode_dir | 0111;
     if (tag == IO_REPARSE_TAG_SYMLINK) {
         m |= os_mode_symlink;
+    } else if (tag == IO_REPARSE_TAG_AF_UNIX) {
+        m |= os_mode_socket;
     } else if (is_surrogate(tag)) {
         m |= os_mode_irregular;
     }
     return m;
 }
 
-int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
-    wchar_t wpath[os_max_path_len + 1];
-    if (!wide_path(path, wpath)) return EINVAL;
-    // Backup semantics are needed to open directories.
-    DWORD flags = FILE_FLAG_BACKUP_SEMANTICS | (follow ? 0 : FILE_FLAG_OPEN_REPARSE_POINT);
+static int stat_open(const wchar_t* wpath, DWORD flags, os_file_info* fi, DWORD* tag_out) {
     DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
     HANDLE h = CreateFileW(wpath, FILE_READ_ATTRIBUTES, share, NULL, OPEN_EXISTING, flags, NULL);
     if (h == INVALID_HANDLE_VALUE) return win_errno(GetLastError());
@@ -198,6 +200,7 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
         if (GetFileInformationByHandleEx(h, FileAttributeTagInfo, &ti, sizeof(ti))) tag = ti.ReparseTag;
     }
     CloseHandle(h);
+    if (tag_out != NULL) *tag_out = tag;
 
     os_file_mode m = win_mode(info.dwFileAttributes, tag);
     if (!is_surrogate(tag)) {
@@ -211,6 +214,18 @@ int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
     fi->dev = info.dwVolumeSerialNumber;
     fi->ino = ((uint64_t)info.nFileIndexHigh << 32) | info.nFileIndexLow;
     return 0;
+}
+
+int os__sys_stat(const char* path, bool follow, os_file_info* fi) {
+    wchar_t wpath[os_max_path_len + 1];
+    if (!wide_path(path, wpath)) return EINVAL;
+    // Open the reparse point itself first: non-surrogate reparse points
+    // such as AF_UNIX sockets fail CreateFileW without FILE_FLAG_OPEN_REPARSE_POINT.
+    // Backup semantics are needed to open directories.
+    DWORD tag = 0;
+    int e = stat_open(wpath, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, fi, &tag);
+    if (e != 0 || !follow || !is_surrogate(tag)) return e;
+    return stat_open(wpath, FILE_FLAG_BACKUP_SEMANTICS, fi, NULL);
 }
 
 int os__sys_lookup_env(const char* key, so_bytes buf, so_string* value) {

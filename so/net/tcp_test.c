@@ -309,8 +309,9 @@ static void test_dial_timeout(testing_t* t) {
     }
     net_tcp_listener_close(&l);
     // Wine's select misses the refused connect wakeup and times out instead.
+    // Windows retries TCP SYN on loopback for ~1-2s before refusing.
     if (!on_wine()) {
-        testing_want_equal(t, net_dial_tcp_timeout(addr, time_second, &client), &net_err_conn_refused);
+        testing_want_equal(t, net_dial_tcp_timeout(addr, 5 * time_second, &client), &net_err_conn_refused);
     }
     testing_want_equal(t, net_dial_tcp_timeout((netip_addr_port){0}, time_second, &client), &net_err_invalid);
 }

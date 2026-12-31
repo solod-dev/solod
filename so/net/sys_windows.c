@@ -127,11 +127,44 @@ so_error* net__sys_bind(intptr_t s, netip_addr_port addr) {
     return bind((SOCKET)s, (struct sockaddr*)&ss, len) != 0 ? last_err() : NULL;
 }
 
+// wide_path converts the UTF-8 socket path to UTF-16 in buf.
+static bool wide_path(const char* path, wchar_t buf[net_max_unix_path_len + 1]) {
+    return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, buf, net_max_unix_path_len + 1) != 0;
+}
+
+// is_not_exist reports whether the Windows error code means the file or
+// its parent directory does not exist.
+static bool is_not_exist(DWORD e) {
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+}
+
+// parent_missing reports whether the parent directory of path does not exist.
+static bool parent_missing(const char* path) {
+    wchar_t wpath[net_max_unix_path_len + 1];
+    if (!wide_path(path, wpath)) return false;
+    wchar_t* slash = NULL;
+    for (wchar_t* p = wpath; *p != L'\0'; p++) {
+        if (*p == L'/' || *p == L'\\') slash = p;
+    }
+    if (slash == NULL) return false;
+    // Keep the slash for root paths like "\a.sock" or "C:\a.sock".
+    if (slash == wpath || (slash == wpath + 2 && wpath[1] == L':')) {
+        slash[1] = L'\0';
+    } else {
+        *slash = L'\0';
+    }
+    return GetFileAttributesW(wpath) == INVALID_FILE_ATTRIBUTES && is_not_exist(GetLastError());
+}
+
 so_error* net__sys_bind_unix(intptr_t s, const char* path) {
     struct sockaddr_un sa;
     int len = net__sockaddr_fill_unix(&sa, path);
     if (len == 0) return &net_err_invalid;
-    return bind((SOCKET)s, (struct sockaddr*)&sa, len) != 0 ? last_err() : NULL;
+    if (bind((SOCKET)s, (struct sockaddr*)&sa, len) == 0) return NULL;
+    int e = WSAGetLastError();
+    // Winsock has no ENOENT when a parent directory is missing.
+    if (e != WSAEADDRINUSE && e != WSAEACCES && parent_missing(path)) return &net_err_not_exist;
+    return map_wsa(e);
 }
 
 so_error* net__sys_listen(intptr_t s) {
@@ -149,6 +182,13 @@ so_error* net__sys_connect_unix(intptr_t s, const char* path) {
     struct sockaddr_un sa;
     int len = net__sockaddr_fill_unix(&sa, path);
     if (len == 0) return &net_err_invalid;
+    // Winsock has no ENOENT: afunix reports WSAECONNREFUSED for a missing
+    // socket and a generic error when a parent directory is missing.
+    wchar_t wpath[net_max_unix_path_len + 1];
+    if (!wide_path(path, wpath)) return &net_err_invalid;
+    if (GetFileAttributesW(wpath) == INVALID_FILE_ATTRIBUTES && is_not_exist(GetLastError())) {
+        return &net_err_not_exist;
+    }
     return connect((SOCKET)s, (struct sockaddr*)&sa, len) != 0 ? last_err() : NULL;
 }
 
@@ -230,10 +270,9 @@ so_error* net__sys_close(intptr_t s) {
 so_error* net__sys_unlink(const char* path) {
     // Socket paths are UTF-8, as in Go.
     wchar_t wpath[net_max_unix_path_len + 1];
-    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wpath, net_max_unix_path_len + 1) == 0) return &net_err_invalid;
+    if (!wide_path(path, wpath)) return &net_err_invalid;
     if (DeleteFileW(wpath)) return NULL;
-    DWORD e = GetLastError();
-    return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? &net_err_not_exist : &net_err_io;
+    return is_not_exist(GetLastError()) ? &net_err_not_exist : &net_err_io;
 }
 
 so_error* net__sys_wait(intptr_t s, bool write, int ms) {
