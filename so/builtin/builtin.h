@@ -159,6 +159,24 @@ static inline so_bytes so_string_bytes(so_string s) {
     return (so_bytes){(so_byte*)s.data, s.len, s.len};
 }
 
+// so__make_bytes validates len and cap and builds a byte slice.
+// For internal use only. Use so_make_bytes or so_make_bytes_cap instead.
+static inline so_bytes so__make_bytes(so_byte* data, so_int len, so_int cap) {
+    so_assert(0 <= len && len <= cap, "so_make_bytes: len out of range");
+    return (so_bytes){.data = data, .len = len, .cap = cap};
+}
+
+// so_make_bytes returns a zeroed byte slice of length and capacity n backed by
+// a stack buffer. n must be a positive compile-time constant. The buffer is
+// valid until the end of the enclosing block; do not return a view into it.
+#define so_make_bytes(n) so_make_bytes_cap((n), (n))
+
+// so_make_bytes_cap returns a zeroed byte slice of the given length and
+// capacity backed by a stack buffer. capacity must be a positive compile-time
+// constant. It panics if length is outside [0, capacity]. The buffer is valid
+// until the end of the enclosing block; do not return a view into it.
+#define so_make_bytes_cap(length, capacity) so__make_bytes((so_byte[(capacity)]){0}, (length), (capacity))
+
 // The macros below work on any slice type (any struct with data, len, and cap
 // fields). None of them allocates.
 

@@ -79,6 +79,41 @@ static void test_slice(testing_t* t) {
     testing_want_true(t, nil.data == NULL && nil.len == 0 && nil.cap == 0);
 }
 
+static void test_make_bytes(testing_t* t) {
+    so_bytes b = so_make_bytes(4);
+    testing_want_equal(t, b.len, 4);
+    testing_want_equal(t, b.cap, 4);
+    testing_want_equal(t, so_bytes_string(b), so_str("\0\0\0\0"));
+    so_copy(b, so_str("abcd"));
+    testing_want_equal(t, so_bytes_string(b), so_str("abcd"));
+
+    // Empty with capacity for appending.
+    so_bytes e = so_make_bytes_cap(0, 4);
+    testing_want_equal(t, e.len, 0);
+    testing_want_equal(t, e.cap, 4);
+    e = so_append(e, 'x', 'y');
+    testing_want_equal(t, so_bytes_string(e), so_str("xy"));
+
+    // Runtime length, evaluated once.
+    so_int n = 2;
+    so_bytes r = so_make_bytes_cap(n++, 4);
+    testing_want_equal(t, n, 3);
+    testing_want_equal(t, r.len, 2);
+    testing_want_equal(t, r.cap, 4);
+    testing_want_equal(t, so_bytes_string(r), so_str("\0\0"));
+
+    // Safe inside a loop (reuses block-scoped stack storage).
+    for (so_int i = 0; i < 64; i++) {
+        so_bytes tmp = so_make_bytes(64);
+        testing_want_equal(t, tmp.data[0], 0);
+        so_at(tmp, 0) = (so_byte)i;
+    }
+
+    // Out-of-range length panics.
+    testing_want_panic(t, so_make_bytes_cap(-1, 4));
+    testing_want_panic(t, so_make_bytes_cap(5, 4));
+}
+
 static void test_at(testing_t* t) {
     so_byte buf[] = {'a', 'b', 'c'};
     so_bytes s = so_make_slice(so_bytes, buf);
@@ -203,6 +238,7 @@ static const testing_test tests[] = {
     {"string_cstr", test_string_cstr},
     {"countof", test_countof},
     {"slice", test_slice},
+    {"make_bytes", test_make_bytes},
     {"at", test_at},
     {"append", test_append},
     {"copy", test_copy},

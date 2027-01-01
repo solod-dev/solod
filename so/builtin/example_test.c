@@ -57,10 +57,15 @@ static void example_slices(testing_t* t) {
 
     // Copy a string (or slice) into a slice. so_copy copies only as
     // many elements as fit and returns the count.
-    so_byte dst[2];
-    so_int n = so_copy(so_make_slice(so_bytes, dst), so_str("xyz"));
+    so_bytes dst = so_make_bytes(2);
+    so_int n = so_copy(dst, so_str("xyz"));
     testing_want_equal(t, n, 2);
-    testing_want_equal(t, dst[1], 'y');
+    testing_want_equal(t, so_at(dst, 1), 'y');
+
+    // Create an empty byte slice with stack capacity for appending.
+    so_bytes buf = so_make_bytes_cap(0, 8);
+    buf = so_extend(buf, so_str("hi"));
+    testing_want_equal(t, so_bytes_string(buf), so_str("hi"));
 }
 
 // A package-level error, compared by identity.
