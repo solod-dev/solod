@@ -34,15 +34,15 @@ static bool open_pair(testing_t* t, net_tcp_listener* l, net_tcp_conn* client, n
 
 // exchange sends a message each way between a and b.
 static void exchange(testing_t* t, net_tcp_conn* a, net_tcp_conn* b) {
-    so_byte buf[16];
+    so_bytes buf = so_make_bytes(16);
     so_int n;
     testing_want_equal(t, io_write_string(net_tcp_conn_as_writer(a), so_str("ping"), &n), NULL);
     testing_want_equal(t, n, 4);
-    testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(b), (so_bytes){buf, 4, 4}, &n), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("ping"));
+    testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(b), so_slice(buf, 0, 4), &n), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("ping"));
     testing_want_equal(t, io_write_string(net_tcp_conn_as_writer(b), so_str("pong!"), NULL), NULL);
-    testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(a), (so_bytes){buf, 5, 5}, &n), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("pong!"));
+    testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(a), so_slice(buf, 0, 5), &n), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("pong!"));
 }
 
 static void test_dial_accept(testing_t* t) {
@@ -66,9 +66,8 @@ static void test_dial_accept(testing_t* t) {
 
         // Closing one end gives the other end EOF.
         testing_want_equal(t, net_tcp_conn_close(&client), NULL);
-        so_byte buf[4];
         so_int n = -1;
-        testing_want_equal(t, net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), &n), &io_eof);
+        testing_want_equal(t, net_tcp_conn_read(&server, so_make_bytes(4), &n), &io_eof);
         testing_want_equal(t, n, 0);
         testing_want_equal(t, net_tcp_conn_close(&server), NULL);
     }
@@ -155,12 +154,12 @@ static void test_invalid(testing_t* t) {
     testing_want_equal(t, net_dial_tcp((netip_addr_port){0}, &c), &net_err_invalid);
 
     // The zero values are not open.
-    so_byte buf[4];
+    so_bytes buf = so_make_bytes(4);
     so_int n = -1;
     net_tcp_conn zc = {0};
-    testing_want_equal(t, net_tcp_conn_read(&zc, so_make_slice(so_bytes, buf), &n), &net_err_invalid);
+    testing_want_equal(t, net_tcp_conn_read(&zc, buf, &n), &net_err_invalid);
     testing_want_equal(t, n, 0);
-    testing_want_equal(t, net_tcp_conn_write(&zc, so_make_slice(so_bytes, buf), NULL), &net_err_invalid);
+    testing_want_equal(t, net_tcp_conn_write(&zc, buf, NULL), &net_err_invalid);
     testing_want_equal(t, net_tcp_conn_close(&zc), &net_err_invalid);
     net_tcp_listener zl = {0};
     testing_want_equal(t, net_tcp_listener_accept(&zl, &c), &net_err_invalid);
@@ -173,9 +172,9 @@ static void test_closed(testing_t* t) {
     net_tcp_conn client, server;
     if (open_pair(t, &l, &client, &server)) {
         testing_want_equal(t, net_tcp_conn_close(&client), NULL);
-        so_byte buf[4];
-        testing_want_equal(t, net_tcp_conn_read(&client, so_make_slice(so_bytes, buf), NULL), &net_err_closed);
-        testing_want_equal(t, net_tcp_conn_write(&client, so_make_slice(so_bytes, buf), NULL), &net_err_closed);
+        so_bytes buf = so_make_bytes(4);
+        testing_want_equal(t, net_tcp_conn_read(&client, buf, NULL), &net_err_closed);
+        testing_want_equal(t, net_tcp_conn_write(&client, buf, NULL), &net_err_closed);
         testing_want_equal(t, net_tcp_conn_close(&client), &net_err_closed);
         // The addresses stay readable.
         testing_want_true(t, netip_addr_port_equal(net_tcp_conn_remote_addr(&client), net_tcp_listener_addr(&l)));
@@ -225,11 +224,11 @@ static void test_read_deadline(testing_t* t) {
     net_tcp_conn client, server;
     if (open_pair(t, &l, &client, &server)) {
         // Nothing to read: the read times out, no earlier than the deadline.
-        so_byte buf[8];
+        so_bytes buf = so_make_bytes(8);
         so_int n = -1;
         time_time start = time_now();
         testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, soon()), NULL);
-        testing_want_equal(t, net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), &n), &net_err_timeout);
+        testing_want_equal(t, net_tcp_conn_read(&server, buf, &n), &net_err_timeout);
         testing_want_equal(t, n, 0);
         testing_want_true(t, time_since(start) >= short_wait);
 
@@ -241,10 +240,10 @@ static void test_read_deadline(testing_t* t) {
         // deadline turns timeouts off.
         testing_want_equal(t, io_write_string(net_tcp_conn_as_writer(&client), so_str("data"), NULL), NULL);
         testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, time_time_add(time_now(), -time_second)), NULL);
-        testing_want_equal(t, net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), NULL), &net_err_timeout);
+        testing_want_equal(t, net_tcp_conn_read(&server, buf, NULL), &net_err_timeout);
         testing_want_equal(t, net_tcp_conn_set_read_deadline(&server, (time_time){0}), NULL);
-        testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(&server), (so_bytes){buf, 4, 4}, &n), NULL);
-        testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("data"));
+        testing_want_equal(t, io_read_full(net_tcp_conn_as_reader(&server), so_slice(buf, 0, 4), &n), NULL);
+        testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("data"));
         net_tcp_conn_close(&client);
         net_tcp_conn_close(&server);
     }

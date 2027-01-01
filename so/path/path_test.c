@@ -109,9 +109,9 @@ static void test_join_long(testing_t* t) {
 }
 
 static void test_short_buffer(testing_t* t) {
-    so_byte buf[8];
-    testing_want_panic(t, path_clean((so_bytes){buf, 2, so_countof(buf)}, so_str("abc")));
-    testing_want_panic(t, path_dir((so_bytes){buf, 2, so_countof(buf)}, so_str("abc")));
+    so_bytes buf = so_make_bytes_cap(2, 8);
+    testing_want_panic(t, path_clean(buf, so_str("abc")));
+    testing_want_panic(t, path_dir(buf, so_str("abc")));
     // An empty path needs no buffer.
     testing_want_equal(t, path_clean((so_bytes){0}, so_str("")), so_str("."));
     testing_want_equal(t, path_dir((so_bytes){0}, so_str("")), so_str("."));

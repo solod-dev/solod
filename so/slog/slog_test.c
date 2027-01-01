@@ -158,8 +158,7 @@ static void test_text(testing_t* t) {
 // --- Other tests ---
 
 static void test_level_string(testing_t* t) {
-    so_byte buf[slog_max_level_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(slog_max_level_len);
     testing_want_equal(t, slog_level_string(slog_level_debug, dst), so_str("DEBUG"));
     testing_want_equal(t, slog_level_string(slog_level_info, dst), so_str("INFO"));
     testing_want_equal(t, slog_level_string(slog_level_warn, dst), so_str("WARN"));
@@ -177,7 +176,7 @@ static void test_level_string(testing_t* t) {
         testing_want_equal(t, slog_level_string(max, dst), so_str("ERROR+9223372036854775799"));
         testing_want_equal(t, s.len, slog_max_level_len);
     }
-    testing_want_panic(t, slog_level_string(slog_level_warn, (so_bytes){buf, 0, 3}));
+    testing_want_panic(t, slog_level_string(slog_level_warn, so_make_bytes_cap(0, 3)));
 }
 
 static void test_attrs(testing_t* t) {

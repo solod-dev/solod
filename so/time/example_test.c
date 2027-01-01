@@ -8,9 +8,7 @@ static void example_durations(testing_t* t) {
     testing_want_true(t, time_duration_hours(d) == 1.5);
 
     // Format a duration into a buffer (no allocation).
-    so_byte abuf[time_max_duration_len];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
-    so_string s = time_duration_string(d, buf);
+    so_string s = time_duration_string(d, so_make_bytes(time_max_duration_len));
     testing_want_equal(t, s, so_str("1h30m0s"));
 
     // Parse a duration.
@@ -74,8 +72,7 @@ static void example_arithmetic(testing_t* t) {
 static void example_format(testing_t* t) {
     // Format a time into a buffer (no allocation).
     // Only the layout constants are supported.
-    so_byte abuf[time_max_format_len];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(time_max_format_len);
     time_time tm = time_date(2006, time_january, 2, 15, 4, 5, 0, 5 * 3600 + 30 * 60);
     testing_want_equal(t, time_time_format(tm, buf, time_rfc3339), so_str("2006-01-02T15:04:05+05:30"));
     testing_want_equal(t, time_time_format(tm, buf, time_date_only), so_str("2006-01-02"));

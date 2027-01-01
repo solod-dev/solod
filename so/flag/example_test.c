@@ -24,8 +24,7 @@ static void example_parse(testing_t* t) {
 }
 
 static void example_usage(testing_t* t) {
-    so_byte buf[256];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     flag_set fs = flag_new_set_output(so_str("app"), bytes_buffer_as_writer(&out));
     so_string dir;
     bool verbose;
@@ -44,8 +43,7 @@ static void example_usage(testing_t* t) {
 }
 
 static void example_error(testing_t* t) {
-    so_byte buf[256];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     flag_set fs = flag_new_set_output(so_str("app"), bytes_buffer_as_writer(&out));
     so_int n;
     flag_set_int(&fs, &n, so_str("n"), 1, so_str("number of items"));

@@ -170,14 +170,14 @@ static void test_addr_compare(testing_t* t) {
 }
 
 static void test_addr_prefix(testing_t* t) {
-    so_byte buf[netip_max_prefix_len];
+    so_bytes buf = so_make_bytes_cap(0, netip_max_prefix_len);
     for (so_int i = 0; i < so_countof(addr_prefix_cases); i++) {
         testing_row(t, i);
         const addr_prefix_case* c = &addr_prefix_cases[i];
         netip_prefix p;
         so_error* err = netip_addr_prefix(addr(c->addr), c->bits, &p);
         testing_want_equal(t, err, c->ok ? NULL : &netip_err_addr);
-        testing_want_equal(t, netip_prefix_string(p, (so_bytes){buf, 0, so_countof(buf)}), c->str);
+        testing_want_equal(t, netip_prefix_string(p, buf), c->str);
     }
 }
 
@@ -247,7 +247,7 @@ static void test_max_len(testing_t* t) {
 }
 
 static void test_parse_addr_port(testing_t* t) {
-    so_byte buf[netip_max_addr_port_len];
+    so_bytes buf = so_make_bytes_cap(0, netip_max_addr_port_len);
     for (so_int i = 0; i < so_countof(addr_port_cases); i++) {
         testing_row(t, i);
         const addr_port_case* c = &addr_port_cases[i];
@@ -261,18 +261,18 @@ static void test_parse_addr_port(testing_t* t) {
         }
         testing_want_equal(t, err, NULL);
         testing_want_true(t, netip_addr_port_is_valid(p));
-        so_string s = netip_addr_port_string(p, (so_bytes){buf, 0, so_countof(buf)});
+        so_string s = netip_addr_port_string(p, buf);
         testing_want_equal(t, s, c->str);
         testing_want_true(t, netip_addr_port_equal(netip_must_parse_addr_port(s), p));
     }
 }
 
 static void test_addr_port(testing_t* t) {
-    so_byte buf[netip_max_addr_port_len];
+    so_bytes buf = so_make_bytes_cap(0, netip_max_addr_port_len);
     netip_addr ip4 = netip_must_parse_addr(so_str("10.0.0.1"));
     netip_addr ip6 = netip_must_parse_addr(so_str("::1"));
     netip_addr_port a = {ip4, 80}, b = {ip4, 443}, c = {ip6, 80};
-    testing_want_equal(t, netip_addr_port_string(c, (so_bytes){buf, 0, so_countof(buf)}), so_str("[::1]:80"));
+    testing_want_equal(t, netip_addr_port_string(c, buf), so_str("[::1]:80"));
     testing_want_equal(t, netip_addr_port_compare(a, b), -1);
     testing_want_equal(t, netip_addr_port_compare(b, a), 1);
     testing_want_equal(t, netip_addr_port_compare(b, c), -1);  // IPv4 first
@@ -283,11 +283,11 @@ static void test_addr_port(testing_t* t) {
     testing_want_true(t, netip_addr_port_is_valid((netip_addr_port){ip4, 0}));
     netip_addr_port zero = {.port = 80};
     testing_want_true(t, !netip_addr_port_is_valid(zero));
-    testing_want_equal(t, netip_addr_port_string(zero, (so_bytes){buf, 0, so_countof(buf)}), so_str("invalid AddrPort"));
+    testing_want_equal(t, netip_addr_port_string(zero, buf), so_str("invalid AddrPort"));
 }
 
 static void test_parse_prefix(testing_t* t) {
-    so_byte buf[netip_max_prefix_len];
+    so_bytes buf = so_make_bytes_cap(0, netip_max_prefix_len);
     for (so_int i = 0; i < so_countof(prefix_cases); i++) {
         testing_row(t, i);
         const prefix_case* c = &prefix_cases[i];
@@ -301,10 +301,10 @@ static void test_parse_prefix(testing_t* t) {
         }
         testing_want_equal(t, err, NULL);
         testing_want_true(t, netip_prefix_is_valid(p));
-        testing_want_equal(t, netip_prefix_string(p, (so_bytes){buf, 0, so_countof(buf)}), c->str);
+        testing_want_equal(t, netip_prefix_string(p, buf), c->str);
         testing_want_equal(t, netip_prefix_bits(p), c->bits);
         netip_prefix m = netip_prefix_masked(p);
-        testing_want_equal(t, netip_prefix_string(m, (so_bytes){buf, 0, so_countof(buf)}), c->masked);
+        testing_want_equal(t, netip_prefix_string(m, buf), c->masked);
         testing_want_equal(t, netip_prefix_is_single_ip(p), c->single_ip);
         // A prefix contains its own address, masked or not.
         testing_want_true(t, netip_prefix_contains(p, netip_prefix_addr(p)));

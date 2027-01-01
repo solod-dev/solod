@@ -53,11 +53,10 @@ static void test_encode_to_string(testing_t* t) {
 
 // Decoding the encoded form gives back the original bytes.
 static void test_decode_round_trip(testing_t* t) {
-    so_byte buf[300];
+    so_bytes dst = so_make_bytes(300);
     for (so_int i = 0; i < so_countof(enc_cases); i++) {
         testing_row(t, i);
         const enc_case* c = &enc_cases[i];
-        so_bytes dst = so_make_slice(so_bytes, buf);
         so_int n = -1;
         testing_want_equal(t, hex_decode(dst, so_string_bytes(c->enc), &n), NULL);
         testing_want_equal(t, so_bytes_string(so_slice(dst, 0, n)), c->dec);
@@ -121,8 +120,7 @@ static void test_decode_string_no_alloc(testing_t* t) {
 }
 
 static void test_short_dst(testing_t* t) {
-    so_byte buf[8];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(8);
     testing_want_panic(t, hex_encode(so_slice(dst, 0, 7), so_string_bytes(so_str("abcd"))));
     testing_want_panic(t, hex_decode(so_slice(dst, 0, 1), so_string_bytes(so_str("abcd")), NULL));
     // An odd-length input needs only hex_decoded_len bytes.

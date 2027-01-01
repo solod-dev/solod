@@ -34,10 +34,8 @@ static so_error* fail_write(void* self, so_bytes p, so_int* n) {
 }
 
 static void test_primitives(testing_t* t) {
-    so_byte out[128];
-
     // null
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){out, 0, sizeof(out)});
+    bytes_buffer b = bytes_fixed_buffer(so_make_bytes_cap(0, 128));
     json_encoder e = json_new_encoder(bytes_buffer_as_writer(&b));
     json_encoder_null(&e);
     json_encoder_flush(&e);
@@ -126,8 +124,7 @@ static void test_strings(testing_t* t) {
 }
 
 static void test_containers(testing_t* t) {
-    so_byte out[256];
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){out, 0, sizeof(out)});
+    bytes_buffer b = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     json_encoder e = json_new_encoder(bytes_buffer_as_writer(&b));
 
     json_encoder_begin_object(&e);
@@ -303,8 +300,7 @@ static void test_writer_errors(testing_t* t) {
     testing_want_equal(t, json_encoder_err(&e), &io_err_short_write);
 
     // Flush drains bytes written before a sticky syntax error.
-    so_byte out[64];
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){out, 0, sizeof(out)});
+    bytes_buffer b = bytes_fixed_buffer(so_make_bytes_cap(0, 64));
     e = json_new_encoder(bytes_buffer_as_writer(&b));
     json_encoder_begin_array(&e);
     json_encoder_int(&e, 1);
@@ -315,8 +311,7 @@ static void test_writer_errors(testing_t* t) {
 }
 
 static void test_indent(testing_t* t) {
-    so_byte out[512];
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){out, 0, sizeof(out)});
+    bytes_buffer b = bytes_fixed_buffer(so_make_bytes_cap(0, 512));
     json_encoder e = json_new_encoder_indent(bytes_buffer_as_writer(&b), so_str("  "));
 
     json_encoder_begin_object(&e);

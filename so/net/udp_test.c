@@ -18,10 +18,10 @@ static time_time soon(void) {
 
 // want_read reads a datagram from c and checks that it is want.
 static void want_read(testing_t* t, net_udp_conn* c, so_string want) {
-    so_byte buf[64];
+    so_bytes buf = so_make_bytes(64);
     so_int n = -1;
-    testing_want_equal(t, net_udp_conn_read(c, so_make_slice(so_bytes, buf), &n), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), want);
+    testing_want_equal(t, net_udp_conn_read(c, buf, &n), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), want);
 }
 
 // exchange sends a datagram from the connected client to the unconnected
@@ -31,10 +31,10 @@ static void exchange(testing_t* t, net_udp_conn* client, net_udp_conn* server) {
     testing_want_equal(t, net_udp_conn_write(client, so_string_bytes(so_str("ping")), &n), NULL);
     testing_want_equal(t, n, 4);
 
-    so_byte buf[16];
+    so_bytes buf = so_make_bytes(16);
     netip_addr_port from;
-    testing_want_equal(t, net_udp_conn_read_from(server, so_make_slice(so_bytes, buf), &n, &from), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("ping"));
+    testing_want_equal(t, net_udp_conn_read_from(server, buf, &n, &from), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("ping"));
     testing_want_true(t, netip_addr_port_equal(from, net_udp_conn_local_addr(client)));
 
     testing_want_equal(t, net_udp_conn_write_to(server, so_string_bytes(so_str("pong!")), from, &n), NULL);
@@ -73,9 +73,8 @@ static void test_exchange(testing_t* t) {
     // read_from on a connected socket reports the peer.
     netip_addr_port client_addr = net_udp_conn_local_addr(&client);
     testing_want_equal(t, net_udp_conn_write_to(&server, so_string_bytes(so_str("again")), client_addr, NULL), NULL);
-    so_byte buf[16];
     netip_addr_port from;
-    testing_want_equal(t, net_udp_conn_read_from(&client, so_make_slice(so_bytes, buf), NULL, &from), NULL);
+    testing_want_equal(t, net_udp_conn_read_from(&client, so_make_bytes(16), NULL, &from), NULL);
     testing_want_true(t, netip_addr_port_equal(from, saddr));
     close_pair(t, &client, &server);
 }
@@ -128,11 +127,11 @@ static void test_truncated(testing_t* t) {
     testing_want_equal(t, net_udp_conn_write(&client, so_string_bytes(so_str("next")), NULL), NULL);
 
     // The rest of a cut datagram is lost; the next one is intact.
-    so_byte buf[5];
+    so_bytes buf = so_make_bytes(5);
     so_int n = -1;
     netip_addr_port from;
-    testing_want_equal(t, net_udp_conn_read_from(&server, so_make_slice(so_bytes, buf), &n, &from), &net_err_msg_too_long);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hello"));
+    testing_want_equal(t, net_udp_conn_read_from(&server, buf, &n, &from), &net_err_msg_too_long);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("hello"));
     testing_want_true(t, netip_addr_port_equal(from, net_udp_conn_local_addr(&client)));
     want_read(t, &server, so_str("next"));
     close_pair(t, &client, &server);
@@ -157,9 +156,8 @@ static void test_read_deadline(testing_t* t) {
     time_duration wait = 50 * time_millisecond;
     time_time start = time_now();
     testing_want_equal(t, net_udp_conn_set_read_deadline(&c, time_time_add(start, wait)), NULL);
-    so_byte buf[8];
     so_int n = -1;
-    testing_want_equal(t, net_udp_conn_read(&c, so_make_slice(so_bytes, buf), &n), &net_err_timeout);
+    testing_want_equal(t, net_udp_conn_read(&c, so_make_bytes(8), &n), &net_err_timeout);
     testing_want_equal(t, n, 0);
     testing_want_true(t, time_since(start) >= wait);
     net_udp_conn_close(&c);
@@ -201,8 +199,7 @@ static void test_conn_refused(testing_t* t) {
     if (!testing_want_equal(t, net_dial_udp(addr, &c), NULL)) return;
     net_udp_conn_set_deadline(&c, soon());
     testing_want_equal(t, net_udp_conn_write(&c, so_string_bytes(so_str("anyone?")), NULL), NULL);
-    so_byte buf[8];
-    testing_want_equal(t, net_udp_conn_read(&c, so_make_slice(so_bytes, buf), NULL), &net_err_conn_refused);
+    testing_want_equal(t, net_udp_conn_read(&c, so_make_bytes(8), NULL), &net_err_conn_refused);
     net_udp_conn_close(&c);
 #endif
 }
@@ -226,8 +223,7 @@ static void test_misuse(testing_t* t) {
 
 static void test_not_open(testing_t* t) {
     net_udp_conn c = {0};
-    so_byte buf[4];
-    so_bytes p = so_make_slice(so_bytes, buf);
+    so_bytes p = so_make_bytes(4);
     netip_addr_port to = loopback4(1);
     testing_want_equal(t, net_udp_conn_read(&c, p, NULL), &net_err_invalid);
     testing_want_equal(t, net_udp_conn_read_from(&c, p, NULL, NULL), &net_err_invalid);

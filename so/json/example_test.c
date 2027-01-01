@@ -85,8 +85,7 @@ static void person_free(person* p, mem_allocator* a) {
 }
 
 static void example_encoder(testing_t* t) {
-    so_byte buf[256];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, sizeof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     json_encoder enc = json_new_encoder(bytes_buffer_as_writer(&out));
 
     person p = {
@@ -102,8 +101,7 @@ static void example_encoder(testing_t* t) {
 }
 
 static void example_encoder_indent(testing_t* t) {
-    so_byte buf[256];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, sizeof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     json_encoder enc = json_new_encoder_indent(bytes_buffer_as_writer(&out), so_str("  "));
 
     person p = {

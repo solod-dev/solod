@@ -129,9 +129,7 @@ static void test_format_bool(testing_t* t) {
     testing_want_equal(t, strconv_format_bool(true), so_str("true"));
     testing_want_equal(t, strconv_format_bool(false), so_str("false"));
 
-    so_byte buf[3 + strconv_max_bool_len * 2];
-    so_bytes b = so_make_slice(so_bytes, buf);
-    b = so_slice(b, 0, 3);
+    so_bytes b = so_make_bytes_cap(3, 3 + strconv_max_bool_len * 2);
     memcpy(b.data, "x: ", 3);
     b = strconv_append_bool(b, true);
     b = strconv_append_bool(b, false);
@@ -188,8 +186,7 @@ static void test_atoi(testing_t* t) {
 // --- Integer formatting ---
 
 static void test_format(testing_t* t) {
-    so_byte buf[strconv_max_int_base2_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(strconv_max_int_base2_len);
     for (so_int i = 0; i < so_countof(format_cases); i++) {
         testing_row(t, i);
         const format_case* c = &format_cases[i];
@@ -199,8 +196,7 @@ static void test_format(testing_t* t) {
 }
 
 static void test_append(testing_t* t) {
-    so_byte buf[2 + strconv_max_int_base2_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(2 + strconv_max_int_base2_len);
     for (so_int i = 0; i < so_countof(format_cases); i++) {
         testing_row(t, i);
         const format_case* c = &format_cases[i];
@@ -214,8 +210,7 @@ static void test_append(testing_t* t) {
 }
 
 static void test_itoa(testing_t* t) {
-    so_byte buf[strconv_max_int_base10_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(strconv_max_int_base10_len);
     testing_want_equal(t, strconv_itoa(dst, 0), so_str("0"));
     testing_want_equal(t, strconv_itoa(dst, -12345), so_str("-12345"));
     testing_want_equal(t, strconv_itoa(dst, PTRDIFF_MAX), sizeof(so_int) == 8 ? so_str("9223372036854775807") : so_str("2147483647"));
@@ -245,15 +240,14 @@ static void test_max_len(testing_t* t) {
 }
 
 static void test_format_panics(testing_t* t) {
-    so_byte buf[strconv_max_int_base2_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(strconv_max_int_base2_len);
     testing_want_panic(t, strconv_format_int(dst, 1, 0));
     testing_want_panic(t, strconv_format_int(dst, 1, 1));
     testing_want_panic(t, strconv_format_int(dst, 1, 37));
     testing_want_panic(t, strconv_format_uint(dst, 1, -1));
     testing_want_panic(t, strconv_append_uint(so_slice(dst, 0, 0), 1, 64));
     // Out of capacity.
-    testing_want_panic(t, strconv_format_int(((so_bytes){buf, 0, 3}), -100, 10));
+    testing_want_panic(t, strconv_format_int(so_make_bytes_cap(0, 3), -100, 10));
     testing_want_panic(t, strconv_append_uint(so_slice(dst, 0, dst.cap), 1, 10));
 }
 
@@ -286,8 +280,7 @@ static void test_parse_float(testing_t* t) {
 }
 
 static void test_format_float(testing_t* t) {
-    so_byte buf[1200];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(1200);
     for (so_int i = 0; i < so_countof(ftoa_cases); i++) {
         testing_row(t, i);
         const ftoa_case* c = &ftoa_cases[i];
@@ -308,8 +301,8 @@ static void test_format_float(testing_t* t) {
 // test_float_roundtrip checks that the shortest form of pseudo-random bit
 // patterns parses back to the same value.
 static void test_float_roundtrip(testing_t* t) {
-    so_byte buf[strconv_max_float64_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(strconv_max_float64_len);
+    so_bytes dst32 = so_make_bytes_cap(0, strconv_max_float32_len);
     uint64_t x = 0x9E3779B97F4A7C15u;
     for (int i = 0; i < 20000; i++) {
         // xorshift64
@@ -328,29 +321,28 @@ static void test_float_roundtrip(testing_t* t) {
 
         float f32 = from_bits32((uint32_t)x);
         if (f32 != f32) continue;
-        s = strconv_format_float(((so_bytes){buf, 0, strconv_max_float32_len}), f32, 'e', -1, 32);
+        s = strconv_format_float(dst32, f32, 'e', -1, 32);
         strconv_parse_float(s, 32, &g);
         testing_want_equal(t, bits32((float)g), (uint32_t)x);
     }
 }
 
 static void test_format_float_panics(testing_t* t) {
-    so_byte buf[strconv_max_float64_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(strconv_max_float64_len);
     testing_want_panic(t, strconv_format_float(dst, 1, 'g', -1, 0));
     testing_want_panic(t, strconv_format_float(dst, 1, 'g', -1, 16));
     // Out of capacity.
-    testing_want_panic(t, strconv_format_float(((so_bytes){buf, 0, 3}), 1.5, 'e', -1, 64));
+    testing_want_panic(t, strconv_format_float(so_make_bytes_cap(0, 3), 1.5, 'e', -1, 64));
     testing_want_panic(t, strconv_format_float(dst, 1.5, 'f', 100, 64));
 }
 
 static void test_quote(testing_t* t) {
-    so_byte buf[64];
+    so_bytes buf = so_make_bytes(64);
     for (so_int i = 0; i < so_countof(quote_cases); i++) {
         testing_row(t, i);
         const quote_case* c = &quote_cases[i];
-        testing_want_equal(t, strconv_quote(so_make_slice(so_bytes, buf), c->s), c->quoted);
-        so_bytes b = strconv_append_quote((so_bytes){buf, 2, so_countof(buf)}, c->s);
+        testing_want_equal(t, strconv_quote(buf, c->s), c->quoted);
+        so_bytes b = strconv_append_quote(so_slice(buf, 0, 2), c->s);
         testing_want_equal(t, so_string_slice(so_bytes_string(b), 2, b.len), c->quoted);
     }
 }
@@ -381,9 +373,8 @@ static void test_is_print(testing_t* t) {
 
     // Unlike Go, all valid runes beyond Latin-1 are printable, so they are
     // not escaped.
-    so_byte buf[32];
     testing_want_true(t, strconv_is_print(0x2028));
-    testing_want_equal(t, strconv_quote(so_make_slice(so_bytes, buf), so_str("\u200b\u2028")),
+    testing_want_equal(t, strconv_quote(so_make_bytes(32), so_str("\u200b\u2028")),
                        so_str("\"\u200b\u2028\""));  // Go: "\u200b\u2028"
 }
 

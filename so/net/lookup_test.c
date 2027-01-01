@@ -125,9 +125,8 @@ static void test_dial_tcp_host(testing_t* t) {
     netip_addr_port laddr = {addr("127.0.0.1"), 0};
     if (!testing_want_equal(t, net_listen_tcp(laddr, &l), NULL)) return;
     uint16_t port = net_tcp_listener_addr(&l).port;
-    so_byte pbuf[8], buf[32];
-    so_string sport = strconv_itoa(so_make_slice(so_bytes, pbuf), port);
-    so_string address = net_join_host_port(so_make_slice(so_bytes, buf), so_str("localhost"), sport);
+    so_string sport = strconv_itoa(so_make_bytes(8), port);
+    so_string address = net_join_host_port(so_make_bytes(32), so_str("localhost"), sport);
 
     net_tcp_conn client, server;
     if (testing_want_equal(t, net_dial_tcp_host(address, time_second, &client), NULL)) {

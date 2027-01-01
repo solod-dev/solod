@@ -9,11 +9,9 @@ static void example_sha256(testing_t* t) {
     hmac_mac h = hmac_new(&sha256_algo, so_string_bytes(so_str("secret")));
     hmac_mac_write(&h, so_string_bytes(so_str("hello world\n")));
 
-    so_byte buf[sha256_size];
-    so_bytes tag = hmac_mac_sum(&h, so_make_slice(so_bytes, buf));
+    so_bytes tag = hmac_mac_sum(&h, so_make_bytes(sha256_size));
 
-    so_byte hex_buf[sha256_size * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha256_size * 2);
     so_int n = hex_encode(hex_dst, tag);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("6dc8750717249a7f056dc06f26ff617ae5a7cf18980d4f179657eb93617a553a"));
@@ -23,11 +21,9 @@ static void example_sha512(testing_t* t) {
     hmac_mac h = hmac_new(&sha512_algo, so_string_bytes(so_str("secret")));
     hmac_mac_write(&h, so_string_bytes(so_str("hello world\n")));
 
-    so_byte buf[sha512_size];
-    so_bytes tag = hmac_mac_sum(&h, so_make_slice(so_bytes, buf));
+    so_bytes tag = hmac_mac_sum(&h, so_make_bytes(sha512_size));
 
-    so_byte hex_buf[sha512_size * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha512_size * 2);
     so_int n = hex_encode(hex_dst, tag);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("904debc0ded12d4414c2f0289ee1da4a50287e18785593ce97a9cf5788c4eee0"
@@ -37,8 +33,7 @@ static void example_sha512(testing_t* t) {
 static bool valid_mac(so_bytes message, so_bytes message_mac, so_bytes key) {
     hmac_mac h = hmac_new(&sha256_algo, key);
     hmac_mac_write(&h, message);
-    so_byte expected[sha256_size];
-    so_bytes tag = hmac_mac_sum(&h, so_make_slice(so_bytes, expected));
+    so_bytes tag = hmac_mac_sum(&h, so_make_bytes(sha256_size));
     return hmac_equal(message_mac, tag);
 }
 
@@ -46,17 +41,17 @@ static void example_verify(testing_t* t) {
     so_bytes key = so_string_bytes(so_str("secret"));
     so_bytes msg = so_string_bytes(so_str("hello world\n"));
 
-    so_byte received[sha256_size];
+    so_bytes received = so_make_bytes(sha256_size);
     so_int n = 0;
-    so_error* err = hex_decode(so_make_slice(so_bytes, received),
+    so_error* err = hex_decode(received,
                                so_string_bytes(so_str("6dc8750717249a7f056dc06f26ff617ae5a7cf18980d4f179657eb93617a553a")),
                                &n);
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, n, sha256_size);
 
-    testing_want_true(t, valid_mac(msg, so_make_slice(so_bytes, received), key));
-    received[0] ^= 1;
-    testing_want_true(t, !valid_mac(msg, so_make_slice(so_bytes, received), key));
+    testing_want_true(t, valid_mac(msg, received, key));
+    received.data[0] ^= 1;
+    testing_want_true(t, !valid_mac(msg, received, key));
 }
 
 static void example_writer(testing_t* t) {
@@ -65,11 +60,9 @@ static void example_writer(testing_t* t) {
     so_error* err = io_copy(hmac_mac_as_writer(&h), strings_reader_as_reader(&r), NULL);
     testing_want_equal(t, err, NULL);
 
-    so_byte buf[sha256_size];
-    so_bytes tag = hmac_mac_sum(&h, so_make_slice(so_bytes, buf));
+    so_bytes tag = hmac_mac_sum(&h, so_make_bytes(sha256_size));
 
-    so_byte hex_buf[sha256_size * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha256_size * 2);
     so_int n = hex_encode(hex_dst, tag);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("6dc8750717249a7f056dc06f26ff617ae5a7cf18980d4f179657eb93617a553a"));

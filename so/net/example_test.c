@@ -19,10 +19,10 @@ static void example_split_host_port(testing_t* t) {
 }
 
 static void example_join_host_port(testing_t* t) {
-    so_byte buf[64];
-    so_string s = net_join_host_port(so_make_slice(so_bytes, buf), so_str("::1"), so_str("8080"));
+    so_bytes buf = so_make_bytes(64);
+    so_string s = net_join_host_port(buf, so_str("::1"), so_str("8080"));
     testing_want_equal(t, s, so_str("[::1]:8080"));
-    s = net_join_host_port(so_make_slice(so_bytes, buf), so_str("localhost"), so_str("http"));
+    s = net_join_host_port(buf, so_str("localhost"), so_str("http"));
     testing_want_equal(t, s, so_str("localhost:http"));
 }
 
@@ -42,10 +42,10 @@ static void example_tcp(testing_t* t) {
 
     // Send a message and receive it.
     io_write_string(net_tcp_conn_as_writer(&client), so_str("hello"), NULL);
-    so_byte buf[16];
+    so_bytes buf = so_make_bytes(16);
     so_int n;
-    net_tcp_conn_read(&server, so_make_slice(so_bytes, buf), &n);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hello"));
+    net_tcp_conn_read(&server, buf, &n);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("hello"));
 
     net_tcp_conn_close(&client);
     net_tcp_conn_close(&server);
@@ -67,14 +67,14 @@ static void example_udp(testing_t* t) {
     net_udp_conn_write(&client, so_make_slice(so_bytes, msg), NULL);
 
     // Receive it, and reply to the sender.
-    so_byte buf[16];
+    so_bytes buf = so_make_bytes(16);
     so_int n;
     netip_addr_port from;
-    net_udp_conn_read_from(&server, so_make_slice(so_bytes, buf), &n, &from);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hi"));
-    net_udp_conn_write_to(&server, (so_bytes){buf, n, n}, from, NULL);
-    net_udp_conn_read(&client, so_make_slice(so_bytes, buf), &n);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, n}), so_str("hi"));
+    net_udp_conn_read_from(&server, buf, &n, &from);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("hi"));
+    net_udp_conn_write_to(&server, so_slice(buf, 0, n), from, NULL);
+    net_udp_conn_read(&client, buf, &n);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("hi"));
 
     net_udp_conn_close(&client);
     net_udp_conn_close(&server);
@@ -140,10 +140,10 @@ static void example_unix(testing_t* t) {
 
     // Send a message and receive it.
     io_write_string(net_unix_conn_as_writer(&client), so_str("hello"), NULL);
-    so_byte msg[16];
+    so_bytes msg = so_make_bytes(16);
     so_int n;
-    net_unix_conn_read(&server, so_make_slice(so_bytes, msg), &n);
-    testing_want_equal(t, so_bytes_string((so_bytes){msg, n, n}), so_str("hello"));
+    net_unix_conn_read(&server, msg, &n);
+    testing_want_equal(t, so_bytes_string(so_slice(msg, 0, n)), so_str("hello"));
 
     net_unix_conn_close(&client);
     net_unix_conn_close(&server);

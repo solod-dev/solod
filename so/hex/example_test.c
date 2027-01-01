@@ -4,16 +4,14 @@
 static void example_encode(testing_t* t) {
     // Encode into a caller's buffer, without allocating.
     so_string src = so_str("Hello Gopher!");
-    so_byte buf[64];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(64);
     so_int n = hex_encode(dst, so_string_bytes(src));
     testing_want_equal(t, so_bytes_string(so_slice(dst, 0, n)), so_str("48656c6c6f20476f7068657221"));
 }
 
 static void example_decode(testing_t* t) {
     so_string src = so_str("48656c6c6f20476f7068657221");
-    so_byte buf[64];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(64);
     so_int n = 0;
     so_error* err = hex_decode(dst, so_string_bytes(src), &n);
     testing_want_equal(t, err, NULL);

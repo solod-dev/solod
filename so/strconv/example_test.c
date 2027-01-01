@@ -27,8 +27,7 @@ static void example_integers(testing_t* t) {
 
     // Format an integer into a buffer (no allocation).
     // strconv_max_* constants tell how big the buffer should be.
-    so_byte abuf[strconv_max_int_base10_len];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(strconv_max_int_base10_len);
     so_string s = strconv_itoa(buf, -42);
     testing_want_equal(t, s, so_str("-42"));
 
@@ -40,9 +39,7 @@ static void example_integers(testing_t* t) {
 static void example_append(testing_t* t) {
     // Append functions add to the end of a slice
     // and return the extended slice.
-    so_byte abuf[32];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
-    buf = so_slice(buf, 0, 0);  // len = 0, cap = 32
+    so_bytes buf = so_make_bytes_cap(0, 32);  // len = 0, cap = 32
     buf = so_extend(buf, so_str("n="));
     buf = strconv_append_int(buf, 42, 10);
     buf = so_extend(buf, so_str(", ok="));
@@ -58,8 +55,7 @@ static void example_floats(testing_t* t) {
     testing_want_true(t, f == 3.25);
 
     // Format a float with 2 digits after the decimal point.
-    so_byte abuf[strconv_max_float64_len];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(strconv_max_float64_len);
     so_string s = strconv_format_float(buf, 3.14159, 'f', 2, 64);
     testing_want_equal(t, s, so_str("3.14"));
 
@@ -86,12 +82,12 @@ static void example_bools(testing_t* t) {
 static void example_quote(testing_t* t) {
     // Quote a string as a Go string literal, escaping quotes, control
     // characters and invalid UTF-8.
-    so_byte buf[64];
-    so_string s = strconv_quote(so_make_slice(so_bytes, buf), so_str("say \"hi\"\n\xff"));
+    so_bytes buf = so_make_bytes(64);
+    so_string s = strconv_quote(buf, so_str("say \"hi\"\n\xff"));
     testing_want_equal(t, s, so_str("\"say \\\"hi\\\"\\n\\xff\""));
 
     // Printable non-ASCII runes are kept as they are.
-    s = strconv_quote(so_make_slice(so_bytes, buf), so_str("caf\u00e9"));
+    s = strconv_quote(buf, so_str("caf\u00e9"));
     testing_want_equal(t, s, so_str("\"caf\u00e9\""));
 }
 

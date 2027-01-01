@@ -470,9 +470,9 @@ static void test_unread_rune_error(testing_t* t) {
 static void test_unread_rune_at_eof(testing_t* t) {
     // unread_rune/read_rune should error at EOF (was a bug in Go; used to
     // panic).
-    so_byte buf[bufio_min_read_buf_size];
+    so_bytes buf = so_make_bytes(bufio_min_read_buf_size);
     strings_reader sr = strings_new_reader(so_str("x"));
-    bufio_reader b = bufio_fixed_reader(so_make_slice(so_bytes, buf), strings_reader_as_reader(&sr));
+    bufio_reader b = bufio_fixed_reader(buf, strings_reader_as_reader(&sr));
     bufio_reader_read_rune(&b, NULL, NULL);
     bufio_reader_read_rune(&b, NULL, NULL);
     bufio_reader_unread_rune(&b);
@@ -508,8 +508,7 @@ static void want_read(testing_t* t, bufio_reader* b, so_bytes p, so_string want,
 
 static void test_peek(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_byte pbuf[10];
-    so_bytes p = so_make_slice(so_bytes, pbuf);
+    so_bytes p = so_make_bytes(10);
     // The string is 16 (bufio_min_read_buf_size) long.
     strings_reader sr = strings_new_reader(so_str("abcdefghijklmnop"));
     bufio_reader b = bufio_new_reader_size(a, strings_reader_as_reader(&sr), bufio_min_read_buf_size);
@@ -542,11 +541,10 @@ static void test_peek(testing_t* t) {
 static void test_unread_byte_large_read(testing_t* t) {
     // A read larger than the buffer bypasses it, but still
     // remembers the last byte for unread_byte.
-    so_byte buf[bufio_min_read_buf_size];
-    so_byte p[20];
+    so_bytes buf = so_make_bytes(bufio_min_read_buf_size);
     strings_reader sr = strings_new_reader(so_str("abcdefghijklmnopqrstuvwxyz"));
-    bufio_reader b = bufio_fixed_reader(so_make_slice(so_bytes, buf), strings_reader_as_reader(&sr));
-    want_read(t, &b, so_make_slice(so_bytes, p), so_str("abcdefghijklmnopqrst"), NULL);
+    bufio_reader b = bufio_fixed_reader(buf, strings_reader_as_reader(&sr));
+    want_read(t, &b, so_make_bytes(20), so_str("abcdefghijklmnopqrst"), NULL);
     testing_want_equal(t, bufio_reader_unread_byte(&b), NULL);
     so_byte c;
     testing_want_equal(t, bufio_reader_read_byte(&b, &c), NULL);
@@ -557,9 +555,9 @@ static void test_unread_byte_large_read(testing_t* t) {
 
 static void test_peek_then_unread_rune(testing_t* t) {
     // This sequence used to cause a crash in Go.
-    so_byte buf[bufio_min_read_buf_size];
+    so_bytes buf = so_make_bytes(bufio_min_read_buf_size);
     strings_reader sr = strings_new_reader(so_str("x"));
-    bufio_reader b = bufio_fixed_reader(so_make_slice(so_bytes, buf), strings_reader_as_reader(&sr));
+    bufio_reader b = bufio_fixed_reader(buf, strings_reader_as_reader(&sr));
     bufio_reader_read_rune(&b, NULL, NULL);
     bufio_reader_peek(&b, 1, NULL);
     bufio_reader_unread_rune(&b);
@@ -573,14 +571,14 @@ static so_error* bad_count_read(void* self, so_bytes p, so_int* n) {
 }
 
 static void test_invalid_read_count(testing_t* t) {
-    so_byte buf[bufio_min_read_buf_size];
-    so_byte p[100];
+    so_bytes buf = so_make_bytes(bufio_min_read_buf_size);
+    so_bytes p = so_make_bytes(100);
     so_int count = -1;
-    bufio_reader b = bufio_fixed_reader(so_make_slice(so_bytes, buf), (io_reader){.self = &count, .read = bad_count_read});
-    testing_want_panic(t, bufio_reader_read(&b, so_make_slice(so_bytes, p), NULL));
-    count = so_countof(p) + 1;
-    testing_want_panic(t, bufio_reader_read(&b, so_make_slice(so_bytes, p), NULL));
-    count = so_countof(buf) + 1;
+    bufio_reader b = bufio_fixed_reader(buf, (io_reader){.self = &count, .read = bad_count_read});
+    testing_want_panic(t, bufio_reader_read(&b, p, NULL));
+    count = p.len + 1;
+    testing_want_panic(t, bufio_reader_read(&b, p, NULL));
+    count = buf.len + 1;
     testing_want_panic(t, bufio_reader_read_byte(&b, NULL));
 }
 
@@ -606,11 +604,11 @@ static void test_reader_clear_error(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     error_then_good_reader r = {0};
     bufio_reader b = bufio_new_reader(a, (io_reader){.self = &r, .read = error_then_good_read});
-    so_byte buf[1];
+    so_bytes buf = so_make_bytes(1);
     testing_want_equal(t, bufio_reader_read(&b, (so_bytes){0}, NULL), NULL);
-    testing_want_equal(t, bufio_reader_read(&b, so_make_slice(so_bytes, buf), NULL), &err_fake);
+    testing_want_equal(t, bufio_reader_read(&b, buf, NULL), &err_fake);
     testing_want_equal(t, bufio_reader_read(&b, (so_bytes){0}, NULL), NULL);
-    testing_want_equal(t, bufio_reader_read(&b, so_make_slice(so_bytes, buf), NULL), NULL);
+    testing_want_equal(t, bufio_reader_read(&b, buf, NULL), NULL);
     testing_want_equal(t, r.nread, 2);
     bufio_reader_free(&b);
 }
@@ -626,11 +624,11 @@ static void test_read_zero(testing_t* t) {
         testing_row(t, i);
         seg_reader sr = {.segs = segs, .len = so_countof(segs)};
         bufio_reader b = bufio_new_reader_size(a, seg_reader_as_reader(&sr), sizes[i]);
-        so_byte p[50];
-        want_read(t, &b, so_make_slice(so_bytes, p), so_str("abc"), NULL);
-        want_read(t, &b, so_make_slice(so_bytes, p), so_str(""), NULL);
-        want_read(t, &b, so_make_slice(so_bytes, p), so_str("def"), NULL);
-        want_read(t, &b, so_make_slice(so_bytes, p), so_str(""), &io_eof);
+        so_bytes p = so_make_bytes(50);
+        want_read(t, &b, p, so_str("abc"), NULL);
+        want_read(t, &b, p, so_str(""), NULL);
+        want_read(t, &b, p, so_str("def"), NULL);
+        want_read(t, &b, p, so_str(""), &io_eof);
         bufio_reader_free(&b);
     }
 }
@@ -639,14 +637,13 @@ static void test_reader_reset(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     strings_reader sr = strings_new_reader(so_str("foo foo"));
     bufio_reader b = bufio_new_reader(a, strings_reader_as_reader(&sr));
-    so_byte buf[3];
-    testing_want_equal(t, bufio_reader_read(&b, so_make_slice(so_bytes, buf), NULL), NULL);
-    testing_want_equal(t, so_bytes_string(so_make_slice(so_bytes, buf)), so_str("foo"));
+    so_bytes buf = so_make_bytes(3);
+    testing_want_equal(t, bufio_reader_read(&b, buf, NULL), NULL);
+    testing_want_equal(t, so_bytes_string(buf), so_str("foo"));
 
     strings_reader sr2 = strings_new_reader(so_str("bar bar"));
     bufio_reader_reset(&b, strings_reader_as_reader(&sr2));
-    so_byte out[16];
-    testing_want_equal(t, read_all(t, &b, so_make_slice(so_bytes, out)), so_str("bar bar"));
+    testing_want_equal(t, read_all(t, &b, so_make_bytes(16)), so_str("bar bar"));
     testing_want_equal(t, bufio_reader_size(&b), bufio_default_buf_size);
     bufio_reader_free(&b);
 }
@@ -737,14 +734,12 @@ static so_error* eof_read(void* self, so_bytes p, so_int* n) {
 
 static void test_partial_read_eof(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_byte src[10] = {0};
-    eof_reader er = {so_make_slice(so_bytes, src)};
+    eof_reader er = {so_make_bytes(10)};
     bufio_reader b = bufio_new_reader(a, (io_reader){.self = &er, .read = eof_read});
 
     // Start by reading 5 of the 10 available bytes.
-    so_byte dest[5];
     so_int n = -1;
-    testing_want_equal(t, bufio_reader_read(&b, so_make_slice(so_bytes, dest), &n), NULL);
+    testing_want_equal(t, bufio_reader_read(&b, so_make_bytes(5), &n), NULL);
     testing_want_equal(t, n, 5);
     // The reader should have buffered all the content from the io_reader.
     testing_want_equal(t, er.buf.len, 0);
@@ -808,16 +803,16 @@ static void test_read_bytes(testing_t* t) {
 }
 
 static void test_as_reader(testing_t* t) {
-    so_byte buf[bufio_min_read_buf_size];
+    so_bytes buf = so_make_bytes(bufio_min_read_buf_size);
     strings_reader sr = strings_new_reader(so_str("hello"));
-    bufio_reader b = bufio_fixed_reader(so_make_slice(so_bytes, buf), strings_reader_as_reader(&sr));
+    bufio_reader b = bufio_fixed_reader(buf, strings_reader_as_reader(&sr));
     io_reader r = bufio_reader_as_reader(&b);
-    so_byte p[3];
+    so_bytes p = so_make_bytes(3);
     so_int n = -1;
-    testing_want_equal(t, io_reader_read(r, so_make_slice(so_bytes, p), &n), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){p, n, n}), so_str("hel"));
-    testing_want_equal(t, io_reader_read(r, so_make_slice(so_bytes, p), NULL), NULL);
-    testing_want_equal(t, io_reader_read(r, so_make_slice(so_bytes, p), &n), &io_eof);
+    testing_want_equal(t, io_reader_read(r, p, &n), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), so_str("hel"));
+    testing_want_equal(t, io_reader_read(r, p, NULL), NULL);
+    testing_want_equal(t, io_reader_read(r, p, &n), &io_eof);
     testing_want_equal(t, n, 0);
 }
 

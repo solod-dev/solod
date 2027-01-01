@@ -7,8 +7,7 @@ static void example_parse_addr(testing_t* t) {
     testing_want_equal(t, err, NULL);
 
     // Strings use the shortest form.
-    so_byte buf[netip_max_addr_len];
-    so_string s = netip_addr_string(ip, so_make_slice(so_bytes, buf));
+    so_string s = netip_addr_string(ip, so_make_bytes(netip_max_addr_len));
     testing_want_equal(t, s, so_str("2001:db8::68"));
     testing_want_true(t, netip_addr_is6(ip));
     testing_want_true(t, netip_addr_is_global_unicast(ip));
@@ -35,14 +34,12 @@ static void example_addr_port(testing_t* t) {
 
     // Address-port literal as netip_addr + port.
     netip_addr_port q = {netip_must_parse_addr(so_str("192.0.2.1")), 53};
-    so_byte buf[netip_max_addr_port_len];
-    testing_want_equal(t, netip_addr_port_string(q, so_make_slice(so_bytes, buf)), so_str("192.0.2.1:53"));
+    testing_want_equal(t, netip_addr_port_string(q, so_make_bytes(netip_max_addr_port_len)), so_str("192.0.2.1:53"));
 }
 
 static void example_prefix(testing_t* t) {
     netip_prefix p = netip_must_parse_prefix(so_str("10.1.2.3/16"));
-    so_byte buf[netip_max_prefix_len];
-    so_string s = netip_prefix_string(netip_prefix_masked(p), so_make_slice(so_bytes, buf));
+    so_string s = netip_prefix_string(netip_prefix_masked(p), so_make_bytes(netip_max_prefix_len));
     testing_want_equal(t, s, so_str("10.1.0.0/16"));
 
     testing_want_true(t, netip_prefix_contains(p, netip_must_parse_addr(so_str("10.1.200.7"))));

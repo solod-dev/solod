@@ -99,8 +99,7 @@ static void example_allocator(testing_t* t) {
 
 static void example_arena(testing_t* t) {
     // An arena allocates from a fixed buffer, and frees everything at once.
-    so_byte buf[1024];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_arena arena = mem_new_arena(so_make_bytes(1024));
     mem_allocator a = mem_arena_as_allocator(&arena);
 
     // Allocate as usual; there is no need to free each value.

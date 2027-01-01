@@ -56,8 +56,7 @@ static void test_writer(testing_t* t) {
 static void test_writer_append(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     bytes_buffer got = bytes_new_buffer(a);
-    so_byte want_buf[2048];
-    so_bytes want = {want_buf, 0, so_countof(want_buf)};
+    so_bytes want = so_make_bytes_cap(0, 2048);
     rand_pcg pcg = rand_new_pcg(0, 0);
     rand_rand rn = rand_new(rand_pcg_as_source(&pcg));
     bufio_writer w = bufio_new_writer_size(a, bytes_buffer_as_writer(&got), 64);
@@ -72,8 +71,8 @@ static void test_writer_append(testing_t* t) {
 
         // Append a random integer of varying width. Go's append would move
         // to new memory if b is too small; use a scratch buffer for that.
-        so_byte scratch[16];
-        if (b.cap < 12) b = (so_bytes){scratch, 0, so_countof(scratch)};
+        so_bytes scratch = so_make_bytes_cap(0, 16);
+        if (b.cap < 12) b = scratch;
         int64_t n = (int64_t)rand_intn(&rn, (so_int)1 << rand_intn(&rn, 30));
         want = so_append(strconv_append_int(want, n, 10), ' ');
         b = so_append(strconv_append_int(b, n, 10), ' ');
@@ -133,13 +132,13 @@ static void test_write_errors(testing_t* t) {
 
 static void test_flush_keeps_unwritten(testing_t* t) {
     // A short write keeps the unwritten bytes at the start of the buffer.
-    so_byte buf[16];
+    so_bytes buf = so_make_bytes(16);
     error_writer ew = {1, 2, &err_fake};
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), (io_writer){.self = &ew, .write = error_write});
+    bufio_writer w = bufio_fixed_writer(buf, (io_writer){.self = &ew, .write = error_write});
     bufio_writer_write_string(&w, so_str("abcdefgh"), NULL);
     testing_want_equal(t, bufio_writer_flush(&w), &err_fake);
     testing_want_equal(t, bufio_writer_buffered(&w), 4);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, 4, 4}), so_str("efgh"));
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, 4)), so_str("efgh"));
 }
 
 static void test_write_string(testing_t* t) {
@@ -169,12 +168,10 @@ static so_error* log_write(void* self, so_bytes p, so_int* n) {
 static void test_write_calls(testing_t* t) {
     // Follows Go's TestWriteStringStringWriter: which writes go
     // through the buffer and which go directly to the writer.
-    so_byte logbuf[64];
-    so_byte buf[8];
-    strings_builder log = strings_fixed_builder(so_make_slice(so_bytes, logbuf));
+    strings_builder log = strings_fixed_builder(so_make_bytes(64));
     io_writer lw = {.self = &log, .write = log_write};
 
-    bufio_writer b = bufio_fixed_writer(so_make_slice(so_bytes, buf), lw);
+    bufio_writer b = bufio_fixed_writer(so_make_bytes(8), lw);
     bufio_writer_write_string(&b, so_str("1234"), NULL);
     testing_want_equal(t, strings_builder_string(&log), so_str(""));
     bufio_writer_write_string(&b, so_str("56789012"), NULL);                   // longer than the buffer
@@ -204,9 +201,9 @@ static void test_read_write_rune(testing_t* t) {
     bytes_buffer bb = bytes_new_buffer(a);
     bufio_writer w = bufio_new_writer(a, bytes_buffer_as_writer(&bb));
     // Write the runes out using write_rune.
-    so_byte buf[utf8_utf_max];
+    so_bytes buf = so_make_bytes(utf8_utf_max);
     for (so_rune r = 0; r < n_rune; r++) {
-        so_int size = utf8_encode_rune(so_make_slice(so_bytes, buf), r);
+        so_int size = utf8_encode_rune(buf, r);
         so_int nbytes;
         testing_want_equal(t, bufio_writer_write_rune(&w, r, &nbytes), NULL);
         if (!testing_want_equal(t, nbytes, size)) break;
@@ -216,7 +213,7 @@ static void test_read_write_rune(testing_t* t) {
     // Read them back with read_rune.
     bufio_reader rd = bufio_new_reader(a, bytes_buffer_as_reader(&bb));
     for (so_rune r1 = 0; r1 < n_rune; r1++) {
-        so_int size = utf8_encode_rune(so_make_slice(so_bytes, buf), r1);
+        so_int size = utf8_encode_rune(buf, r1);
         so_rune nr;
         so_int nbytes;
         testing_want_equal(t, bufio_reader_read_rune(&rd, &nr, &nbytes), NULL);
@@ -234,10 +231,8 @@ static void test_write_invalid_rune(testing_t* t) {
     static const so_rune runes[] = {-1, utf8_max_rune + 1};
     for (so_int i = 0; i < so_countof(runes); i++) {
         testing_row(t, i);
-        so_byte out[8];
-        so_byte buf[16];
-        strings_builder sb = strings_fixed_builder(so_make_slice(so_bytes, out));
-        bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), strings_builder_as_writer(&sb));
+        strings_builder sb = strings_fixed_builder(so_make_bytes(8));
+        bufio_writer w = bufio_fixed_writer(so_make_bytes(16), strings_builder_as_writer(&sb));
         so_int size;
         bufio_writer_write_rune(&w, runes[i], &size);
         bufio_writer_flush(&w);
@@ -250,9 +245,8 @@ static void test_write_rune_small_buffer(testing_t* t) {
     // A buffer smaller than utf8_utf_max still writes whole runes.
     for (so_int bs = 1; bs < utf8_utf_max; bs++) {
         testing_row(t, bs);
-        so_byte out[32];
         so_byte buf[utf8_utf_max];
-        strings_builder sb = strings_fixed_builder(so_make_slice(so_bytes, out));
+        strings_builder sb = strings_fixed_builder(so_make_bytes(32));
         bufio_writer w = bufio_fixed_writer((so_bytes){buf, 0, bs}, strings_builder_as_writer(&sb));
         so_int size;
         testing_want_equal(t, bufio_writer_write_rune(&w, 'a', &size), NULL);
@@ -268,10 +262,8 @@ static void test_write_rune_small_buffer(testing_t* t) {
 
 static void test_write_byte(testing_t* t) {
     // write_byte flushes a full buffer.
-    so_byte out[8];
-    so_byte buf[2];
-    strings_builder sb = strings_fixed_builder(so_make_slice(so_bytes, out));
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), strings_builder_as_writer(&sb));
+    strings_builder sb = strings_fixed_builder(so_make_bytes(8));
+    bufio_writer w = bufio_fixed_writer(so_make_bytes(2), strings_builder_as_writer(&sb));
     testing_want_equal(t, bufio_writer_write_byte(&w, 'a'), NULL);
     testing_want_equal(t, bufio_writer_write_byte(&w, 'b'), NULL);
     testing_want_equal(t, strings_builder_string(&sb), so_str(""));
@@ -289,10 +281,9 @@ static void test_write_byte(testing_t* t) {
 }
 
 static void test_writer_reset(testing_t* t) {
-    so_byte out1[8], out2[8], buf[16];
-    strings_builder buf1 = strings_fixed_builder(so_make_slice(so_bytes, out1));
-    strings_builder buf2 = strings_fixed_builder(so_make_slice(so_bytes, out2));
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), strings_builder_as_writer(&buf1));
+    strings_builder buf1 = strings_fixed_builder(so_make_bytes(8));
+    strings_builder buf2 = strings_fixed_builder(so_make_bytes(8));
+    bufio_writer w = bufio_fixed_writer(so_make_bytes(16), strings_builder_as_writer(&buf1));
     bufio_writer_write_string(&w, so_str("foo"), NULL);
 
     bufio_writer_reset(&w, strings_builder_as_writer(&buf2));  // and not flushed
@@ -330,16 +321,15 @@ static void test_writer_size(testing_t* t) {
 }
 
 static void test_available_buffer(testing_t* t) {
-    so_byte out[32];
-    so_byte buf[16];
-    strings_builder sb = strings_fixed_builder(so_make_slice(so_bytes, out));
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), strings_builder_as_writer(&sb));
+    so_bytes buf = so_make_bytes(16);
+    strings_builder sb = strings_fixed_builder(so_make_bytes(32));
+    bufio_writer w = bufio_fixed_writer(buf, strings_builder_as_writer(&sb));
     bufio_writer_write_string(&w, so_str("abc"), NULL);
     so_bytes b = bufio_writer_available_buffer(&w);
     testing_want_equal(t, b.len, 0);
     testing_want_equal(t, b.cap, 13);
     testing_want_equal(t, bufio_writer_available(&w), 13);
-    testing_want_true(t, b.data == buf + 3);
+    testing_want_true(t, b.data == buf.data + 3);
 
     // Appending to the available buffer and writing it does not copy.
     b = so_extend(b, so_str("def"));
@@ -357,8 +347,7 @@ static so_error* bad_count_write(void* self, so_bytes p, so_int* n) {
 // want_bad_count checks that a writer returning count panics, both on
 // flush and on a direct write.
 static void want_bad_count(testing_t* t, so_int count) {
-    so_byte buf[16];
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf),
+    bufio_writer w = bufio_fixed_writer(so_make_bytes(16),
                                         (io_writer){.self = &count, .write = bad_count_write});
     bufio_writer_write_string(&w, so_str("abc"), NULL);
     testing_want_panic(t, bufio_writer_flush(&w));
@@ -383,10 +372,8 @@ static void test_fixed_writer(testing_t* t) {
 }
 
 static void test_as_writer(testing_t* t) {
-    so_byte out[16];
-    so_byte buf[16];
-    strings_builder sb = strings_fixed_builder(so_make_slice(so_bytes, out));
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), strings_builder_as_writer(&sb));
+    strings_builder sb = strings_fixed_builder(so_make_bytes(16));
+    bufio_writer w = bufio_fixed_writer(so_make_bytes(16), strings_builder_as_writer(&sb));
     so_int n;
     testing_want_equal(t, io_write_string(bufio_writer_as_writer(&w), so_str("hello"), &n), NULL);
     testing_want_equal(t, n, 5);

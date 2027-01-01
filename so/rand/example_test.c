@@ -27,8 +27,7 @@ static void example_pcg_save(testing_t* t) {
     rand_pcg_uint64(&p);
 
     // Save the state into a fixed-size buffer.
-    so_byte buf[rand_pcg_binary_len];
-    so_bytes state = rand_pcg_append_binary(&p, (so_bytes){buf, 0, so_countof(buf)});
+    so_bytes state = rand_pcg_append_binary(&p, so_make_bytes_cap(0, rand_pcg_binary_len));
     uint64_t next = rand_pcg_uint64(&p);
 
     // Restore it into another generator, which continues the sequence.

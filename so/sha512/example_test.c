@@ -4,11 +4,9 @@
 #include "so/testing/testing.h"
 
 static void example_sum512(testing_t* t) {
-    so_byte buf[sha512_size];
-    so_bytes sum = sha512_sum512(so_make_slice(so_bytes, buf), so_string_bytes(so_str("hello world\n")));
+    so_bytes sum = sha512_sum512(so_make_bytes(sha512_size), so_string_bytes(so_str("hello world\n")));
 
-    so_byte hex_buf[sha512_size * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha512_size * 2);
     so_int n = hex_encode(hex_dst, sum);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("db3974a97f2407b7cae1ae637c0030687a11913274d578492558e39c16c017de"
@@ -16,11 +14,9 @@ static void example_sum512(testing_t* t) {
 }
 
 static void example_sum384(testing_t* t) {
-    so_byte buf[sha512_size384];
-    so_bytes sum = sha512_sum384(so_make_slice(so_bytes, buf), so_string_bytes(so_str("hello world\n")));
+    so_bytes sum = sha512_sum384(so_make_bytes(sha512_size384), so_string_bytes(so_str("hello world\n")));
 
-    so_byte hex_buf[sha512_size384 * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha512_size384 * 2);
     so_int n = hex_encode(hex_dst, sum);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("6b3b69ff0a404f28d75e98a066d3fc64fffd9940870cc68b"
@@ -33,11 +29,9 @@ static void example_digest(testing_t* t) {
     so_error* err = io_copy(sha512_digest_as_writer(&d), strings_reader_as_reader(&r), NULL);
     testing_want_equal(t, err, NULL);
 
-    so_byte buf[sha512_size];
-    so_bytes sum = sha512_digest_sum(&d, so_make_slice(so_bytes, buf));
+    so_bytes sum = sha512_digest_sum(&d, so_make_bytes(sha512_size));
 
-    so_byte hex_buf[sha512_size * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha512_size * 2);
     so_int n = hex_encode(hex_dst, sum);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("db3974a97f2407b7cae1ae637c0030687a11913274d578492558e39c16c017de"
@@ -53,12 +47,10 @@ static so_bytes sum_with_algo(const hash_algo* algo, so_bytes dst, so_bytes data
 }
 
 static void example_algo(testing_t* t) {
-    so_byte buf[hash_max_size];
-    so_bytes sum = sum_with_algo(&sha512_algo384, so_make_slice(so_bytes, buf), so_string_bytes(so_str("hello world\n")));
+    so_bytes sum = sum_with_algo(&sha512_algo384, so_make_bytes(hash_max_size), so_string_bytes(so_str("hello world\n")));
     testing_want_equal(t, sum.len, sha512_size384);
 
-    so_byte hex_buf[sha512_size384 * 2];
-    so_bytes hex_dst = so_make_slice(so_bytes, hex_buf);
+    so_bytes hex_dst = so_make_bytes(sha512_size384 * 2);
     so_int n = hex_encode(hex_dst, sum);
     testing_want_equal(t, so_bytes_string(so_slice(hex_dst, 0, n)),
                        so_str("6b3b69ff0a404f28d75e98a066d3fc64fffd9940870cc68b"

@@ -4,8 +4,7 @@
 
 static void example_sprintf(testing_t* t) {
     // sprintf formats into a caller's buffer and returns a view of it.
-    so_byte abuf[64];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(64);
     so_string name = so_str("Kim");
     int64_t age = 22;
     so_string s = fmt_sprintf(buf, "%s is %d years old.", fmt_str(name), fmt_int(age));
@@ -28,8 +27,7 @@ static void example_fprintf(testing_t* t) {
 static void example_println(testing_t* t) {
     // sprint and sprintln format each argument with %v. println always
     // separates arguments with spaces; print only between non-strings.
-    so_byte abuf[64];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(64);
     fmt_arg name = fmt_cstr("Kim"), age = fmt_int(22);
     testing_want_equal(t, fmt_sprintln(buf, name, fmt_cstr("is"), age), so_str("Kim is 22\n"));
     testing_want_equal(t, fmt_sprint(buf, name, fmt_cstr(" is "), age), so_str("Kim is 22"));
@@ -37,8 +35,7 @@ static void example_println(testing_t* t) {
 }
 
 static void example_verbs(testing_t* t) {
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
 
     // Integers in different bases, and as characters.
     fmt_arg n = fmt_int(42);
@@ -71,8 +68,7 @@ static void example_verbs(testing_t* t) {
 
 static void example_errors(testing_t* t) {
     // Formatting problems are reported in the output.
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     testing_want_equal(t, fmt_sprintf(b, "%d", fmt_cstr("hi")), so_str("%!d(string=hi)"));
     testing_want_equal(t, fmt_sprintf(b, "hi%d"), so_str("hi%!d(MISSING)"));
     testing_want_equal(t, fmt_sprintf(b, "hi", fmt_cstr("guy")), so_str("hi%!(EXTRA string=guy)"));

@@ -132,16 +132,14 @@ static void test_encode_rune(testing_t* t) {
     for (so_int i = 0; i < so_countof(encode_cases); i++) {
         testing_row(t, i);
         const encode_case* c = &encode_cases[i];
-        so_byte buf[utf8_utf_max];
-        so_bytes p = so_make_slice(so_bytes, buf);
+        so_bytes p = so_make_bytes(utf8_utf_max);
         so_int n = utf8_encode_rune(p, c->r);
         testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), c->want);
     }
 }
 
 static void test_encode_rune_short(testing_t* t) {
-    so_byte buf[2];
-    so_bytes p = so_make_slice(so_bytes, buf);
+    so_bytes p = so_make_bytes(2);
     testing_want_equal(t, utf8_encode_rune(p, 0x7ff), 2);
     testing_want_panic(t, utf8_encode_rune(p, 0x800));
 }
@@ -157,8 +155,7 @@ static void test_append_rune(testing_t* t) {
         testing_want_equal(t, buf[0], 'x');
     }
     testing_row(t, -1);
-    so_byte buf[3];
-    so_bytes p = {buf, 0, so_countof(buf)};
+    so_bytes p = so_make_bytes_cap(0, 3);
     p = utf8_append_rune(p, 0x800);
     testing_want_equal(t, p.len, 3);
     testing_want_panic(t, utf8_append_rune(p, 'a'));
@@ -189,8 +186,7 @@ static void test_rune_start(testing_t* t) {
 static void test_round_trip(testing_t* t) {
     for (so_rune r = 0; r <= utf8_max_rune; r++) {
         if (!utf8_valid_rune(r)) continue;
-        so_byte buf[utf8_utf_max];
-        so_bytes p = so_make_slice(so_bytes, buf);
+        so_bytes p = so_make_bytes(utf8_utf_max);
         so_int n = utf8_encode_rune(p, r);
         so_int size;
         so_rune got = utf8_decode_rune_in_string(so_bytes_string(so_slice(p, 0, n)), &size);

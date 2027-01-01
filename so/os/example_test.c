@@ -7,14 +7,12 @@
 
 static void example_write_file(testing_t* t) {
     // Make a temporary directory for the example's files.
-    so_byte dir_buf[os_max_path_len];
     so_string dir;
-    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, dir_buf), so_str(""), so_str("example"), &dir);
+    so_error* err = os_mkdir_temp(so_make_bytes(os_max_path_len), so_str(""), so_str("example"), &dir);
     testing_want_equal(t, err, NULL);
 
     // Write a whole file at once, then read it back.
-    so_byte name_buf[os_max_path_len];
-    so_string name = fmt_sprintf(so_make_slice(so_bytes, name_buf), "%s/hello.txt", fmt_str(dir));
+    so_string name = fmt_sprintf(so_make_bytes(os_max_path_len), "%s/hello.txt", fmt_str(dir));
     err = os_write_file(name, so_string_bytes(so_str("Hello, Gophers!")), 0644);
     testing_want_equal(t, err, NULL);
 
@@ -31,10 +29,9 @@ static void example_write_file(testing_t* t) {
 
 static void example_open_file(testing_t* t) {
     // Create a new temporary file, then reopen it for appending.
-    so_byte name_buf[os_max_path_len];
     so_string name;
     os_file f;
-    so_error* err = os_create_temp(so_make_slice(so_bytes, name_buf), so_str(""), so_str("pigs_*.txt"), &f, &name);
+    so_error* err = os_create_temp(so_make_bytes(os_max_path_len), so_str(""), so_str("pigs_*.txt"), &f, &name);
     testing_want_equal(t, err, NULL);
     os_file_close(&f);
     err = os_open_file(name, os_o_append | os_o_wronly, 0644, &f);
@@ -49,8 +46,7 @@ static void example_open_file(testing_t* t) {
     // Read the file line by line.
     err = os_open(name, &f);
     testing_want_equal(t, err, NULL);
-    so_byte abuf[64];
-    bufio_scanner s = bufio_fixed_scanner(so_make_slice(so_bytes, abuf), os_file_as_reader(&f));
+    bufio_scanner s = bufio_fixed_scanner(so_make_bytes(64), os_file_as_reader(&f));
     testing_want_true(t, bufio_scanner_scan(&s));
     testing_want_equal(t, bufio_scanner_text(&s), so_str("3 little pigs"));
     testing_want_true(t, !bufio_scanner_scan(&s));
@@ -62,18 +58,15 @@ static void example_open_file(testing_t* t) {
 static void example_create_temp(testing_t* t) {
     // Replace a file safely: write a temporary file next to it, then
     // rename it over the original.
-    so_byte dir_buf[os_max_path_len];
     so_string dir;
-    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, dir_buf), so_str(""), so_str("example"), &dir);
+    so_error* err = os_mkdir_temp(so_make_bytes(os_max_path_len), so_str(""), so_str("example"), &dir);
     testing_want_equal(t, err, NULL);
-    so_byte name_buf[os_max_path_len];
-    so_string name = fmt_sprintf(so_make_slice(so_bytes, name_buf), "%s/config.txt", fmt_str(dir));
+    so_string name = fmt_sprintf(so_make_bytes(os_max_path_len), "%s/config.txt", fmt_str(dir));
     os_write_file(name, so_string_bytes(so_str("old")), 0644);
 
-    so_byte tmp_buf[os_max_path_len];
     so_string tmp_name;
     os_file f;
-    err = os_create_temp(so_make_slice(so_bytes, tmp_buf), dir, so_str("config_*.tmp"), &f, &tmp_name);
+    err = os_create_temp(so_make_bytes(os_max_path_len), dir, so_str("config_*.tmp"), &f, &tmp_name);
     testing_want_equal(t, err, NULL);
     os_file_write_string(&f, so_str("new"), NULL);
     os_file_close(&f);
@@ -90,12 +83,10 @@ static void example_create_temp(testing_t* t) {
 }
 
 static void example_read_dir(testing_t* t) {
-    so_byte dir_buf[os_max_path_len];
     so_string dir;
-    so_error* err = os_mkdir_temp(so_make_slice(so_bytes, dir_buf), so_str(""), so_str("example"), &dir);
+    so_error* err = os_mkdir_temp(so_make_bytes(os_max_path_len), so_str(""), so_str("example"), &dir);
     testing_want_equal(t, err, NULL);
-    so_byte path_buf[os_max_path_len];
-    so_bytes path = so_make_slice(so_bytes, path_buf);
+    so_bytes path = so_make_bytes(os_max_path_len);
     os_write_file(fmt_sprintf(path, "%s/a.txt", fmt_str(dir)), (so_bytes){0}, 0644);
     os_write_file(fmt_sprintf(path, "%s/b.txt", fmt_str(dir)), (so_bytes){0}, 0644);
     os_mkdir(fmt_sprintf(path, "%s/sub", fmt_str(dir)), 0755);
@@ -142,23 +133,22 @@ static void example_stdout(testing_t* t) {
 
 static void example_env(testing_t* t) {
     // Values are copied into the caller's buffer.
-    so_byte buf[64];
+    so_bytes buf = so_make_bytes(64);
     so_error* err = os_setenv(so_str("SO_EXAMPLE_NAME"), so_str("gopher"));
     testing_want_equal(t, err, NULL);
-    so_string name = os_getenv(so_make_slice(so_bytes, buf), so_str("SO_EXAMPLE_NAME"));
+    so_string name = os_getenv(buf, so_str("SO_EXAMPLE_NAME"));
     testing_want_equal(t, name, so_str("gopher"));
 
     // os_lookup_env tells an unset variable from an empty one.
     os_unsetenv(so_str("SO_EXAMPLE_NAME"));
-    err = os_lookup_env(so_make_slice(so_bytes, buf), so_str("SO_EXAMPLE_NAME"), &name);
+    err = os_lookup_env(buf, so_str("SO_EXAMPLE_NAME"), &name);
     testing_want_equal(t, err, &os_err_not_exist);
 }
 
 static void example_getwd(testing_t* t) {
     // The buffer must hold at least os_max_path_len bytes.
-    so_byte buf[os_max_path_len];
     so_string dir;
-    so_error* err = os_getwd(so_make_slice(so_bytes, buf), &dir);
+    so_error* err = os_getwd(so_make_bytes(os_max_path_len), &dir);
     testing_want_equal(t, err, NULL);
     testing_want_true(t, dir.len > 0);
 }

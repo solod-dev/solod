@@ -5,8 +5,7 @@
 
 static void example_text_handler(testing_t* t) {
     // A program would usually write to os_stderr().
-    so_byte buf[256];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     slog_text_handler h = slog_new_text_handler(bytes_buffer_as_writer(&out), slog_level_info);
     slog_logger log = slog_new(slog_text_handler_as_handler(&h));
 
@@ -24,8 +23,7 @@ static void example_text_handler(testing_t* t) {
 static so_error err_timeout = errors_new("connection timed out");
 
 static void example_attrs(testing_t* t) {
-    so_byte buf[256];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     slog_text_handler h = slog_new_text_handler(bytes_buffer_as_writer(&out), slog_level_info);
     slog_handler handler = slog_text_handler_as_handler(&h);
 

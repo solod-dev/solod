@@ -59,8 +59,7 @@ static void test_create_read(testing_t* t) {
     testing_want_equal(t, os_file_close(&f), NULL);
 
     testing_want_equal(t, os_open(name, &f), NULL);
-    so_byte abuf[8];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(8);
     testing_want_equal(t, os_file_read(&f, buf, &n), NULL);
     testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("hello, w"));
     testing_want_equal(t, os_file_read(&f, buf, &n), NULL);
@@ -114,8 +113,7 @@ static void test_open_file_flags(testing_t* t) {
     if (!sandbox_init(t, &sb)) return;
     so_string name = sandbox_path(&sb, 0, "flags");
     os_file_mode perm = 0644;
-    so_byte abuf[32];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(32);
     os_file f;
 
     // Write-only without truncation overwrites in place.
@@ -163,8 +161,7 @@ static void test_seek(testing_t* t) {
     testing_want_equal(t, abs, 2);
     testing_want_equal(t, os_file_seek(&f, 3, io_seek_current, &abs), NULL);
     testing_want_equal(t, abs, 5);
-    so_byte abuf[2];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(2);
     testing_want_equal(t, os_file_read(&f, buf, NULL), NULL);
     testing_want_equal(t, so_bytes_string(buf), so_str("56"));
     testing_want_equal(t, os_file_seek(&f, -1, io_seek_end, &abs), NULL);
@@ -187,8 +184,7 @@ static void test_seek(testing_t* t) {
 static void test_invalid_file(testing_t* t) {
     sandbox sb;
     if (!sandbox_init(t, &sb)) return;
-    so_byte abuf[4];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(4);
     so_int n = -1;
     int64_t abs = -1;
 
@@ -320,19 +316,19 @@ static void test_rename(testing_t* t) {
 }
 
 static void test_temp_dir(testing_t* t) {
-    so_byte abuf[os_max_path_len];
-    so_string dir = os_temp_dir(so_make_slice(so_bytes, abuf));
+    so_bytes buf = so_make_bytes(os_max_path_len);
+    so_string dir = os_temp_dir(buf);
     testing_want_true(t, dir.len > 0);
-    testing_want_true(t, dir.data == abuf);
+    testing_want_true(t, dir.data == buf.data);
     // Usable as a directory for new files.
-    so_byte nbuf[os_max_path_len];
+    so_bytes nbuf = so_make_bytes(os_max_path_len);
     so_string name;
     os_file f;
-    if (testing_want_equal(t, os_create_temp(so_make_slice(so_bytes, nbuf), dir, so_str(""), &f, &name), NULL)) {
+    if (testing_want_equal(t, os_create_temp(nbuf, dir, so_str(""), &f, &name), NULL)) {
         testing_want_equal(t, os_file_close(&f), NULL);
         testing_want_equal(t, os_remove(name), NULL);
     }
-    testing_want_panic(t, os_temp_dir((so_bytes){abuf, os_max_path_len - 1, os_max_path_len}));
+    testing_want_panic(t, os_temp_dir(so_slice(buf, 0, os_max_path_len - 1)));
 }
 
 // has_affixes reports whether the base name of path is prefix + digits +
@@ -353,15 +349,14 @@ static bool has_affixes(so_string path, so_string dir, const char* prefix, const
 static void test_create_temp(testing_t* t) {
     sandbox sb;
     if (!sandbox_init(t, &sb)) return;
-    so_byte abuf[2][os_max_path_len];
-    so_bytes buf0 = so_make_slice(so_bytes, abuf[0]), buf1 = so_make_slice(so_bytes, abuf[1]);
+    so_bytes buf0 = so_make_bytes(os_max_path_len), buf1 = so_make_bytes(os_max_path_len);
     so_string name0, name1;
     os_file f0, f1;
 
     // The random part replaces the last '*' ('*' is not a valid file name
     // character on Windows, so there is only one here).
     if (!testing_want_equal(t, os_create_temp(buf0, sb.dir, so_str("a*.txt"), &f0, &name0), NULL)) return;
-    testing_want_true(t, name0.data == abuf[0]);
+    testing_want_true(t, name0.data == buf0.data);
     testing_want_true(t, has_affixes(name0, sb.dir, "a", ".txt"));
     // Without '*', it goes at the end. Names differ.
     if (!testing_want_equal(t, os_create_temp(buf1, sb.dir, so_str("a.txt"), &f1, &name1), NULL)) return;
@@ -369,12 +364,12 @@ static void test_create_temp(testing_t* t) {
     testing_want_true(t, !so_string_eq(name0, name1));
 
     // The file is open for reading and writing.
-    so_byte rbuf[8];
+    so_bytes rbuf = so_make_bytes(8);
     testing_want_equal(t, os_file_write_string(&f0, so_str("temp"), NULL), NULL);
     testing_want_equal(t, os_file_seek(&f0, 0, io_seek_start, NULL), NULL);
     so_int n = 0;
-    testing_want_equal(t, os_file_read(&f0, so_make_slice(so_bytes, rbuf), &n), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){rbuf, n, n}), so_str("temp"));
+    testing_want_equal(t, os_file_read(&f0, rbuf, &n), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(rbuf, 0, n)), so_str("temp"));
     testing_want_equal(t, os_file_close(&f0), NULL);
     testing_want_equal(t, os_file_close(&f1), NULL);
     testing_want_equal(t, os_remove(name0), NULL);
@@ -401,8 +396,7 @@ static void test_create_temp(testing_t* t) {
     testing_want_equal(t, name0.len, 0);
     testing_want_equal(t, os_create_temp(buf0, sandbox_path(&sb, 1, "missing"), so_str(""), &f0, &name0),
                        &os_err_not_exist);
-    so_byte small[8];
-    testing_want_equal(t, os_create_temp(so_make_slice(so_bytes, small), sb.dir, so_str(""), &f0, &name0),
+    testing_want_equal(t, os_create_temp(so_make_bytes(8), sb.dir, so_str(""), &f0, &name0),
                        &os_err_invalid);
     sandbox_free(t, &sb);
 }
@@ -410,18 +404,17 @@ static void test_create_temp(testing_t* t) {
 static void test_mkdir_temp(testing_t* t) {
     sandbox sb;
     if (!sandbox_init(t, &sb)) return;
-    so_byte abuf[os_max_path_len];
+    so_bytes buf = so_make_bytes(os_max_path_len);
     so_string name;
-    if (testing_want_equal(t, os_mkdir_temp(so_make_slice(so_bytes, abuf), sb.dir, so_str("d*.tmp"), &name), NULL)) {
+    if (testing_want_equal(t, os_mkdir_temp(buf, sb.dir, so_str("d*.tmp"), &name), NULL)) {
         testing_want_true(t, has_affixes(name, sb.dir, "d", ".tmp"));
         // It is a directory: a file can be created in it.
-        so_byte nbuf[os_max_path_len];
-        so_string file = fmt_sprintf(so_make_slice(so_bytes, nbuf), "%s/f", fmt_str(name));
+        so_string file = fmt_sprintf(so_make_bytes(os_max_path_len), "%s/f", fmt_str(name));
         testing_want_equal(t, os_write_file(file, (so_bytes){0}, 0644), NULL);
         testing_want_equal(t, os_remove(file), NULL);
         testing_want_equal(t, os_remove(name), NULL);
     }
-    testing_want_equal(t, os_mkdir_temp(so_make_slice(so_bytes, abuf), sb.dir, so_str("a/b"), &name), &os_err_invalid);
+    testing_want_equal(t, os_mkdir_temp(buf, sb.dir, so_str("a/b"), &name), &os_err_invalid);
     sandbox_free(t, &sb);
 }
 
@@ -666,9 +659,8 @@ static void test_read_dir(testing_t* t) {
         long_buf[i + 1] = 0xb6;  // ж
     }
     so_string long_name = so_bytes_string(so_make_slice(so_bytes, long_buf));
-    so_byte long_path_buf[os_max_path_len];
     so_string long_path =
-        fmt_sprintf(so_make_slice(so_bytes, long_path_buf), "%s/%s", fmt_str(sb.dir), fmt_str(long_name));
+        fmt_sprintf(so_make_bytes(os_max_path_len), "%s/%s", fmt_str(sb.dir), fmt_str(long_name));
     testing_want_equal(t, os_write_file(long_path, (so_bytes){0}, 0644), NULL);
 #if !defined(_WIN32)
     char clink[os_max_path_len + 1];
@@ -711,10 +703,8 @@ static void test_read_dir_many(testing_t* t) {
     sandbox sb;
     if (!sandbox_init(t, &sb)) return;
     for (int i = 0; i < n; i++) {
-        so_byte name[16];
-        so_string s = fmt_sprintf(so_make_slice(so_bytes, name), "f%03d", fmt_int(i));
-        so_byte path[os_max_path_len];
-        so_string p = fmt_sprintf(so_make_slice(so_bytes, path), "%s/%s", fmt_str(sb.dir), fmt_str(s));
+        so_string s = fmt_sprintf(so_make_bytes(16), "f%03d", fmt_int(i));
+        so_string p = fmt_sprintf(so_make_bytes(os_max_path_len), "%s/%s", fmt_str(sb.dir), fmt_str(s));
         testing_want_equal(t, os_write_file(p, (so_bytes){0}, 0644), NULL);
     }
     bool seen[n] = {0};
@@ -736,8 +726,7 @@ static void test_read_dir_many(testing_t* t) {
     testing_want_equal(t, count, n);
 
     for (int i = 0; i < n; i++) {
-        so_byte path[os_max_path_len];
-        so_string p = fmt_sprintf(so_make_slice(so_bytes, path), "%s/f%03d", fmt_str(sb.dir), fmt_int(i));
+        so_string p = fmt_sprintf(so_make_bytes(os_max_path_len), "%s/f%03d", fmt_str(sb.dir), fmt_int(i));
         testing_want_equal(t, os_remove(p), NULL);
     }
     sandbox_free(t, &sb);
@@ -778,8 +767,7 @@ static void test_read_dir_errors(testing_t* t) {
 
 static void test_env(testing_t* t) {
     so_string key = so_str("SO_OS_TEST_ENV");
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     so_string value;
     testing_want_equal(t, os_unsetenv(key), NULL);
     testing_want_equal(t, os_lookup_env(b, key, &value), &os_err_not_exist);
@@ -788,7 +776,7 @@ static void test_env(testing_t* t) {
     testing_want_equal(t, os_setenv(key, so_str("привет, world")), NULL);
     testing_want_equal(t, os_lookup_env(b, key, &value), NULL);
     testing_want_equal(t, value, so_str("привет, world"));
-    testing_want_true(t, value.data == buf);
+    testing_want_true(t, value.data == b.data);
     testing_want_equal(t, os_getenv(b, key), so_str("привет, world"));
     // Setting again replaces the value.
     testing_want_equal(t, os_setenv(key, so_str("x=1")), NULL);
@@ -802,10 +790,10 @@ static void test_env(testing_t* t) {
 
     // A value that doesn't fit.
     testing_want_equal(t, os_setenv(key, so_str("hello")), NULL);
-    testing_want_equal(t, os_lookup_env((so_bytes){buf, 4, so_countof(buf)}, key, &value), &io_err_short_buffer);
+    testing_want_equal(t, os_lookup_env(so_slice(b, 0, 4), key, &value), &io_err_short_buffer);
     testing_want_equal(t, value.len, 0);
-    testing_want_equal(t, os_getenv((so_bytes){buf, 4, so_countof(buf)}, key), so_str(""));
-    testing_want_equal(t, os_getenv((so_bytes){buf, 5, so_countof(buf)}, key), so_str("hello"));
+    testing_want_equal(t, os_getenv(so_slice(b, 0, 4), key), so_str(""));
+    testing_want_equal(t, os_getenv(so_slice(b, 0, 5), key), so_str("hello"));
 
     testing_want_equal(t, os_unsetenv(key), NULL);
     testing_want_equal(t, os_lookup_env(b, key, &value), &os_err_not_exist);
@@ -835,7 +823,6 @@ static void test_env_long(testing_t* t) {
 }
 
 static void test_env_invalid(testing_t* t) {
-    so_byte buf[16];
     so_string value;
     so_byte nul[] = {'a', 0, 'b'};
     so_string with_nul = so_bytes_string(so_make_slice(so_bytes, nul));
@@ -844,7 +831,7 @@ static void test_env_invalid(testing_t* t) {
         testing_row(t, (so_int)i);
         testing_want_equal(t, os_setenv(keys[i], so_str("x")), &os_err_invalid);
         testing_want_equal(t, os_unsetenv(keys[i]), &os_err_invalid);
-        testing_want_equal(t, os_lookup_env(so_make_slice(so_bytes, buf), keys[i], &value), &os_err_not_exist);
+        testing_want_equal(t, os_lookup_env(so_make_bytes(16), keys[i], &value), &os_err_not_exist);
     }
     testing_row(t, -1);
     testing_want_equal(t, os_setenv(so_str("SO_OS_TEST_ENV"), with_nul), &os_err_invalid);
@@ -857,9 +844,9 @@ static void test_getpid(testing_t* t) {
 }
 
 static void test_getwd(testing_t* t) {
-    so_byte buf[os_max_path_len];
+    so_bytes buf = so_make_bytes(os_max_path_len);
     so_string dir;
-    if (!testing_want_equal(t, os_getwd(so_make_slice(so_bytes, buf), &dir), NULL)) return;
+    if (!testing_want_equal(t, os_getwd(buf, &dir), NULL)) return;
 #if defined(_WIN32)
     testing_want_true(t, dir.len >= 3 && dir.data[1] == ':' && dir.data[2] == '\\');
 #else

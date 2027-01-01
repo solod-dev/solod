@@ -172,9 +172,9 @@ static void test_short_buffer(testing_t* t) {
 
 static void test_abs(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_byte wdbuf[os_max_path_len];
+    so_bytes wdbuf = so_make_bytes(os_max_path_len);
     so_string wd;
-    if (!testing_want_equal(t, os_getwd(so_make_slice(so_bytes, wdbuf), &wd), NULL)) return;
+    if (!testing_want_equal(t, os_getwd(wdbuf, &wd), NULL)) return;
 
     // The working directory, for "" and ".".
     so_string paths[] = {so_str(""), so_str("."), so_str("./")};

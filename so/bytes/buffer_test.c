@@ -66,7 +66,7 @@ static void empty(testing_t* t, bytes_buffer* b, so_bytes s, so_bytes fub) {
 static void test_basic(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     bytes_buffer b = bytes_new_buffer(a);
-    so_byte tmp[100];
+    so_bytes tmp = so_make_bytes(100);
     for (so_int i = 0; i < 5; i++) {
         testing_row(t, i);
         check(t, &b, (so_bytes){0});
@@ -86,8 +86,8 @@ static void test_basic(testing_t* t) {
         bytes_buffer_truncate(&b, 20);
         check(t, &b, data(0, 20));
 
-        empty(t, &b, data(0, 20), (so_bytes){tmp, 5, 5});
-        empty(t, &b, (so_bytes){0}, so_make_slice(so_bytes, tmp));
+        empty(t, &b, data(0, 20), so_slice(tmp, 0, 5));
+        empty(t, &b, (so_bytes){0}, tmp);
 
         bytes_buffer_write_byte(&b, test_data[1]);
         so_byte c = 0;
@@ -194,10 +194,9 @@ static void test_fixed(testing_t* t) {
 }
 
 static void test_cap(testing_t* t) {
-    so_byte mem[10];
-    bytes_buffer b = bytes_fixed_buffer(so_make_slice(so_bytes, mem));
+    bytes_buffer b = bytes_fixed_buffer(so_make_bytes(10));
     testing_want_equal(t, bytes_buffer_cap(&b), 10);
-    b = bytes_fixed_buffer((so_bytes){mem, 0, so_countof(mem)});
+    b = bytes_fixed_buffer(so_make_bytes_cap(0, 10));
     bytes_buffer_write_string(&b, so_str("test"));
     testing_want_equal(t, bytes_buffer_cap(&b), 10);
 
@@ -276,8 +275,7 @@ static void test_read_from(testing_t* t) {
     bytes_buffer_free(&b);
 
     // A fixed buffer reads into its remaining space.
-    so_byte mem[8];
-    b = bytes_fixed_buffer((so_bytes){mem, 0, so_countof(mem)});
+    b = bytes_fixed_buffer(so_make_bytes_cap(0, 8));
     r = (step_reader){.s = so_str("abcdefgh"), .step = 3};
     testing_want_equal(t, bytes_buffer_read_from(&b, as_reader(&r), &n), (so_error*)NULL);
     testing_want_equal(t, n, 8);
@@ -376,15 +374,15 @@ static void test_write_to(testing_t* t) {
 static void test_rune_io(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     enum { n_rune = 1000 };
-    so_byte want[utf8_utf_max * n_rune];
+    so_bytes want = so_make_bytes(utf8_utf_max * n_rune);
     bytes_buffer b = bytes_new_buffer(a);
     so_int n = 0;
     for (so_rune r = 0; r < n_rune; r++) {
-        n += utf8_encode_rune(so_slice(so_make_slice(so_bytes, want), n, utf8_utf_max * n_rune), r);
+        n += utf8_encode_rune(so_slice(want, n, want.len), r);
         bytes_buffer_write_rune(&b, r);
         testing_want_equal(t, bytes_buffer_len(&b), n);
     }
-    testing_want_true(t, bytes_equal(bytes_buffer_bytes(&b), (so_bytes){want, n, n}));
+    testing_want_true(t, bytes_equal(bytes_buffer_bytes(&b), so_slice(want, 0, n)));
     for (so_rune r = 0; r < n_rune; r++) {
         so_rune got = -1;
         so_int size = -1;
@@ -425,7 +423,7 @@ static void test_write_invalid_rune(testing_t* t) {
 
 static void test_next(testing_t* t) {
     so_byte mem[] = {0, 1, 2, 3, 4};
-    so_byte tmp[5];
+    so_bytes tmp = so_make_bytes(5);
     for (so_int i = 0; i <= 5; i++) {
         for (so_int j = i; j <= 5; j++) {
             for (so_int k = 0; k <= 6; k++) {
@@ -433,7 +431,7 @@ static void test_next(testing_t* t) {
                 // A buffer of length j at offset i, asked for next(k).
                 bytes_buffer b = bytes_fixed_buffer((so_bytes){mem, j, so_countof(mem)});
                 so_int n = -1;
-                bytes_buffer_read(&b, (so_bytes){tmp, i, so_countof(tmp)}, &n);
+                bytes_buffer_read(&b, so_slice(tmp, 0, i), &n);
                 testing_want_equal(t, n, i);
                 so_bytes bb = bytes_buffer_next(&b, k);
                 so_int want = k < j - i ? k : j - i;
@@ -450,7 +448,7 @@ static void test_next(testing_t* t) {
 static void test_grow(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
     so_int lens[] = {0, 100, 1000, 10000, 100000};
-    so_byte tmp[72];
+    so_bytes tmp = so_make_bytes(72);
     for (so_int gi = 0; gi < so_countof(lens); gi++) {
         for (so_int si = 0; si < so_countof(lens); si++) {
             testing_row(t, gi * 10 + si);
@@ -459,7 +457,7 @@ static void test_grow(testing_t* t) {
             for (so_int i = 0; i < start_len; i++) bytes_buffer_write_byte(&b, 'x');
             // Reading moves the offset, which is good to test.
             so_int read = 0;
-            bytes_buffer_read(&b, so_make_slice(so_bytes, tmp), &read);
+            bytes_buffer_read(&b, tmp, &read);
             bytes_buffer_grow(&b, grow_len);
             testing_want_true(t, bytes_buffer_available(&b) >= grow_len);
             // Writing after grow doesn't reallocate.
@@ -507,18 +505,16 @@ static void test_read_empty(testing_t* t) {
     so_int n = -1;
     testing_want_equal(t, bytes_buffer_read(&b, (so_bytes){0}, &n), (so_error*)NULL);
     testing_want_equal(t, n, 0);
-    so_byte tmp[1];
-    testing_want_equal(t, bytes_buffer_read(&b, so_make_slice(so_bytes, tmp), &n), &io_eof);
+    testing_want_equal(t, bytes_buffer_read(&b, so_make_bytes(1), &n), &io_eof);
     testing_want_equal(t, n, 0);
-    testing_want_equal(t, bytes_buffer_read(&b, so_make_slice(so_bytes, tmp), NULL), &io_eof);
+    testing_want_equal(t, bytes_buffer_read(&b, so_make_bytes(1), NULL), &io_eof);
 }
 
 static void test_growth(testing_t* t) {
     // The buffer slides its data down instead of growing forever.
     mem_allocator* a = testing_allocator(t);
     bytes_buffer b = bytes_new_buffer(a);
-    so_byte buf[1024] = {0};
-    so_bytes p = so_make_slice(so_bytes, buf);
+    so_bytes p = so_make_bytes(1024);
     bytes_buffer_write(&b, so_slice(p, 0, 1));
     so_int cap0 = 0;
     for (so_int i = 0; i < 5 << 10; i++) {
@@ -539,8 +535,7 @@ static void test_adapters(testing_t* t) {
     testing_want_equal(t, io_write_string(w, so_str("hello"), &n), (so_error*)NULL);
     testing_want_equal(t, n, 5);
     io_reader r = bytes_buffer_as_reader(&b);
-    so_byte tmp[3];
-    so_bytes p = so_make_slice(so_bytes, tmp);
+    so_bytes p = so_make_bytes(3);
     testing_want_equal(t, io_reader_read(r, p, &n), (so_error*)NULL);
     testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), so_str("hel"));
     testing_want_equal(t, io_reader_read(r, p, &n), (so_error*)NULL);

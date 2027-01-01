@@ -160,13 +160,12 @@ static void test_pcg_seed(testing_t* t) {
 }
 
 static void test_pcg_marshal(testing_t* t) {
-    so_byte buf[rand_pcg_binary_len];
     for (so_int i = 0; i < so_countof(marshal_cases); i++) {
         testing_row(t, i);
         const marshal_case* c = &marshal_cases[i];
         rand_pcg p = rand_new_pcg(c->seed1, c->seed2);
         for (so_int j = 0; j < c->steps; j++) rand_pcg_uint64(&p);
-        so_bytes b = rand_pcg_append_binary(&p, (so_bytes){buf, 0, so_countof(buf)});
+        so_bytes b = rand_pcg_append_binary(&p, so_make_bytes_cap(0, rand_pcg_binary_len));
         testing_want_equal(t, so_bytes_string(b), c->enc);
 
         // Unmarshaling restores the state, so both generators continue alike.
@@ -178,18 +177,16 @@ static void test_pcg_marshal(testing_t* t) {
 
 static void test_pcg_append(testing_t* t) {
     // Appending keeps the existing bytes.
-    so_byte buf[32];
-    so_bytes b = {buf, 0, so_countof(buf)};
+    so_bytes b = so_make_bytes_cap(0, 32);
     b = so_append(b, 'x');
     rand_pcg p = new_pcg();
     b = rand_pcg_append_binary(&p, b);
     testing_want_equal(t, b.len, 1 + rand_pcg_binary_len);
-    testing_want_equal(t, buf[0], 'x');
+    testing_want_equal(t, b.data[0], 'x');
     testing_want_equal(t, rand_pcg_unmarshal_binary(&p, so_slice(b, 1, b.len)), NULL);
 
     // A buffer that is too small panics.
-    so_byte small[rand_pcg_binary_len - 1];
-    testing_want_panic(t, rand_pcg_append_binary(&p, (so_bytes){small, 0, so_countof(small)}));
+    testing_want_panic(t, rand_pcg_append_binary(&p, so_make_bytes_cap(0, rand_pcg_binary_len - 1)));
 }
 
 static void test_pcg_unmarshal_invalid(testing_t* t) {

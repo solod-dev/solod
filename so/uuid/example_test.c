@@ -4,8 +4,7 @@
 static void example_new_v4(testing_t* t) {
     // Generate a random v4 UUID and format it into a stack buffer.
     uuid_uuid u = uuid_new_v4();
-    so_byte buf[uuid_len];
-    so_string s = uuid_string(u, so_make_slice(so_bytes, buf));
+    so_string s = uuid_string(u, so_make_bytes(uuid_len));
 
     testing_want_equal(t, s.len, uuid_len);
     testing_want_equal(t, uuid_version(u), 4);

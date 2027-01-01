@@ -30,8 +30,7 @@ static void example_reader(testing_t* t) {
     io_reader r = {.self = &rr, .read = repeat_reader_read};
 
     // Read first three bytes through the interface.
-    so_byte abuf[3];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(3);
     so_int n = 0;
     so_error* err = io_reader_read(r, buf, &n);
     testing_want_equal(t, err, NULL);
@@ -97,8 +96,7 @@ static void example_copy(testing_t* t) {
 
     // Same, but staging the data through a small buffer of our own.
     rr.n = 100;
-    so_byte abuf[16];
-    err = io_copy_buffer(w, r, so_make_slice(so_bytes, abuf), &n);
+    err = io_copy_buffer(w, r, so_make_bytes(16), &n);
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, n, 100);
     testing_want_equal(t, c.total, 200);
@@ -109,8 +107,7 @@ static void example_read_full(testing_t* t) {
     io_reader r = {.self = &rr, .read = repeat_reader_read};
 
     // Read exactly four bytes.
-    so_byte abuf[4];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(4);
     so_int n = 0;
     so_error* err = io_read_full(r, buf, &n);
     testing_want_equal(t, err, NULL);

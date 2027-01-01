@@ -25,8 +25,7 @@ static void example_little_endian(testing_t* t) {
 static void example_append(testing_t* t) {
     // Build a message: a 2-byte type and a 4-byte length, both big-endian.
     // Append does not allocate, so the buffer needs enough capacity.
-    so_byte buf[16];
-    so_bytes msg = {buf, 0, so_countof(buf)};
+    so_bytes msg = so_make_bytes_cap(0, 16);
     msg = binary_be_append_uint16(msg, 7);
     msg = binary_be_append_uint32(msg, 1024);
     testing_want_equal(t, so_bytes_string(msg), so_str("\x00\x07\x00\x00\x04\x00"));

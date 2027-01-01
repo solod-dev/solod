@@ -3,8 +3,7 @@
 
 static void example_clean(testing_t* t) {
     // The result goes to a buffer at least as long as the path.
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     testing_want_equal(t, path_clean(b, so_str("a//c")), so_str("a/c"));
     testing_want_equal(t, path_clean(b, so_str("a/c/.")), so_str("a/c"));
     testing_want_equal(t, path_clean(b, so_str("a/c/b/..")), so_str("a/c"));
@@ -21,8 +20,7 @@ static void example_clean_in_place(testing_t* t) {
 }
 
 static void example_dir(testing_t* t) {
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     testing_want_equal(t, path_dir(b, so_str("/a/b/c")), so_str("/a/b"));
     testing_want_equal(t, path_dir(b, so_str("a/b/c")), so_str("a/b"));
     testing_want_equal(t, path_dir(b, so_str("/a/")), so_str("/a"));

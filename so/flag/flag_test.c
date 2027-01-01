@@ -52,12 +52,12 @@ static flag_set test_set(vars* v, bytes_buffer* out) {
 }
 
 static void test_parse(testing_t* t) {
-    so_byte buf[2048];
+    so_bytes buf = so_make_bytes_cap(0, 2048);
     for (so_int i = 0; i < so_countof(parse_cases); i++) {
         testing_row(t, i);
         const parse_case* c = &parse_cases[i];
         vars v;
-        bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+        bytes_buffer out = bytes_fixed_buffer(buf);
         flag_set fs = test_set(&v, &out);
         so_error* err = flag_set_parse(&fs, (so_strings){(so_string*)c->args, c->nargs, c->nargs});
         testing_want_equal(t, err, c->err);
@@ -126,8 +126,7 @@ static void test_defaults(testing_t* t) {
 
 static void test_int_size(testing_t* t) {
     // int and uint flags have the size of so_int and so_uint.
-    so_byte buf[1024];
-    bytes_buffer b = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer b = bytes_fixed_buffer(so_make_bytes_cap(0, 1024));
     flag_set fs = flag_new_set_output(so_str(""), bytes_buffer_as_writer(&b));
     so_int n;
     so_uint u;
@@ -164,8 +163,7 @@ static so_error* list_set(void* self, so_string s) {
 }
 
 static void test_user_defined(testing_t* t) {
-    so_byte buf[1024];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 1024));
     flag_set fs = flag_new_set_output(so_str("cmd"), bytes_buffer_as_writer(&out));
     list l = {0};
     flag_set_var(&fs, (flag_value){&l, list_set, so_str("item")}, so_str("v"), so_str("an item"));
@@ -192,8 +190,7 @@ static so_error* bool_set(void* self, so_string s) {
 
 static void test_user_defined_bool(testing_t* t) {
     // A user-defined flag of type "bool" takes no argument.
-    so_byte buf[1024];
-    bytes_buffer out = bytes_fixed_buffer((so_bytes){buf, 0, so_countof(buf)});
+    bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 1024));
     flag_set fs = flag_new_set_output(so_str(""), bytes_buffer_as_writer(&out));
     so_string got = {0};
     flag_set_var(&fs, (flag_value){&got, bool_set, so_str("bool")}, so_str("v"), so_str("verbose"));

@@ -51,20 +51,18 @@ static void test_join_host_port(testing_t* t) {
 }
 
 static void test_join_too_small(testing_t* t) {
-    so_byte buf[8];
-    testing_want_panic(t, net_join_host_port((so_bytes){buf, 0, 6}, so_str("::1"), so_str("80")));
-    testing_want_equal(t, net_join_host_port((so_bytes){buf, 0, 8}, so_str("::1"), so_str("80")), so_str("[::1]:80"));
+    testing_want_panic(t, net_join_host_port(so_make_bytes_cap(0, 6), so_str("::1"), so_str("80")));
+    testing_want_equal(t, net_join_host_port(so_make_bytes_cap(0, 8), so_str("::1"), so_str("80")), so_str("[::1]:80"));
 }
 
 static void test_split_join(testing_t* t) {
     // Joining split parts gives back the address, brackets included.
     so_string addrs[] = {so_str("example.com:443"), so_str("[::1]:80"), so_str("[fe80::1%lo0]:http"), so_str(":0")};
-    so_byte buf[64];
     for (so_int i = 0; i < so_countof(addrs); i++) {
         testing_row(t, i);
         so_string host, port;
         testing_want_equal(t, net_split_host_port(addrs[i], &host, &port), NULL);
-        testing_want_equal(t, net_join_host_port(so_make_slice(so_bytes, buf), host, port), addrs[i]);
+        testing_want_equal(t, net_join_host_port(so_make_bytes(64), host, port), addrs[i]);
     }
 }
 

@@ -37,9 +37,8 @@ static void example_reader(testing_t* t) {
 static void example_fixed_reader(testing_t* t) {
     // A fixed reader uses a buffer provided by the caller,
     // so it never allocates.
-    so_byte buf[64];
     strings_reader sr = strings_new_reader(so_str("key=value\nother=thing\n"));
-    bufio_reader r = bufio_fixed_reader(so_make_slice(so_bytes, buf), strings_reader_as_reader(&sr));
+    bufio_reader r = bufio_fixed_reader(so_make_bytes(64), strings_reader_as_reader(&sr));
 
     // Read lines as views into the buffer. A view stays valid
     // only until the next read.
@@ -74,10 +73,8 @@ static void example_writer(testing_t* t) {
 static void example_writer_available_buffer(testing_t* t) {
     // A fixed writer uses a buffer provided by the caller,
     // so it never allocates.
-    so_byte out[16];
-    so_byte buf[64];
-    strings_builder sb = strings_fixed_builder(so_make_slice(so_bytes, out));
-    bufio_writer w = bufio_fixed_writer(so_make_slice(so_bytes, buf), strings_builder_as_writer(&sb));
+    strings_builder sb = strings_fixed_builder(so_make_bytes(16));
+    bufio_writer w = bufio_fixed_writer(so_make_bytes(64), strings_builder_as_writer(&sb));
 
     // Format numbers right into the writer's buffer, without
     // a temporary one. The available buffer stays valid only
@@ -126,9 +123,8 @@ static void example_scanner_words(testing_t* t) {
 // A fixed scanner uses the caller's buffer and never allocates. A token
 // longer than the buffer stops the scanning with bufio_err_too_long.
 static void example_fixed_scanner(testing_t* t) {
-    so_byte buf[64];
     strings_reader sr = strings_new_reader(so_str("alpha beta gamma"));
-    bufio_scanner s = bufio_fixed_scanner(so_make_slice(so_bytes, buf), strings_reader_as_reader(&sr));
+    bufio_scanner s = bufio_fixed_scanner(so_make_bytes(64), strings_reader_as_reader(&sr));
     bufio_scanner_split(&s, bufio_scan_words);
     so_string want[] = {so_str("alpha"), so_str("beta"), so_str("gamma")};
     so_int i = 0;

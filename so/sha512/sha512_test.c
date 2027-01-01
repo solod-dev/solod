@@ -20,11 +20,9 @@ static so_string hex_digest(so_bytes sum, so_byte out[sha512_size * 2]) {
 }
 
 static void test_sum(testing_t* t) {
-    so_byte buf512[sha512_size];
-    so_byte buf384[sha512_size384];
     so_byte hex_buf[sha512_size * 2];
-    so_bytes dst512 = so_make_slice(so_bytes, buf512);
-    so_bytes dst384 = so_make_slice(so_bytes, buf384);
+    so_bytes dst512 = so_make_bytes(sha512_size);
+    so_bytes dst384 = so_make_bytes(sha512_size384);
 
     for (so_int i = 0; i < so_countof(sum_cases); i++) {
         testing_row(t, i);
@@ -44,9 +42,8 @@ static void test_streaming(testing_t* t) {
     // Feed each golden vector in varied chunk sizes to exercise partial blocks,
     // full-block fast paths, and multi-block writes.
     static const so_int chunks[] = {1, 7, 29, 128, 129};
-    so_byte buf[sha512_size];
     so_byte hex_buf[sha512_size * 2];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(sha512_size);
 
     for (so_int i = 0; i < so_countof(sum_cases); i++) {
         testing_row(t, i);
@@ -73,9 +70,8 @@ static void test_streaming(testing_t* t) {
 }
 
 static void test_sum_non_destructive(testing_t* t) {
-    so_byte buf[sha512_size];
     so_byte hex_buf[sha512_size * 2];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(sha512_size);
 
     sha512_digest d = sha512_new();
     sha512_digest_write(&d, so_string_bytes(so_str("abc")));
@@ -87,9 +83,8 @@ static void test_sum_non_destructive(testing_t* t) {
 
     // Writing more after sum continues cleanly.
     sha512_digest_write(&d, so_string_bytes(so_str("def")));
-    so_byte want_buf[sha512_size];
     so_byte want_hex[sha512_size * 2];
-    so_bytes want = sha512_sum512(so_make_slice(so_bytes, want_buf), so_string_bytes(so_str("abcdef")));
+    so_bytes want = sha512_sum512(so_make_bytes(sha512_size), so_string_bytes(so_str("abcdef")));
     testing_want_equal(t, hex_digest(sha512_digest_sum(&d, dst), hex_buf), hex_digest(want, want_hex));
 
     // Same for SHA-384.
@@ -100,15 +95,14 @@ static void test_sum_non_destructive(testing_t* t) {
         "1a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
     testing_want_equal(t, hex_digest(sha512_digest_sum(&d384, dst), hex_buf), want_abc384);
     sha512_digest_write(&d384, so_string_bytes(so_str("def")));
-    so_bytes want384 = sha512_sum384(so_make_slice(so_bytes, want_buf), so_string_bytes(so_str("abcdef")));
+    so_bytes want384 = sha512_sum384(so_make_bytes(sha512_size384), so_string_bytes(so_str("abcdef")));
     testing_want_equal(t, hex_digest(sha512_digest_sum(&d384, dst), hex_buf), hex_digest(want384, want_hex));
 }
 
 static void test_reset_and_copy(testing_t* t) {
-    so_byte b1[sha512_size], b2[sha512_size];
     so_byte h1[sha512_size * 2], h2[sha512_size * 2];
-    so_bytes d1_dst = so_make_slice(so_bytes, b1);
-    so_bytes d2_dst = so_make_slice(so_bytes, b2);
+    so_bytes d1_dst = so_make_bytes(sha512_size);
+    so_bytes d2_dst = so_make_bytes(sha512_size);
 
     // Copying a digest clones its state independently.
     sha512_digest a = sha512_new();
@@ -117,12 +111,11 @@ static void test_reset_and_copy(testing_t* t) {
     sha512_digest_write(&a, so_string_bytes(so_str("world")));
     sha512_digest_write(&b, so_string_bytes(so_str("solod")));
 
-    so_byte wa[sha512_size], wb[sha512_size];
     so_byte wha[sha512_size * 2], whb[sha512_size * 2];
     testing_want_equal(t, hex_digest(sha512_digest_sum(&a, d1_dst), h1),
-                       hex_digest(sha512_sum512(so_make_slice(so_bytes, wa), so_string_bytes(so_str("hello world"))), wha));
+                       hex_digest(sha512_sum512(so_make_bytes(sha512_size), so_string_bytes(so_str("hello world"))), wha));
     testing_want_equal(t, hex_digest(sha512_digest_sum(&b, d2_dst), h2),
-                       hex_digest(sha512_sum512(so_make_slice(so_bytes, wb), so_string_bytes(so_str("hello solod"))), whb));
+                       hex_digest(sha512_sum512(so_make_bytes(sha512_size), so_string_bytes(so_str("hello solod"))), whb));
 
     // Resetting restores the initial state and preserves the variant.
     sha512_digest_reset(&a);
@@ -155,9 +148,9 @@ static void test_writer(testing_t* t) {
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, n, 43);
 
-    so_byte buf[sha512_size];
+    so_bytes buf = so_make_bytes(sha512_size);
     so_byte hex_buf[sha512_size * 2];
-    so_bytes s512 = sha512_digest_sum(&d512, so_make_slice(so_bytes, buf));
+    so_bytes s512 = sha512_digest_sum(&d512, buf);
     testing_want_equal(t, hex_digest(s512, hex_buf),
                        so_str("07e547d9586f6a73f73fbac0435ed76951218fb7d0c8d788a309d785436bbb64"
                               "2e93a252a954f23912547d1e8a3b5ed6e1bfd7097821233fa0538f3db854fee6"));
@@ -168,7 +161,7 @@ static void test_writer(testing_t* t) {
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, n, 43);
 
-    so_bytes s384 = sha512_digest_sum(&d384, so_make_slice(so_bytes, buf));
+    so_bytes s384 = sha512_digest_sum(&d384, buf);
     testing_want_equal(t, s384.len, sha512_size384);
     testing_want_equal(t, hex_digest(s384, hex_buf),
                        so_str("ca737f1014a48f4c0b6dd43cb177b0afd9e5169367544c49"
@@ -186,9 +179,8 @@ static void test_algo(testing_t* t) {
     testing_want_equal(t, sha512_algo384.block_size, sha512_block_size);
     testing_want_equal(t, sha512_algo384.state_size, (so_int)sizeof(sha512_digest));
 
-    so_byte buf[sha512_size];
     so_byte hex_buf[sha512_size * 2];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(sha512_size);
 
     hash_state s512, s384;
     for (so_int i = 0; i < so_countof(sum_cases); i++) {
@@ -225,9 +217,8 @@ static void test_large(testing_t* t) {
         sha512_digest_write(&d384, p);
     }
 
-    so_byte buf[sha512_size];
     so_byte hex_buf[sha512_size * 2];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(sha512_size);
     testing_want_equal(t, hex_digest(sha512_digest_sum(&d512, dst), hex_buf),
                        so_str("e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973eb"
                               "de0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"));
@@ -254,15 +245,13 @@ static void test_dst_bounds(testing_t* t) {
     }
 
     // Short destination panics.
-    so_byte small512[sha512_size - 1];
-    so_bytes short512 = so_make_slice(so_bytes, small512);
+    so_bytes short512 = so_make_bytes(sha512_size - 1);
     testing_want_panic(t, sha512_sum512(short512, (so_bytes){0}));
 
     sha512_digest d512 = sha512_new();
     testing_want_panic(t, sha512_digest_sum(&d512, short512));
 
-    so_byte small384[sha512_size384 - 1];
-    so_bytes short384 = so_make_slice(so_bytes, small384);
+    so_bytes short384 = so_make_bytes(sha512_size384 - 1);
     testing_want_panic(t, sha512_sum384(short384, (so_bytes){0}));
 
     sha512_digest d384 = sha512_new384();

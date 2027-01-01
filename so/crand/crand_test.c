@@ -61,9 +61,9 @@ static void test_text_alphabet(testing_t* t) {
     // 200 texts give 5200 characters; each of the 32 is missing from them
     // with probability (31/32)^5200, about 1e-72.
     bool seen[256] = {0};
-    so_byte buf[crand_text_len];
+    so_bytes buf = so_make_bytes(crand_text_len);
     for (so_int i = 0; i < 200; i++) {
-        so_string s = crand_text(so_make_slice(so_bytes, buf));
+        so_string s = crand_text(buf);
         for (so_int j = 0; j < s.len; j++) seen[s.data[j]] = true;
     }
     so_int n = 0;

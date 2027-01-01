@@ -115,8 +115,7 @@ static void test_result_string(testing_t* t) {
     };
     for (so_int i = 0; i < so_countof(tests); i++) {
         testing_row(t, i);
-        so_byte buf[128];
-        so_string got = testing_benchmark_result_string(so_make_slice(so_bytes, buf), tests[i].r);
+        so_string got = testing_benchmark_result_string(so_make_bytes(128), tests[i].r);
         testing_want_equal(t, got, so_make_string(tests[i].want));
     }
 }

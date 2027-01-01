@@ -29,9 +29,8 @@ static void check_algo(testing_t* t, const hash_algo* algo, so_bytes key, so_byt
     testing_want_equal(t, hmac_mac_block_size(&h), algo->block_size);
 
     hmac_mac_write(&h, msg);
-    so_byte buf[hash_max_size];
     so_byte hex_buf[hash_max_size * 2];
-    so_bytes tag = hmac_mac_sum(&h, so_make_slice(so_bytes, buf));
+    so_bytes tag = hmac_mac_sum(&h, so_make_bytes(hash_max_size));
     testing_want_equal(t, tag.len, algo->size);
     testing_want_equal(t, hex_tag(tag, hex_buf), want);
 }
@@ -49,9 +48,8 @@ static void test_vectors(testing_t* t) {
 
 static void test_streaming(testing_t* t) {
     static const so_int chunks[] = {1, 7, 31, 64, 128};
-    so_byte buf[hash_max_size];
     so_byte hex_buf[hash_max_size * 2];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(hash_max_size);
 
     for (so_int i = 0; i < so_countof(mac_cases); i++) {
         testing_row(t, i);
@@ -74,30 +72,28 @@ static void test_streaming(testing_t* t) {
 }
 
 static void test_sum_non_destructive(testing_t* t) {
-    so_byte b1[sha256_size], b2[sha256_size], b3[sha256_size], want_buf[sha256_size];
     so_bytes key = so_string_bytes(so_str("Jefe"));
 
     hmac_mac h = hmac_new(&sha256_algo, key);
     hmac_mac_write(&h, so_string_bytes(so_str("what do ya want ")));
-    so_bytes s1 = hmac_mac_sum(&h, so_make_slice(so_bytes, b1));
-    so_bytes s2 = hmac_mac_sum(&h, so_make_slice(so_bytes, b2));
+    so_bytes s1 = hmac_mac_sum(&h, so_make_bytes(sha256_size));
+    so_bytes s2 = hmac_mac_sum(&h, so_make_bytes(sha256_size));
     testing_want_true(t, hmac_equal(s1, s2));
 
     // Writing more after sum continues cleanly.
     hmac_mac_write(&h, so_string_bytes(so_str("for nothing?")));
-    so_bytes s3 = hmac_mac_sum(&h, so_make_slice(so_bytes, b3));
+    so_bytes s3 = hmac_mac_sum(&h, so_make_bytes(sha256_size));
 
     hmac_mac ref = hmac_new(&sha256_algo, key);
     hmac_mac_write(&ref, so_string_bytes(so_str("what do ya want for nothing?")));
-    so_bytes want = hmac_mac_sum(&ref, so_make_slice(so_bytes, want_buf));
+    so_bytes want = hmac_mac_sum(&ref, so_make_bytes(sha256_size));
     testing_want_true(t, hmac_equal(s3, want));
 }
 
 static void test_reset_and_copy(testing_t* t) {
-    so_byte b1[hash_max_size], b2[hash_max_size];
     so_byte h1[hash_max_size * 2], h2[hash_max_size * 2];
-    so_bytes d1 = so_make_slice(so_bytes, b1);
-    so_bytes d2 = so_make_slice(so_bytes, b2);
+    so_bytes d1 = so_make_bytes(hash_max_size);
+    so_bytes d2 = so_make_bytes(hash_max_size);
 
     // Copying an hmac_mac clones its state independently.
     so_bytes key = so_string_bytes(so_str("secret"));
@@ -146,9 +142,8 @@ static void test_writer(testing_t* t) {
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, n, 28);
 
-    so_byte buf[sha256_size];
     so_byte hex_buf[hash_max_size * 2];
-    so_bytes tag = hmac_mac_sum(&h, so_make_slice(so_bytes, buf));
+    so_bytes tag = hmac_mac_sum(&h, so_make_bytes(sha256_size));
     testing_want_equal(t, hex_tag(tag, hex_buf),
                        so_str("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"));
 }
@@ -195,8 +190,7 @@ static void test_dst_bounds(testing_t* t) {
     }
 
     // Short destination panics.
-    so_byte small[sha256_size - 1];
-    testing_want_panic(t, hmac_mac_sum(&h, so_make_slice(so_bytes, small)));
+    testing_want_panic(t, hmac_mac_sum(&h, so_make_bytes(sha256_size - 1)));
 }
 
 static const testing_test tests[] = {

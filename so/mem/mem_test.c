@@ -136,8 +136,7 @@ static void test_arena_full(testing_t* t) {
 }
 
 static void test_arena_realloc_last(testing_t* t) {
-    so_byte buf[64];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_arena arena = mem_new_arena(so_make_bytes(64));
     mem_allocator a = mem_arena_as_allocator(&arena);
     mem_alloc(&a, 4, 1);
     so_byte* p = mem_alloc(&a, 8, 1);
@@ -185,8 +184,7 @@ static void test_arena_realloc_older(testing_t* t) {
 }
 
 static void test_arena_free(testing_t* t) {
-    so_byte buf[64];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_arena arena = mem_new_arena(so_make_bytes(64));
     mem_allocator a = mem_arena_as_allocator(&arena);
     so_byte* p1 = mem_alloc(&a, 8, 1);
     so_byte* p2 = mem_alloc(&a, 8, 1);
@@ -224,8 +222,7 @@ static void test_arena_reset(testing_t* t) {
 }
 
 static void test_arena_rewind(testing_t* t) {
-    so_byte buf[64];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_arena arena = mem_new_arena(so_make_bytes(64));
     mem_allocator a = mem_arena_as_allocator(&arena);
     so_byte* p = mem_alloc(&a, 8, 1);
 
@@ -349,8 +346,7 @@ static void test_tracker_alloc(testing_t* t) {
 }
 
 static void test_tracker_alloc_error(testing_t* t) {
-    so_byte buf[16];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_arena arena = mem_new_arena(so_make_bytes(16));
     mem_allocator aa = mem_arena_as_allocator(&arena);
     mem_tracker tr = mem_new_tracker(&aa);
     mem_allocator a = mem_tracker_as_allocator(&tr);
@@ -400,8 +396,7 @@ static void test_tracker_realloc_same_size(testing_t* t) {
 }
 
 static void test_tracker_realloc_error(testing_t* t) {
-    so_byte buf[32];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
+    mem_arena arena = mem_new_arena(so_make_bytes(32));
     mem_allocator aa = mem_arena_as_allocator(&arena);
     mem_tracker tr = mem_new_tracker(&aa);
     mem_allocator a = mem_tracker_as_allocator(&tr);

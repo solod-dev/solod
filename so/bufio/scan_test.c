@@ -391,9 +391,8 @@ static so_int scan_all(bufio_scanner* s) {
 
 static void test_dont_loop_forever(testing_t* t) {
     // Empty tokens at EOF must panic, not loop forever.
-    so_byte buf[16];
     strings_reader r = strings_new_reader(so_str("abc"));
-    bufio_scanner s = bufio_fixed_scanner(so_make_slice(so_bytes, buf), strings_reader_as_reader(&r));
+    bufio_scanner s = bufio_fixed_scanner(so_make_bytes(16), strings_reader_as_reader(&r));
     bufio_scanner_split(&s, loop_at_eof_split);
     testing_want_panic(t, scan_all(&s));
 }
@@ -619,9 +618,8 @@ static void test_bad_advance(testing_t* t) {
     };
     for (so_int i = 0; i < so_countof(tests); i++) {
         testing_row(t, i);
-        so_byte buf[16];
         strings_reader r = strings_new_reader(tests[i].text);
-        bufio_scanner s = bufio_fixed_scanner(so_make_slice(so_bytes, buf), strings_reader_as_reader(&r));
+        bufio_scanner s = bufio_fixed_scanner(so_make_bytes(16), strings_reader_as_reader(&r));
         bufio_scanner_split(&s, advance_split);
         testing_want_true(t, !bufio_scanner_scan(&s));
         testing_want_equal(t, bufio_scanner_err(&s), tests[i].err);
@@ -629,9 +627,8 @@ static void test_bad_advance(testing_t* t) {
 }
 
 static void test_split_after_scan(testing_t* t) {
-    so_byte buf[16];
     strings_reader r = strings_new_reader(so_str("abc\n"));
-    bufio_scanner s = bufio_fixed_scanner(so_make_slice(so_bytes, buf), strings_reader_as_reader(&r));
+    bufio_scanner s = bufio_fixed_scanner(so_make_bytes(16), strings_reader_as_reader(&r));
     bufio_scanner_scan(&s);
     testing_want_panic(t, bufio_scanner_split(&s, bufio_scan_words));
 }

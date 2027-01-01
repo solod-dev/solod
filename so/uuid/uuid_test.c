@@ -11,8 +11,7 @@ static void test_nil_and_max(testing_t* t) {
     testing_want_equal(t, uuid_version(nil), 0);
     testing_want_equal(t, uuid_version(max), 15);
 
-    so_byte buf[uuid_len];
-    so_bytes dst = so_make_slice(so_bytes, buf);
+    so_bytes dst = so_make_bytes(uuid_len);
     testing_want_equal(t, uuid_string(nil, dst), so_str("00000000-0000-0000-0000-000000000000"));
     testing_want_equal(t, uuid_string(max, dst), so_str("ffffffff-ffff-ffff-ffff-ffffffffffff"));
 }
@@ -52,14 +51,13 @@ static void test_parse_valid(testing_t* t) {
     uuid_uuid want;
     memcpy(want.bytes, want_bytes, sizeof(want_bytes));
 
-    so_byte buf[uuid_len];
     for (so_int i = 0; i < so_countof(inputs); i++) {
         uuid_uuid got;
         so_error* err = uuid_parse(inputs[i], &got);
         testing_want_equal(t, err, NULL);
         testing_want_true(t, uuid_equal(got, want));
         testing_want_equal(t, uuid_version(got), 1);
-        testing_want_equal(t, uuid_string(got, so_make_slice(so_bytes, buf)), canonical);
+        testing_want_equal(t, uuid_string(got, so_make_bytes(uuid_len)), canonical);
     }
 
     // Nil and Max parse cleanly.
@@ -108,7 +106,6 @@ static void test_must_parse(testing_t* t) {
 
 static void test_new_v4(testing_t* t) {
     uuid_uuid prev = uuid_nil();
-    so_byte buf[uuid_len];
     for (so_int i = 0; i < 32; i++) {
         uuid_uuid u = uuid_new_v4();
         testing_want_equal(t, uuid_version(u), 4);
@@ -116,7 +113,7 @@ static void test_new_v4(testing_t* t) {
         testing_want_true(t, !uuid_equal(u, prev));
         testing_want_true(t, time_time_is_zero(uuid_time(u)));
 
-        so_string s = uuid_string(u, so_make_slice(so_bytes, buf));
+        so_string s = uuid_string(u, so_make_bytes(uuid_len));
         uuid_uuid parsed;
         testing_want_equal(t, uuid_parse(s, &parsed), NULL);
         testing_want_true(t, uuid_equal(parsed, u));

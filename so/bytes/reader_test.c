@@ -38,8 +38,7 @@ static void test_reader(testing_t* t) {
         testing_want_equal(t, err, tests[i].seekerr);
         if (err != NULL) continue;
         if (tests[i].wantpos != 0) testing_want_equal(t, pos, tests[i].wantpos);
-        so_byte buf[20];
-        so_bytes p = {buf, tests[i].n, so_countof(buf)};
+        so_bytes p = so_make_bytes_cap(tests[i].n, 20);
         so_int n = -1;
         testing_want_equal(t, bytes_reader_read(&r, p, &n), tests[i].readerr);
         testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), tests[i].want);
@@ -62,8 +61,7 @@ static void test_read_at(testing_t* t) {
     };
     for (so_int i = 0; i < so_countof(tests); i++) {
         testing_row(t, i);
-        so_byte buf[10];
-        so_bytes p = {buf, tests[i].n, so_countof(buf)};
+        so_bytes p = so_make_bytes_cap(tests[i].n, 10);
         so_int n = -1;
         testing_want_equal(t, bytes_reader_read_at(&r, p, tests[i].off, &n), tests[i].wanterr);
         testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), tests[i].want);
@@ -92,8 +90,7 @@ static void test_write_to(testing_t* t) {
 
 static void test_len_size(testing_t* t) {
     bytes_reader r = bytes_new_reader(b(so_str("abc")));
-    so_byte buf[1];
-    testing_want_equal(t, bytes_reader_read(&r, so_make_slice(so_bytes, buf), NULL), NULL);
+    testing_want_equal(t, bytes_reader_read(&r, so_make_bytes(1), NULL), NULL);
     testing_want_equal(t, bytes_reader_len(&r), 2);
     testing_want_equal(t, bytes_reader_size(&r), 3);
 }
@@ -105,19 +102,18 @@ static void test_reset(testing_t* t) {
     bytes_reader_reset(&r, b(so_str("abcdef")));
     testing_want_equal(t, bytes_reader_unread_rune(&r), &io_err_unread);
     testing_want_equal(t, bytes_reader_size(&r), 6);
-    so_byte buf[10];
+    so_bytes buf = so_make_bytes(10);
     so_int n = -1;
-    testing_want_equal(t, bytes_reader_read(&r, so_make_slice(so_bytes, buf), &n), NULL);
-    testing_want_equal(t, so_bytes_string((so_bytes){buf, n, so_countof(buf)}), so_str("abcdef"));
-    testing_want_equal(t, bytes_reader_read(&r, so_make_slice(so_bytes, buf), &n), &io_eof);
+    testing_want_equal(t, bytes_reader_read(&r, buf, &n), NULL);
+    testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("abcdef"));
+    testing_want_equal(t, bytes_reader_read(&r, buf, &n), &io_eof);
 }
 
 static void test_zero(testing_t* t) {
     bytes_reader r = {0};
     testing_want_equal(t, bytes_reader_len(&r), 0);
     testing_want_equal(t, bytes_reader_size(&r), 0);
-    so_byte buf[1];
-    testing_want_equal(t, bytes_reader_read(&r, so_make_slice(so_bytes, buf), NULL), &io_eof);
+    testing_want_equal(t, bytes_reader_read(&r, so_make_bytes(1), NULL), &io_eof);
     testing_want_equal(t, bytes_reader_read_byte(&r, NULL), &io_eof);
     testing_want_equal(t, bytes_reader_read_rune(&r, NULL, NULL), &io_eof);
     testing_want_equal(t, bytes_reader_unread_byte(&r), &io_err_unread);
@@ -150,8 +146,7 @@ static void test_byte_rune(testing_t* t) {
 static void test_as_reader(testing_t* t) {
     bytes_reader r = bytes_new_reader(b(so_str("hello")));
     io_reader ir = bytes_reader_as_reader(&r);
-    so_byte buf[3];
-    so_bytes p = so_make_slice(so_bytes, buf);
+    so_bytes p = so_make_bytes(3);
     so_int n = -1;
     testing_want_equal(t, io_reader_read(ir, p, &n), NULL);
     testing_want_equal(t, so_bytes_string(so_slice(p, 0, n)), so_str("hel"));

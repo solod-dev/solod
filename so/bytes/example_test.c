@@ -50,8 +50,7 @@ static void example_buffer(testing_t* t) {
     testing_want_equal(t, hello_world, so_str("hello world"));
 
     // Read some bytes from the buffer into a writable array.
-    so_byte abuf[5] = {0};
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(5);
     so_error* err = bytes_buffer_read(&b, buf, NULL);
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, so_bytes_string(buf), so_str("hello"));
@@ -73,8 +72,7 @@ static void example_reader(testing_t* t) {
     bytes_reader r = bytes_new_reader(data);
 
     // Read some bytes from the reader into a writable array.
-    so_byte arr_buf[5] = {0};
-    so_bytes buf = so_make_slice(so_bytes, arr_buf);
+    so_bytes buf = so_make_bytes(5);
     so_error* err = bytes_reader_read(&r, buf, NULL);
     testing_want_equal(t, err, NULL);
     testing_want_equal(t, so_bytes_string(buf), so_str("hello"));

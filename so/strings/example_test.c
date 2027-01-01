@@ -97,8 +97,7 @@ static void example_builder(testing_t* t) {
     mem_delete_string(a, s);
 
     // A fixed builder writes into an existing array and never allocates.
-    so_byte abuf[16];
-    strings_builder fb = strings_fixed_builder(so_make_slice(so_bytes, abuf));
+    strings_builder fb = strings_fixed_builder(so_make_bytes(16));
     strings_builder_write_string(&fb, so_str("no allocs"));
     testing_want_equal(t, strings_builder_string(&fb), so_str("no allocs"));
 }
@@ -116,8 +115,7 @@ static void example_reader(testing_t* t) {
     testing_want_equal(t, size, 3);
 
     // Read the remaining bytes.
-    so_byte abuf[8];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(8);
     so_int n = 0;
     err = strings_reader_read(&r, buf, &n);
     testing_want_equal(t, err, NULL);

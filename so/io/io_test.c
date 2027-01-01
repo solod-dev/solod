@@ -148,8 +148,7 @@ static void test_limited_reader(testing_t* t) {
     // Chunked reads across multiple calls.
     r = (chunk_reader){.s = so_str("abcdefgh"), .k = 2};
     lr = io_limit_reader(chunk_reader_as_reader(&r), 5);
-    so_byte abuf[4];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(4);
     so_int n = -1;
     testing_want_equal(t, io_limited_reader_read(&lr, buf, &n), NULL);
     testing_want_equal(t, n, 2);
@@ -225,8 +224,7 @@ static void test_copy(testing_t* t) {
         for (size_t j = 0; j < so_countof(sizes); j++) {
             chunk_reader r = {.s = data, .k = chunks[i]};
             sink_writer w = {0};
-            so_byte abuf[64];
-            so_bytes buf = {abuf, sizes[j], so_countof(abuf)};
+            so_bytes buf = so_make_bytes_cap(sizes[j], 64);
             int64_t n = -1;
             so_error* err = io_copy_buffer(sink_writer_as_writer(&w), chunk_reader_as_reader(&r), buf, &n);
             testing_want_equal(t, err, NULL);
@@ -237,8 +235,7 @@ static void test_copy(testing_t* t) {
 }
 
 static void test_copy_edges(testing_t* t) {
-    so_byte abuf[4];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(4);
 
     // An empty source copies nothing; n may be NULL.
     chunk_reader r = {.s = so_str(""), .k = 1};
@@ -263,8 +260,7 @@ static void test_copy_edges(testing_t* t) {
 }
 
 static void test_copy_write_errors(testing_t* t) {
-    so_byte abuf[4];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(4);
     int64_t n = -1;
 
     // A short write without an error.
@@ -295,11 +291,10 @@ static void test_copy_write_errors(testing_t* t) {
 static void test_copy_buffer_panic(testing_t* t) {
     sink_writer w = {0};
     chunk_reader r = {.s = so_str("hello"), .k = 1};
-    so_byte abuf[4];
     testing_want_panic(t, io_copy_buffer(sink_writer_as_writer(&w), chunk_reader_as_reader(&r), (so_bytes){0}, NULL));
     r.bad = 5;
     testing_want_panic(
-        t, io_copy_buffer(sink_writer_as_writer(&w), chunk_reader_as_reader(&r), so_make_slice(so_bytes, abuf), NULL));
+        t, io_copy_buffer(sink_writer_as_writer(&w), chunk_reader_as_reader(&r), so_make_bytes(4), NULL));
 }
 
 static void test_read_full(testing_t* t) {
@@ -322,8 +317,7 @@ static void test_read_full(testing_t* t) {
     };
     for (size_t i = 0; i < so_countof(cases); i++) {
         chunk_reader r = {.s = cases[i].data, .k = cases[i].k, .with_data = cases[i].with_data};
-        so_byte abuf[16];
-        so_bytes buf = {abuf, cases[i].buf_len, so_countof(abuf)};
+        so_bytes buf = so_make_bytes_cap(cases[i].buf_len, 16);
         so_int n = -1;
         testing_want_equal(t, io_read_full(chunk_reader_as_reader(&r), buf, &n), cases[i].want_err);
         testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), cases[i].want);
@@ -331,8 +325,7 @@ static void test_read_full(testing_t* t) {
 }
 
 static void test_read_full_errors(testing_t* t) {
-    so_byte abuf[8];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(8);
 
     // A read error other than io_eof is returned as is; n may be NULL.
     chunk_reader r = {.s = so_str("hel"), .k = 2, .err = &err_test};

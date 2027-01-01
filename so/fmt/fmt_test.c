@@ -13,11 +13,11 @@ static const sprintf_case sprintf_cases[] = {
 };
 
 static void test_sprintf(testing_t* t) {
-    so_byte buf[4096];
+    so_bytes buf = so_make_bytes(4096);
     for (so_int i = 0; i < so_countof(sprintf_cases); i++) {
         testing_row(t, i);
         const sprintf_case* c = &sprintf_cases[i];
-        so_string got = fmt_vsprintf(so_make_slice(so_bytes, buf), c->format, c->args);
+        so_string got = fmt_vsprintf(buf, c->format, c->args);
         testing_want_equal(t, got, c->want);
     }
 }
@@ -49,12 +49,12 @@ static const sprint_case sprint_cases[] = {
 };
 
 static void test_sprint(testing_t* t) {
-    so_byte buf[256];
+    so_bytes buf = so_make_bytes(256);
     for (so_int i = 0; i < so_countof(sprint_cases); i++) {
         testing_row(t, i);
         const sprint_case* c = &sprint_cases[i];
-        testing_want_equal(t, fmt_vsprint(so_make_slice(so_bytes, buf), c->args), c->print);
-        testing_want_equal(t, fmt_vsprintln(so_make_slice(so_bytes, buf), c->args), c->println);
+        testing_want_equal(t, fmt_vsprint(buf, c->args), c->print);
+        testing_want_equal(t, fmt_vsprintln(buf, c->args), c->println);
     }
 }
 
@@ -76,8 +76,7 @@ static void test_fprint(testing_t* t) {
 }
 
 static void test_sprint_args(testing_t* t) {
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     // An error is not a string, so print separates it from other values.
     fmt_arg e = fmt_err(&io_eof);
     testing_want_equal(t, fmt_sprint(b, e, e, fmt_int(1)), so_str("EOF EOF 1"));
@@ -89,7 +88,7 @@ static void test_sprint_args(testing_t* t) {
     testing_want_equal(t, fmt_sprint(b), so_str(""));
     testing_want_equal(t, fmt_sprintln(b), so_str("\n"));
     // Truncated to the buffer's capacity.
-    so_bytes small = {buf, 0, 4};
+    so_bytes small = so_make_bytes_cap(0, 4);
     testing_want_equal(t, fmt_sprintln(small, fmt_int(12), fmt_int(34)), so_str("12 3"));
 }
 
@@ -224,8 +223,7 @@ static void test_sprintf_truncate(testing_t* t) {
 }
 
 static void test_args(testing_t* t) {
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     // The constructors and the variadic macros.
     testing_want_equal(t, fmt_sprintf(b, "plain"), so_str("plain"));
     testing_want_equal(t, fmt_sprintf(b, "%d %d", fmt_int(INT64_MIN), fmt_int(INT64_MAX)),
@@ -250,8 +248,7 @@ static void test_args(testing_t* t) {
 }
 
 static void test_error(testing_t* t) {
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     fmt_arg e = fmt_err(&err_test);
     testing_want_equal(t, fmt_sprintf(b, "%v", e), so_str("test error"));
     testing_want_equal(t, fmt_sprintf(b, "%s", e), so_str("test error"));
@@ -276,8 +273,7 @@ static void test_error(testing_t* t) {
 }
 
 static void test_pointer(testing_t* t) {
-    so_byte buf[64];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(64);
     fmt_arg p = fmt_ptr((const void*)(uintptr_t)0xbeef);
     testing_want_equal(t, fmt_sprintf(b, "%p", p), so_str("0xbeef"));
     testing_want_equal(t, fmt_sprintf(b, "%#p", p), so_str("beef"));
@@ -310,9 +306,8 @@ static void test_pointer(testing_t* t) {
 }
 
 static void test_bad_kind(testing_t* t) {
-    so_byte buf[8];
     fmt_arg bad = {0};
-    testing_want_panic(t, fmt_sprintf(so_make_slice(so_bytes, buf), "%v", bad));
+    testing_want_panic(t, fmt_sprintf(so_make_bytes(8), "%v", bad));
 }
 
 static void test_printf(testing_t* t) {

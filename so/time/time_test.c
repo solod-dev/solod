@@ -109,15 +109,13 @@ static bool fits(int64_t x) {
 // --- Durations ---
 
 static void test_duration_string(testing_t* t) {
-    so_byte buf[time_max_duration_len];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(time_max_duration_len);
     for (so_int i = 0; i < so_countof(duration_cases); i++) {
         testing_row(t, i);
         testing_want_equal(t, time_duration_string(duration_cases[i].d, b), duration_cases[i].s);
     }
     testing_want_equal(t, time_duration_string(INT64_MIN, b).len, time_max_duration_len);
-    so_byte small[time_max_duration_len - 1];
-    testing_want_panic(t, time_duration_string(INT64_MIN, so_make_slice(so_bytes, small)));
+    testing_want_panic(t, time_duration_string(INT64_MIN, so_make_bytes(time_max_duration_len - 1)));
 }
 
 static void test_parse_duration(testing_t* t) {
@@ -309,8 +307,7 @@ static void test_round(testing_t* t) {
 // --- Formatting and parsing ---
 
 static void test_format(testing_t* t) {
-    so_byte buf[time_max_format_len];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(time_max_format_len);
     for (so_int i = 0; i < so_countof(format_cases); i++) {
         testing_row(t, i);
         const format_case* c = &format_cases[i];
@@ -320,13 +317,11 @@ static void test_format(testing_t* t) {
 }
 
 static void test_format_panics(testing_t* t) {
-    so_byte buf[time_max_format_len];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(time_max_format_len);
     time_time tm = time_unix(0, 0);
     testing_want_panic(t, time_time_format(tm, b, so_str("Jan 2 2006")));
     testing_want_panic(t, time_time_format(tm, b, so_str("")));
-    so_byte small[20];  // len("1970-01-01T00:00:00Z")
-    so_bytes sb = so_make_slice(so_bytes, small);
+    so_bytes sb = so_make_bytes(20);  // len("1970-01-01T00:00:00Z")
     testing_want_equal(t, time_time_format(tm, sb, time_rfc3339), so_str("1970-01-01T00:00:00Z"));
     testing_want_panic(t, time_time_format(time_unix(0, 1), sb, time_rfc3339_nano));
     time_time out;
@@ -350,8 +345,7 @@ static void test_parse(testing_t* t) {
 
 static void test_format_parse(testing_t* t) {
     // Formatting and parsing round-trip with the RFC 3339 layouts.
-    so_byte buf[time_max_format_len];
-    so_bytes b = so_make_slice(so_bytes, buf);
+    so_bytes b = so_make_bytes(time_max_format_len);
     for (so_int i = 0; i < so_countof(format_cases); i++) {
         const format_case* c = &format_cases[i];
         if (!so_string_eq(c->layout, time_rfc3339_nano) || c->off % 60 != 0 || c->off > 86400 ||

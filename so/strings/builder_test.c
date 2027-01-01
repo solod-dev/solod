@@ -129,8 +129,8 @@ static void test_take(testing_t* t) {
 }
 
 static void test_fixed(testing_t* t) {
-    so_byte arr[8];
-    strings_builder b = strings_fixed_builder(so_make_slice(so_bytes, arr));
+    so_bytes buf = so_make_bytes(8);
+    strings_builder b = strings_fixed_builder(buf);
     want_builder(t, &b, so_str(""));
     testing_want_equal(t, strings_builder_cap(&b), 8);
     strings_builder_write_string(&b, so_str("abc"));
@@ -138,7 +138,7 @@ static void test_fixed(testing_t* t) {
     strings_builder_write_byte(&b, 'd');
     strings_builder_write_rune(&b, 'e');  // the last byte; ASCII needs only one
     want_builder(t, &b, so_str("abc\u263ade"));
-    testing_want_true(t, strings_builder_string(&b).data == arr);
+    testing_want_true(t, strings_builder_string(&b).data == buf.data);
     testing_want_panic(t, strings_builder_write_byte(&b, 'x'));
 
     strings_builder_reset(&b);

@@ -36,14 +36,12 @@ static void example_encode(testing_t* t) {
     testing_want_equal(t, utf8_rune_len(euro), 3);
 
     // Encode a rune into a buffer of utf8_utf_max bytes.
-    so_byte abuf[utf8_utf_max];
-    so_bytes buf = so_make_slice(so_bytes, abuf);
+    so_bytes buf = so_make_bytes(utf8_utf_max);
     so_int n = utf8_encode_rune(buf, euro);
     testing_want_equal(t, so_bytes_string(so_slice(buf, 0, n)), so_str("€"));
 
     // Append runes to a slice with spare capacity.
-    so_byte aout[8];
-    so_bytes out = {aout, 0, so_countof(aout)};  // len = 0, cap = 8
+    so_bytes out = so_make_bytes_cap(0, 8);  // len = 0, cap = 8
     out = utf8_append_rune(out, 'a');
     out = utf8_append_rune(out, euro);
     testing_want_equal(t, so_bytes_string(out), so_str("a€"));
