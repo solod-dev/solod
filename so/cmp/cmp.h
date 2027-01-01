@@ -53,7 +53,7 @@ typedef int (*cmp_func)(const void* a, const void* b);
 
 // cmp_less reports whether x is less than y. The rules for the arguments are
 // the same as for cmp_compare.
-#define cmp_less(x, y) (cmp_compare(x, y) < 0)
+#define cmp_less(x, y) ((bool)(cmp_compare(x, y) < 0))
 
 // --- Internals used by the macros ---
 

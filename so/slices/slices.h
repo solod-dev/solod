@@ -90,7 +90,7 @@
 })
 
 // slices_contains reports whether v is present in a slice of an ordered type.
-#define slices_contains(s, v) (slices_index(s, v) >= 0)
+#define slices_contains(s, v) ((bool)(slices_index(s, v) >= 0))
 
 // --- Sorting ---
 

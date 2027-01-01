@@ -8,7 +8,7 @@
 //
 // Explicit constructors (fmt_int, fmt_str, fmt_ptr, etc.) also work;
 // use fmt_ptr for typed pointers or to format a char* as an address:
-// 
+//
 //	fmt_printf("size = %d, addr = %p\n", fmt_int(sizeof(p)), fmt_ptr(&p));
 //
 // A verb that doesn't suit the argument's kind prints an error (see below).

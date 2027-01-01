@@ -99,7 +99,7 @@ typedef struct maps__raw {
         *maps_lookup__out = \
             maps_lookup__i >= 0 ? maps_lookup__m->vals[maps_lookup__i] : (__typeof__(*maps_lookup__m->vals)){0}; \
     } \
-    maps_lookup__i >= 0; \
+    (bool)(maps_lookup__i >= 0); \
 })
 
 // maps_get returns the value for key, or the zero value if key is absent.
