@@ -127,12 +127,18 @@ so_error* os_create(so_string name, os_file* f);
 // umask); the containing directory must exist.
 so_error* os_open_file(so_string name, int flag, os_file_mode perm, os_file* f);
 
-// os_stdin, os_stdout, and os_stderr return files for the standard input,
-// output, and error streams. Writes to os_stdout keep their order with the
-// output of so_write_out (and so of fmt_printf).
-os_file os_stdin(void);
-os_file os_stdout(void);
-os_file os_stderr(void);
+// os_stdin, os_stdout, and os_stderr are open files pointing to the standard
+// input, output, and error streams. Writes to os_stdout keep their order with
+// the output of so_write_out (and so of fmt_printf).
+extern os_file os_stdin;
+extern os_file os_stdout;
+extern os_file os_stderr;
+
+// os_stdin_reader, os_stdout_writer, and os_stderr_writer are io_reader and
+// io_writer views of the standard streams.
+extern const io_reader os_stdin_reader;
+extern const io_writer os_stdout_writer;
+extern const io_writer os_stderr_writer;
 
 // os_file_read reads up to p.len bytes from f into p. It stores the
 // number of bytes read in n (if not NULL) and returns any error

@@ -4,7 +4,7 @@
 #include "so/testing/testing.h"
 
 static void example_text_handler(testing_t* t) {
-    // A program would usually write to os_stderr().
+    // A program would usually write to os_stderr.
     bytes_buffer out = bytes_fixed_buffer(so_make_bytes_cap(0, 256));
     slog_text_handler h = slog_new_text_handler(bytes_buffer_as_writer(&out), slog_level_info);
     slog_logger log = slog_new(slog_text_handler_as_handler(&h));

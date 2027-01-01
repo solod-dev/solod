@@ -862,14 +862,21 @@ static void test_getwd(testing_t* t) {
 
 static void test_std(testing_t* t) {
     // Empty writes don't show in the test output.
-    os_file files[] = {os_stdout(), os_stderr()};
+    os_file* files[] = {&os_stdout, &os_stderr};
     for (size_t i = 0; i < so_countof(files); i++) {
         so_int n = -1;
-        testing_want_equal(t, os_file_write_string(&files[i], so_str(""), &n), NULL);
+        testing_want_equal(t, os_file_write_string(files[i], so_str(""), &n), NULL);
         testing_want_equal(t, n, 0);
     }
-    os_file in = os_stdin();
-    testing_want_equal(t, os_file_read(&in, (so_bytes){0}, NULL), NULL);
+    testing_want_equal(t, os_file_read(&os_stdin, (so_bytes){0}, NULL), NULL);
+
+    io_writer writers[] = {os_stdout_writer, os_stderr_writer};
+    for (size_t i = 0; i < so_countof(writers); i++) {
+        so_int n = -1;
+        testing_want_equal(t, io_write_string(writers[i], so_str(""), &n), NULL);
+        testing_want_equal(t, n, 0);
+    }
+    testing_want_equal(t, io_reader_read(os_stdin_reader, (so_bytes){0}, NULL), NULL);
 }
 
 static void test_args(testing_t* t) {

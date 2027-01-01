@@ -125,9 +125,10 @@ static void example_err_not_exist(testing_t* t) {
 }
 
 static void example_stdout(testing_t* t) {
-    // The standard streams are files too.
-    os_file out = os_stdout();
-    so_error* err = os_file_write_string(&out, so_str(""), NULL);
+    // The standard streams are files and io_reader/io_writer values too.
+    so_error* err = os_file_write_string(&os_stdout, so_str(""), NULL);
+    testing_want_equal(t, err, NULL);
+    err = io_write_string(os_stdout_writer, so_str(""), NULL);
     testing_want_equal(t, err, NULL);
 }
 

@@ -29,8 +29,7 @@ static void vprintf_out(flag_set* f, const char* format, fmt_args args) {
         return;
     }
 #if __STDC_HOSTED__
-    os_file e = os_stderr();
-    fmt_vfprintf(os_file_as_writer(&e), format, args);
+    fmt_vfprintf(os_stderr_writer, format, args);
 #endif
 }
 

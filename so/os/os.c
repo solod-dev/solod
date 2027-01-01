@@ -92,17 +92,9 @@ so_error* os_open_file(so_string name, int flag, os_file_mode perm, os_file* f) 
     return NULL;
 }
 
-os_file os_stdin(void) {
-    return (os_file){.fd = 0, .open = true};
-}
-
-os_file os_stdout(void) {
-    return (os_file){.fd = 1, .open = true};
-}
-
-os_file os_stderr(void) {
-    return (os_file){.fd = 2, .open = true};
-}
+os_file os_stdin = {.fd = 0, .open = true};
+os_file os_stdout = {.fd = 1, .open = true};
+os_file os_stderr = {.fd = 2, .open = true};
 
 // --- File operations ---
 
@@ -205,6 +197,10 @@ io_reader os_file_as_reader(os_file* f) {
 io_writer os_file_as_writer(os_file* f) {
     return (io_writer){.self = f, .write = file_write};
 }
+
+const io_reader os_stdin_reader = {.self = &os_stdin, .read = file_read};
+const io_writer os_stdout_writer = {.self = &os_stdout, .write = file_write};
+const io_writer os_stderr_writer = {.self = &os_stderr, .write = file_write};
 
 // --- Whole files ---
 

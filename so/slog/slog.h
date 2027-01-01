@@ -5,8 +5,7 @@
 // A logger passes each record to a handler, which decides what to do with
 // it. The text handler writes records to an io_writer as key=value pairs:
 //
-//	os_file f = os_stderr();
-//	slog_text_handler h = slog_new_text_handler(os_file_as_writer(&f), slog_level_info);
+//	slog_text_handler h = slog_new_text_handler(os_stderr_writer, slog_level_info);
 //	slog_logger log = slog_new(slog_text_handler_as_handler(&h));
 //	slog_logger_info(&log, "hello", slog_int("count", 3));
 //
