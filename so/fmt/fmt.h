@@ -1,17 +1,21 @@
 // Package fmt implements formatted output with functions analogous to C's
 // printf, using Go's verbs.
 //
-// C variadic arguments carry no types, so every argument is wrapped in a
-// fmt_arg that records its kind:
+// The variadic macros wrap each argument automatically using fmt_val (up to
+// 16 arguments):
 //
-//	fmt_printf("%d items in %s\n", fmt_int(n), fmt_str(name));
+//	fmt_printf("%d items in %s\n", n, name);
 //
-// A verb that doesn't suit the argument's kind prints an error instead of
-// undefined behavior, as in Go (see below).
+// Explicit constructors (fmt_int, fmt_str, fmt_ptr, etc.) also work;
+// use fmt_ptr for typed pointers or to format a char* as an address:
+// 
+//	fmt_printf("size = %d, addr = %p\n", fmt_int(sizeof(p)), fmt_ptr(&p));
+//
+// A verb that doesn't suit the argument's kind prints an error (see below).
 //
 // The print and println families format each argument with %v:
 //
-//	fmt_println(fmt_cstr("x ="), fmt_int(x));  // x = 42
+//	fmt_println("x =", x);  // x = 42
 //
 // # Verbs
 //
@@ -167,11 +171,77 @@ static inline fmt_arg fmt_err(so_error* v) {
     return (fmt_arg){.kind = fmt_kind_error, .e = v};
 }
 
-// fmt_args_of makes a fmt_args from fmt_arg values, evaluating each once.
-#define fmt_args_of(...) \
-    ((fmt_args){(fmt_arg[]){__VA_ARGS__}, \
-                (so_int)(sizeof((fmt_arg[]){__VA_ARGS__}) / sizeof(fmt_arg)), \
-                (so_int)(sizeof((fmt_arg[]){__VA_ARGS__}) / sizeof(fmt_arg))})
+// fmt__arg_self returns v unchanged; used by fmt_val for fmt_arg values.
+static inline fmt_arg fmt__arg_self(fmt_arg v) {
+    return v;
+}
+
+// fmt__arg_bytes wraps a byte slice as a string; used by fmt_val.
+static inline fmt_arg fmt__arg_bytes(so_bytes v) {
+    return fmt_str(so_bytes_string(v));
+}
+
+// fmt_val wraps v into a fmt_arg according to its C type. It accepts bool,
+// standard signed and unsigned integers, float, double, so_string, so_bytes,
+// char*, const char*, so_error*, void*, const void*, and fmt_arg (passed
+// through unchanged). Any other type is a compile error.
+//
+// In C11, true, false, and comparison expressions have type int, not bool;
+// use fmt_bool for them (bool variables and bool-returning functions work
+// directly).
+#define fmt_val(v) \
+    _Generic((v), \
+        fmt_arg: fmt__arg_self, \
+        _Bool: fmt_bool, \
+        char: fmt_int, \
+        signed char: fmt_int, \
+        short: fmt_int, \
+        int: fmt_int, \
+        long: fmt_int, \
+        long long: fmt_int, \
+        unsigned char: fmt_uint, \
+        unsigned short: fmt_uint, \
+        unsigned int: fmt_uint, \
+        unsigned long: fmt_uint, \
+        unsigned long long: fmt_uint, \
+        float: fmt_float, \
+        double: fmt_float, \
+        so_string: fmt_str, \
+        so_bytes: fmt__arg_bytes, \
+        char*: fmt_cstr, \
+        const char*: fmt_cstr, \
+        so_error*: fmt_err, \
+        void*: fmt_ptr, \
+        const void*: fmt_ptr)(v)
+
+#define fmt__cat2(a, b) a##b
+#define fmt__cat(a, b) fmt__cat2(a, b)
+#define fmt__pick(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, n, ...) n
+#define fmt__nargs(...) fmt__pick(_, ##__VA_ARGS__, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
+
+#define fmt__map_0()
+#define fmt__map_1(a) fmt_val(a)
+#define fmt__map_2(a, ...) fmt_val(a), fmt__map_1(__VA_ARGS__)
+#define fmt__map_3(a, ...) fmt_val(a), fmt__map_2(__VA_ARGS__)
+#define fmt__map_4(a, ...) fmt_val(a), fmt__map_3(__VA_ARGS__)
+#define fmt__map_5(a, ...) fmt_val(a), fmt__map_4(__VA_ARGS__)
+#define fmt__map_6(a, ...) fmt_val(a), fmt__map_5(__VA_ARGS__)
+#define fmt__map_7(a, ...) fmt_val(a), fmt__map_6(__VA_ARGS__)
+#define fmt__map_8(a, ...) fmt_val(a), fmt__map_7(__VA_ARGS__)
+#define fmt__map_9(a, ...) fmt_val(a), fmt__map_8(__VA_ARGS__)
+#define fmt__map_10(a, ...) fmt_val(a), fmt__map_9(__VA_ARGS__)
+#define fmt__map_11(a, ...) fmt_val(a), fmt__map_10(__VA_ARGS__)
+#define fmt__map_12(a, ...) fmt_val(a), fmt__map_11(__VA_ARGS__)
+#define fmt__map_13(a, ...) fmt_val(a), fmt__map_12(__VA_ARGS__)
+#define fmt__map_14(a, ...) fmt_val(a), fmt__map_13(__VA_ARGS__)
+#define fmt__map_15(a, ...) fmt_val(a), fmt__map_14(__VA_ARGS__)
+#define fmt__map_16(a, ...) fmt_val(a), fmt__map_15(__VA_ARGS__)
+
+#define fmt__args_n(n, ...) ((fmt_args){(fmt_arg[]){fmt__cat(fmt__map_, n)(__VA_ARGS__)}, (n), (n)})
+
+// fmt_args_of makes a fmt_args from up to 16 values, wrapping each with
+// fmt_val and evaluating each once.
+#define fmt_args_of(...) fmt__args_n(fmt__nargs(__VA_ARGS__), ##__VA_ARGS__)
 
 // fmt_printf formats according to a format specifier and writes to the
 // standard output (so_write_out). It returns any write error encountered.

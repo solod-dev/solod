@@ -255,19 +255,19 @@ static bool run_suite(const testing_bench_suite* suite, options opts, so_int wid
         const char* msg = run(&b, bench->fn, opts.n);
         if (msg != NULL) {
             failed++;
-            fmt_printf("--- FAIL: %s\n    %s\n", fmt_str(name), fmt_cstr(msg));
+            fmt_printf("--- FAIL: %s\n    %s\n", name, msg);
             continue;
         }
         so_byte res_buf[128];
         so_string res = testing_benchmark_result_string(so_make_slice(so_bytes, res_buf), result_of(&b));
-        fmt_printf("%-*s\t%s\n", fmt_int(width), fmt_str(name), fmt_str(res));
+        fmt_printf("%-*s\t%s\n", width, name, res);
     }
     if (ran == 0) return true;
 
     if (failed > 0) {
-        fmt_printf("FAIL %s (%d benchmarks, %d failed)\n", fmt_cstr(suite->name), fmt_int(ran), fmt_int(failed));
+        fmt_printf("FAIL %s (%d benchmarks, %d failed)\n", suite->name, ran, failed);
     } else {
-        fmt_printf("ok   %s (%d benchmarks)\n", fmt_cstr(suite->name), fmt_int(ran));
+        fmt_printf("ok   %s (%d benchmarks)\n", suite->name, ran);
     }
     return failed == 0;
 }

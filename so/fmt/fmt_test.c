@@ -247,6 +247,67 @@ static void test_args(testing_t* t) {
     testing_want_equal(t, fmt_vsprintf(b, "%d", (fmt_args){0}), so_str("%!d(MISSING)"));
 }
 
+static void test_val(testing_t* t) {
+    so_bytes b = so_make_bytes(128);
+
+    // Signed and unsigned integer types.
+    char c = 'A';
+    signed char sc = -1;
+    short sh = -2;
+    int in = -3;
+    long lo = -4;
+    long long ll = -5;
+    unsigned char uc = 1;
+    unsigned short us = 2;
+    unsigned int ui = 3;
+    unsigned long ul = 4;
+    unsigned long long ull = 5;
+    testing_want_equal(t, fmt_sprintf(b, "%c %d %d %d %d %d", c, sc, sh, in, lo, ll), so_str("A -1 -2 -3 -4 -5"));
+    testing_want_equal(t, fmt_sprintf(b, "%d %d %d %d %d", uc, us, ui, ul, ull), so_str("1 2 3 4 5"));
+
+    // Bool, float, double, enum, const-qualified values.
+    bool bt = true, bf = false;
+    float fl = 1.5f;
+    double db = 2.25;
+    fmt_kind kind = fmt_kind_int;
+    const int ci = 9;
+    testing_want_equal(t, fmt_sprintf(b, "%v %v %v %v %d %d", bt, bf, fl, db, kind, ci),
+                       so_str("true false 1.5 2.25 1 9"));
+
+    // Strings, byte slices, C strings (literal, mutable array, const char*).
+    so_string s = so_str("str");
+    so_byte raw[] = {'b', 'y', 't', 'e', 's'};
+    so_bytes bs = so_make_slice(so_bytes, raw);
+    char mut[] = "mut";
+    const char* cstr = "cstr";
+    testing_want_equal(t, fmt_sprintf(b, "%s %s %s %s %s", s, bs, "lit", mut, cstr), so_str("str bytes lit mut cstr"));
+
+    // Errors, void*/const void* pointers, and explicit fmt_arg pass-through.
+    so_error* err = &err_test;
+    so_error* nil_err = NULL;
+    void* vp = (void*)(uintptr_t)0xbeef;
+    const void* cvp = NULL;
+    testing_want_equal(t, fmt_sprintf(b, "%v|%v|%p|%v|%p", err, nil_err, vp, cvp, fmt_ptr(&in)),
+                       fmt_sprintf(so_make_bytes(128), "test error|<nil>|0xbeef|<nil>|%p", fmt_ptr(&in)));
+
+    // Direct fmt_val and single evaluation.
+    int i = 0;
+    fmt_arg list[] = {fmt_val(i++), fmt_val("ok")};
+    testing_want_equal(t, fmt_vsprintf(b, "%d %s", so_make_slice(fmt_args, list)), so_str("0 ok"));
+    testing_want_equal(t, i, 1);
+    testing_want_equal(t, fmt_sprintf(b, "%d %d", i++, 7), so_str("1 7"));
+    testing_want_equal(t, i, 2);
+
+    // Nested fmt_sprintf call.
+    testing_want_equal(t, fmt_sprintf(b, "[%s]", fmt_sprintf(so_make_bytes(16), "%d", 42)), so_str("[42]"));
+
+    // Maximum of 16 arguments.
+    testing_want_equal(t,
+                       fmt_sprintf(b, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                                   11, 12, 13, 14, 15, 16),
+                       so_str("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16"));
+}
+
 static void test_error(testing_t* t) {
     so_bytes b = so_make_bytes(64);
     fmt_arg e = fmt_err(&err_test);
@@ -337,6 +398,7 @@ static const testing_test tests[] = {
     {"fprintf_error", test_fprintf_error},
     {"sprintf_truncate", test_sprintf_truncate},
     {"args", test_args},
+    {"val", test_val},
     {"error", test_error},
     {"pointer", test_pointer},
     {"bad_kind", test_bad_kind},
