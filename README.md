@@ -35,9 +35,7 @@ maps_define(word_counts, so_string, so_int);
 
 int main(void) {
     // Allocate everything from a stack buffer.
-    so_byte buf[4096];
-    mem_arena arena = mem_new_arena(so_make_slice(so_bytes, buf));
-    mem_allocator a = mem_arena_as_allocator(&arena);
+    mem_allocator a = mem_stack_allocator(4096);
 
     // Split text by whitespace (zero-copy) and count word occurrences.
     so_string text = so_str("to be or not to be\n is not a be");
@@ -62,7 +60,7 @@ int main(void) {
     for (so_int i = 0; i < words.len; i++) {
         word = so_at(words, i);
         so_int count = maps_get(&counts, word);
-        fmt_printf("%-4s %d\n", fmt_str(word), fmt_int(count));
+        fmt_printf("%-4s %d\n", word, count);
     }
 }
 ```
