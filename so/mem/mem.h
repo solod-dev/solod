@@ -69,6 +69,12 @@ so_int mem_arena_mark(mem_arena* arena);
 // a position at or before the current one.
 void mem_arena_rewind(mem_arena* arena, so_int mark);
 
+// mem_stack_allocator returns an arena allocator backed by a stack buffer of
+// n bytes. n must be a positive compile-time constant. The allocator and its
+// allocations are valid until the end of the enclosing block; do not return
+// them.
+#define mem_stack_allocator(n) mem_arena_as_allocator(&(mem_arena){.buf = so_make_bytes(n)})
+
 // --- Tracker ---
 
 // mem_stats records statistics about an allocator.

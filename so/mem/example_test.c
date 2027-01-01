@@ -121,6 +121,20 @@ static void example_arena(testing_t* t) {
     testing_want_equal(t, mem_arena_mark(&arena), 0);
 }
 
+static void example_stack_allocator(testing_t* t) {
+    // mem_stack_allocator is a shorthand for a throwaway stack-backed arena.
+    mem_allocator a = mem_stack_allocator(256);
+
+    point* p = mem_new(&a, point);
+    p->x = 1;
+    p->y = 2;
+    so_bytes s = mem_make_slice(&a, so_bytes, 0, 16);
+    s = so_extend(s, so_str("hello"));
+
+    testing_want_equal(t, p->x + p->y, 3);
+    testing_want_equal(t, so_bytes_string(s), so_str("hello"));
+}
+
 static void example_tracker(testing_t* t) {
     // A tracker wraps another allocator and counts allocations.
     mem_tracker tr = mem_new_tracker(&mem_system);
@@ -147,6 +161,7 @@ static const testing_test tests[] = {
     {"slices", example_slices},
     {"allocator", example_allocator},
     {"arena", example_arena},
+    {"stack_allocator", example_stack_allocator},
     {"tracker", example_tracker},
 };
 

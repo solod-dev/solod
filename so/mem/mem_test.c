@@ -272,6 +272,28 @@ static void test_arena_grow_slice(testing_t* t) {
     testing_want_equal(t, arena.offset, 0);
 }
 
+static void test_stack_allocator(testing_t* t) {
+    mem_allocator a = mem_stack_allocator(64);
+    so_bytes s = mem_make_slice(&a, so_bytes, 0, 8);
+    s = so_extend(s, so_str("hello"));
+    s = mem_grow_slice(&a, s, 16);
+    s = so_extend(s, so_str(" world"));
+    testing_want_equal(t, so_bytes_string(s), so_str("hello world"));
+
+    // Out of memory behaves like mem_arena.
+    testing_want_true(t, a.alloc(a.self, 65, 1) == NULL);
+    testing_want_panic(t, mem_alloc(&a, 65, 1));
+
+    // Each loop iteration gets a fresh arena (block-scoped compound literal).
+    for (int i = 0; i < 4; i++) {
+        mem_allocator loop_a = mem_stack_allocator(16);
+        so_byte* p = mem_alloc(&loop_a, 16, 1);
+        p[0] = (so_byte)i;
+        testing_want_equal(t, p[0], (so_byte)i);
+        testing_want_true(t, loop_a.alloc(loop_a.self, 1, 1) == NULL);
+    }
+}
+
 static void test_invalid(testing_t* t) {
     mem_allocator* a = &mem_system;
     testing_want_panic(t, mem_alloc(a, -1, 1));
@@ -493,6 +515,7 @@ static const testing_test tests[] = {
     {"arena_reset", test_arena_reset},
     {"arena_rewind", test_arena_rewind},
     {"arena_grow_slice", test_arena_grow_slice},
+    {"stack_allocator", test_stack_allocator},
     {"tracker_alloc", test_tracker_alloc},
     {"tracker_alloc_error", test_tracker_alloc_error},
     {"tracker_realloc_grow", test_tracker_realloc_grow},
