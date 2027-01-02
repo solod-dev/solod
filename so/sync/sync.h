@@ -3,14 +3,14 @@
 // once-only execution, wait groups, threads, and channels. It needs a hosted
 // environment (POSIX or Windows).
 //
-// Nothing in this package allocates memory. Values containing a sync_mutex,
-// sync_cond, sync_once, sync_wait_group, or channel must not be copied after
-// first use.
+// Values containing a sync_mutex, sync_cond, sync_once, or sync_wait_group
+// must not be copied after first use.
 //
 // For atomic operations, use C11 <stdatomic.h> directly.
 #pragma once
 
 #include "so/builtin/builtin.h"
+#include "so/mem/mem.h"
 #include "so/time/time.h"
 
 #if !__STDC_HOSTED__
@@ -172,9 +172,10 @@ so_int sync_num_cpu(void);
 
 // --- Channels ---
 
-// sync__chan holds the untyped synchronization and ring-buffer state embedded
-// in every channel type. All fields are private.
+// sync__chan holds the untyped synchronization and ring-buffer state referenced
+// by every channel handle. All fields are private.
 typedef struct sync__chan {
+    mem_allocator* a;  // NULL for stack-backed channels
     sync_mutex mu;
     sync_cond not_empty;
     sync_cond not_full;
@@ -192,87 +193,105 @@ typedef struct sync__chan {
 //
 //	sync_define_chan(int_chan, so_int);
 //
-// The zero value is not usable; call sync_chan_init with a caller-owned buffer
-// before use and sync_chan_free when done. A channel must not be copied after
-// init, and its buffer must outlive the channel. Its fields are private.
+// Create a channel with sync_make_chan (stack-backed, compile-time capacity) or
+// sync_new_chan (allocator-backed, runtime capacity), and call sync_chan_free
+// when done. A channel value is a lightweight handle; copying it shares the
+// underlying channel. The zero value has length and capacity 0, ignores
+// sync_chan_free, and panics on send, recv, or close. Its fields are private.
 #define sync_define_chan(Name, T) \
     typedef struct Name { \
-        sync__chan raw; \
+        sync__chan* raw; \
         T* buf; \
     } Name
 
-// sync_chan_init prepares ch for use with the caller-owned buffer data of cap
-// elements. The channel never allocates and does not own data. It panics if ch
-// or data is NULL, or if cap <= 0.
-#define sync_chan_init(ch, data, cap) ({ \
-    __auto_type sync_chan_init__c = (ch); \
-    so_assert(sync_chan_init__c != NULL, "sync: nil chan"); \
-    __typeof__(sync_chan_init__c->buf) sync_chan_init__b = (data); \
-    sync_chan_init__c->buf = sync_chan_init__b; \
-    sync__chan_init(&sync_chan_init__c->raw, sync_chan_init__b, (cap)); \
+// sync_make_chan returns a channel of type T with capacity n backed by stack
+// storage. n must be a positive compile-time constant. The channel does not
+// allocate heap memory and is valid until the end of the enclosing block; do
+// not return it. Call sync_chan_free when done to release its mutex and
+// condition variables.
+#define sync_make_chan(T, n) \
+    ((T){ \
+        .raw = sync__chan_make(&(sync__chan){0}, (n)), \
+        .buf = (__typeof__(*(((T*)0)->buf))[(n)]){}, \
+    })
+
+// sync_new_chan returns a channel of type T with capacity cap, allocating
+// its state and buffer with a. It panics if a is NULL or cap <= 0. Call
+// sync_chan_free when done.
+#define sync_new_chan(T, a, cap) ({ \
+    T sync_new_chan__c = {0}; \
+    void* sync_new_chan__buf = NULL; \
+    sync_new_chan__c.raw = sync__chan_new((a), (cap), (so_int)sizeof(*sync_new_chan__c.buf), \
+                                          (so_int) __alignof__(*sync_new_chan__c.buf), &sync_new_chan__buf); \
+    sync_new_chan__c.buf = sync_new_chan__buf; \
+    sync_new_chan__c; \
 })
 
 // sync_chan_send sends val to ch, blocking if the buffer is full.
-// It panics if ch is closed (including if closed while blocked).
+// It panics if ch is closed (including if closed while blocked) or zero.
 #define sync_chan_send(ch, val) ({ \
     __auto_type sync_chan_send__c = (ch); \
     so_assert(sync_chan_send__c != NULL, "sync: nil chan"); \
     __typeof__(*sync_chan_send__c->buf) sync_chan_send__v = (val); \
-    sync__chan_send(&sync_chan_send__c->raw, sync_chan_send__c->buf, \
+    sync__chan_send(sync_chan_send__c->raw, sync_chan_send__c->buf, \
                     (so_int)sizeof(sync_chan_send__v), &sync_chan_send__v); \
 })
 
 // sync_chan_recv receives a value from ch, blocking while empty and open.
 // If a value is received, it stores it in *out (if out is not NULL) and
 // returns true. If ch is closed and empty, it zeroes *out (if out is not NULL)
-// and returns false.
+// and returns false. It panics if ch is zero.
 #define sync_chan_recv(ch, out) ({ \
     __auto_type sync_chan_recv__c = (ch); \
     so_assert(sync_chan_recv__c != NULL, "sync: nil chan"); \
     __typeof__(sync_chan_recv__c->buf) sync_chan_recv__out = (out); \
-    sync__chan_recv(&sync_chan_recv__c->raw, sync_chan_recv__c->buf, \
+    sync__chan_recv(sync_chan_recv__c->raw, sync_chan_recv__c->buf, \
                     (so_int)sizeof(*sync_chan_recv__c->buf), sync_chan_recv__out); \
 })
 
 // sync_chan_close closes ch, waking all blocked receivers and senders.
 // Receivers continue to drain buffered values before sync_chan_recv returns
-// false. It panics if ch is already closed.
+// false. It panics if ch is already closed or zero.
 #define sync_chan_close(ch) ({ \
     __auto_type sync_chan_close__c = (ch); \
     so_assert(sync_chan_close__c != NULL, "sync: nil chan"); \
-    sync__chan_close(&sync_chan_close__c->raw); \
+    sync__chan_close(sync_chan_close__c->raw); \
 })
 
 // sync_chan_len returns the number of elements currently buffered in ch.
 #define sync_chan_len(ch) ({ \
     __auto_type sync_chan_len__c = (ch); \
     so_assert(sync_chan_len__c != NULL, "sync: nil chan"); \
-    sync__chan_len(&sync_chan_len__c->raw); \
+    sync__chan_len(sync_chan_len__c->raw); \
 })
 
 // sync_chan_cap returns the buffer capacity of ch.
 #define sync_chan_cap(ch) ({ \
     __auto_type sync_chan_cap__c = (ch); \
     so_assert(sync_chan_cap__c != NULL, "sync: nil chan"); \
-    sync__chan_cap(&sync_chan_cap__c->raw); \
+    sync__chan_cap(sync_chan_cap__c->raw); \
 })
 
-// sync_chan_free releases the synchronization resources held by ch. It does
-// not free the caller-owned buffer. ch is unusable afterward.
+// sync_chan_free releases the synchronization resources held by ch and, if ch
+// was created with sync_new_chan, frees its memory. Safe to call on a zero
+// channel or more than once.
 #define sync_chan_free(ch) ({ \
     __auto_type sync_chan_free__c = (ch); \
     so_assert(sync_chan_free__c != NULL, "sync: nil chan"); \
-    sync__chan_free(&sync_chan_free__c->raw); \
+    sync__chan_free(sync_chan_free__c->raw, (so_int)sizeof(*sync_chan_free__c->buf), \
+                    (so_int) __alignof__(*sync_chan_free__c->buf)); \
+    sync_chan_free__c->raw = NULL; \
     sync_chan_free__c->buf = NULL; \
     (void)0; \
 })
 
 // --- Internals used by the channel macros ---
 
-void sync__chan_init(sync__chan* c, void* buf, so_int cap);
+sync__chan* sync__chan_make(sync__chan* c, so_int cap);
+sync__chan* sync__chan_new(mem_allocator* a, so_int cap, so_int elem_size, so_int elem_align, void** buf_out);
 void sync__chan_send(sync__chan* c, void* buf, so_int elem_size, const void* val);
 bool sync__chan_recv(sync__chan* c, void* buf, so_int elem_size, void* out);
 void sync__chan_close(sync__chan* c);
 so_int sync__chan_len(sync__chan* c);
 so_int sync__chan_cap(const sync__chan* c);
-void sync__chan_free(sync__chan* c);
+void sync__chan_free(sync__chan* c, so_int elem_size, so_int elem_align);

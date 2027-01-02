@@ -458,10 +458,15 @@ typedef struct chan_item {
 
 sync_define_chan(item_chan, chan_item);
 
+typedef struct aligned_item {
+    _Alignas(32) int64_t a;
+    int64_t b;
+} aligned_item;
+
+sync_define_chan(aligned_chan, aligned_item);
+
 static void test_chan_basic(testing_t* t) {
-    so_int buf[3];
-    int_chan ch;
-    sync_chan_init(&ch, buf, so_countof(buf));
+    int_chan ch = sync_make_chan(int_chan, 3);
 
     testing_want_equal(t, sync_chan_cap(&ch), 3);
     testing_want_equal(t, sync_chan_len(&ch), 0);
@@ -497,11 +502,11 @@ static void test_chan_basic(testing_t* t) {
     testing_want_equal(t, sync_chan_len(&ch), 0);
 
     sync_chan_free(&ch);
+    // Double free is a no-op.
+    sync_chan_free(&ch);
 
     // Capacity 1 and struct elements.
-    chan_item item_buf[1];
-    item_chan ich;
-    sync_chan_init(&ich, item_buf, so_countof(item_buf));
+    item_chan ich = sync_make_chan(item_chan, 1);
     sync_chan_send(&ich, ((chan_item){.id = 7, .tag = so_str("ok")}));
     chan_item got = {0};
     testing_want_true(t, sync_chan_recv(&ich, &got));
@@ -510,10 +515,64 @@ static void test_chan_basic(testing_t* t) {
     sync_chan_free(&ich);
 }
 
+static int_chan make_heap_chan(mem_allocator* a, so_int cap) {
+    return sync_new_chan(int_chan, a, cap);
+}
+
+static void test_chan_new(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
+
+    // Allocator-backed channel can be returned by value from a helper.
+    so_int cap = 5;
+    int_chan ch = make_heap_chan(a, cap);
+    testing_want_equal(t, sync_chan_cap(&ch), cap);
+    testing_want_equal(t, sync_chan_len(&ch), 0);
+
+    for (so_int i = 0; i < cap; i++) {
+        sync_chan_send(&ch, i * 10);
+    }
+    testing_want_equal(t, sync_chan_len(&ch), cap);
+
+    // Copying the handle shares the underlying channel.
+    int_chan alias = ch;
+    for (so_int i = 0; i < cap; i++) {
+        so_int v = -1;
+        testing_want_true(t, sync_chan_recv(&alias, &v));
+        testing_want_equal(t, v, i * 10);
+    }
+    testing_want_equal(t, sync_chan_len(&ch), 0);
+    sync_chan_free(&ch);
+    sync_chan_free(&ch);
+
+    // Over-aligned element type.
+    aligned_chan ach = sync_new_chan(aligned_chan, a, 2);
+    testing_want_true(t, ((uintptr_t)ach.buf % _Alignof(aligned_item)) == 0);
+    sync_chan_send(&ach, ((aligned_item){.a = 11, .b = 22}));
+    aligned_item got = {0};
+    testing_want_true(t, sync_chan_recv(&ach, &got));
+    testing_want_equal(t, got.a, 11);
+    testing_want_equal(t, got.b, 22);
+    sync_chan_free(&ach);
+
+    // Works with a stack arena allocator.
+    mem_allocator stack_a = mem_stack_allocator(1024);
+    int_chan sch = sync_new_chan(int_chan, &stack_a, 4);
+    sync_chan_send(&sch, 99);
+    so_int sv = 0;
+    testing_want_true(t, sync_chan_recv(&sch, &sv));
+    testing_want_equal(t, sv, 99);
+    sync_chan_free(&sch);
+}
+
+static void test_chan_zero(testing_t* t) {
+    int_chan ch = {0};
+    testing_want_equal(t, sync_chan_len(&ch), 0);
+    testing_want_equal(t, sync_chan_cap(&ch), 0);
+    sync_chan_free(&ch);
+}
+
 static void test_chan_close_drain(testing_t* t) {
-    so_int buf[4];
-    int_chan ch;
-    sync_chan_init(&ch, buf, so_countof(buf));
+    int_chan ch = sync_make_chan(int_chan, 4);
 
     sync_chan_send(&ch, 1);
     sync_chan_send(&ch, 2);
@@ -553,9 +612,10 @@ static void chan_producer(void* arg) {
 static void test_chan_blocking(testing_t* t) {
     enum { cap = 4,
            count = 200 };
-    so_int buf[cap];
-    chan_spsc_state st = {.count = count};
-    sync_chan_init(&st.ch, buf, so_countof(buf));
+    chan_spsc_state st = {
+        .ch = sync_make_chan(int_chan, cap),
+        .count = count,
+    };
 
     sync_thread prod = sync_thread_start(chan_producer, &st);
 
@@ -595,13 +655,15 @@ static void chan_mpmc_consumer(void* arg) {
 }
 
 static void test_chan_mpmc(testing_t* t) {
+    mem_allocator* a = testing_allocator(t);
     enum { n_prod = 4,
            n_cons = 4,
            cap = 3,
            per_prod = 1000 };
-    so_int buf[cap];
-    chan_mpmc_state st = {.per_producer = per_prod};
-    sync_chan_init(&st.ch, buf, so_countof(buf));
+    chan_mpmc_state st = {
+        .ch = sync_new_chan(int_chan, a, cap),
+        .per_producer = per_prod,
+    };
 
     sync_thread producers[n_prod];
     sync_thread consumers[n_cons];
@@ -642,9 +704,9 @@ static void chan_waiter(void* arg) {
 
 static void test_chan_close_wakes_waiters(testing_t* t) {
     enum { n_waiters = 4 };
-    so_int buf[2];
-    chan_waiters_state st = {0};
-    sync_chan_init(&st.ch, buf, so_countof(buf));
+    chan_waiters_state st = {
+        .ch = sync_make_chan(int_chan, 2),
+    };
 
     sync_thread waiters[n_waiters];
     for (so_int i = 0; i < n_waiters; i++) {
@@ -670,27 +732,32 @@ static void delayed_closer(void* arg) {
 }
 
 static void test_chan_panics(testing_t* t) {
-    so_int buf[2];
-    int_chan ch;
+    mem_allocator* a = testing_allocator(t);
+    int_chan zero = {0};
+    so_int v = 0;
 
-    testing_want_panic(t, sync_chan_init(&ch, NULL, 2));
-    testing_want_panic(t, sync_chan_init(&ch, buf, 0));
-    testing_want_panic(t, sync_chan_init(&ch, buf, -1));
+    testing_want_panic(t, sync_new_chan(int_chan, NULL, 2));
+    testing_want_panic(t, sync_new_chan(int_chan, a, 0));
+    testing_want_panic(t, sync_new_chan(int_chan, a, -1));
+    testing_want_panic(t, sync_new_chan(int_chan, a, PTRDIFF_MAX));
 
-    sync_chan_init(&ch, buf, so_countof(buf));
+    testing_want_panic(t, sync_chan_send(&zero, 1));
+    testing_want_panic(t, sync_chan_recv(&zero, &v));
+    testing_want_panic(t, sync_chan_close(&zero));
+
+    int_chan ch = sync_make_chan(int_chan, 2);
     sync_chan_close(&ch);
     testing_want_panic(t, sync_chan_send(&ch, 1));
     testing_want_panic(t, sync_chan_close(&ch));
     sync_chan_free(&ch);
 
     // A sender blocked on a full channel panics when another thread closes it.
-    so_int one_buf[1];
-    sync_chan_init(&ch, one_buf, so_countof(one_buf));
-    sync_chan_send(&ch, 1);
-    sync_thread closer = sync_thread_start(delayed_closer, &ch);
-    testing_want_panic(t, sync_chan_send(&ch, 2));
+    int_chan one = sync_make_chan(int_chan, 1);
+    sync_chan_send(&one, 1);
+    sync_thread closer = sync_thread_start(delayed_closer, &one);
+    testing_want_panic(t, sync_chan_send(&one, 2));
     sync_thread_join(closer);
-    sync_chan_free(&ch);
+    sync_chan_free(&one);
 }
 
 static const testing_test tests[] = {
@@ -712,6 +779,8 @@ static const testing_test tests[] = {
     {"thread_detach", test_thread_detach},
     {"num_cpu", test_num_cpu},
     {"chan_basic", test_chan_basic},
+    {"chan_new", test_chan_new},
+    {"chan_zero", test_chan_zero},
     {"chan_close_drain", test_chan_close_drain},
     {"chan_blocking", test_chan_blocking},
     {"chan_mpmc", test_chan_mpmc},

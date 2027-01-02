@@ -178,10 +178,53 @@ so_int sync_num_cpu(void) {
 
 // --- Channels ---
 
-void sync__chan_init(sync__chan* c, void* buf, so_int cap) {
+typedef struct chan_layout {
+    so_int buf_off;
+    so_int size;
+    so_int align;
+} chan_layout;
+
+static so_int mul_checked(so_int a, so_int b) {
+    if (b > 0 && a > PTRDIFF_MAX / b) {
+        so_panic("sync: chan capacity overflow");
+    }
+    return a * b;
+}
+
+static so_int add_checked(so_int a, so_int b) {
+    if (b > PTRDIFF_MAX - a) {
+        so_panic("sync: chan capacity overflow");
+    }
+    return a + b;
+}
+
+static so_int align_up(so_int off, so_int align) {
+    so_int rem = off & (align - 1);
+    if (rem == 0) {
+        return off;
+    }
+    return add_checked(off, align - rem);
+}
+
+static chan_layout compute_layout(so_int cap, so_int elem_size, so_int elem_align) {
+    so_int buf_off = align_up((so_int)sizeof(sync__chan), elem_align);
+    so_int buf_size = mul_checked(cap, elem_size);
+    so_int total = add_checked(buf_off, buf_size);
+    so_int align = (so_int) _Alignof(sync__chan);
+    if (elem_align > align) {
+        align = elem_align;
+    }
+    return (chan_layout){
+        .buf_off = buf_off,
+        .size = total,
+        .align = align,
+    };
+}
+
+sync__chan* sync__chan_make(sync__chan* c, so_int cap) {
     so_assert(c != NULL, "sync: nil chan");
-    so_assert(buf != NULL, "sync: nil chan buffer");
     so_assert(cap > 0, "sync: non-positive chan capacity");
+    c->a = NULL;
     sync_mutex_init(&c->mu);
     sync_cond_init(&c->not_empty, &c->mu);
     sync_cond_init(&c->not_full, &c->mu);
@@ -192,11 +235,23 @@ void sync__chan_init(sync__chan* c, void* buf, so_int cap) {
     c->send_waiters = 0;
     c->recv_waiters = 0;
     c->closed = false;
+    return c;
+}
+
+sync__chan* sync__chan_new(mem_allocator* a, so_int cap, so_int elem_size, so_int elem_align, void** buf_out) {
+    so_assert(a != NULL, "sync: nil allocator");
+    so_assert(cap > 0, "sync: non-positive chan capacity");
+    chan_layout lay = compute_layout(cap, elem_size, elem_align);
+    so_byte* slab = (so_byte*)mem_alloc(a, lay.size, lay.align);
+    sync__chan* c = (sync__chan*)(void*)slab;
+    sync__chan_make(c, cap);
+    c->a = a;
+    *buf_out = slab + lay.buf_off;
+    return c;
 }
 
 void sync__chan_send(sync__chan* c, void* buf, so_int elem_size, const void* val) {
-    so_assert(c != NULL, "sync: nil chan");
-    so_assert(buf != NULL && c->cap > 0, "sync: uninitialized chan");
+    so_assert(c != NULL && buf != NULL && c->cap > 0, "sync: uninitialized chan");
     sync_mutex_lock(&c->mu);
     if (c->len == c->cap && !c->closed) {
         c->send_waiters++;
@@ -222,8 +277,7 @@ void sync__chan_send(sync__chan* c, void* buf, so_int elem_size, const void* val
 }
 
 bool sync__chan_recv(sync__chan* c, void* buf, so_int elem_size, void* out) {
-    so_assert(c != NULL, "sync: nil chan");
-    so_assert(buf != NULL && c->cap > 0, "sync: uninitialized chan");
+    so_assert(c != NULL && buf != NULL && c->cap > 0, "sync: uninitialized chan");
     sync_mutex_lock(&c->mu);
     if (c->len == 0 && !c->closed) {
         c->recv_waiters++;
@@ -255,8 +309,7 @@ bool sync__chan_recv(sync__chan* c, void* buf, so_int elem_size, void* out) {
 }
 
 void sync__chan_close(sync__chan* c) {
-    so_assert(c != NULL, "sync: nil chan");
-    so_assert(c->cap > 0, "sync: uninitialized chan");
+    so_assert(c != NULL && c->cap > 0, "sync: uninitialized chan");
     sync_mutex_lock(&c->mu);
     if (c->closed) {
         sync_mutex_unlock(&c->mu);
@@ -273,8 +326,9 @@ void sync__chan_close(sync__chan* c) {
 }
 
 so_int sync__chan_len(sync__chan* c) {
-    so_assert(c != NULL, "sync: nil chan");
-    so_assert(c->cap > 0, "sync: uninitialized chan");
+    if (c == NULL) {
+        return 0;
+    }
     sync_mutex_lock(&c->mu);
     so_int n = c->len;
     sync_mutex_unlock(&c->mu);
@@ -282,22 +336,27 @@ so_int sync__chan_len(sync__chan* c) {
 }
 
 so_int sync__chan_cap(const sync__chan* c) {
-    so_assert(c != NULL, "sync: nil chan");
+    if (c == NULL) {
+        return 0;
+    }
     return c->cap;
 }
 
-void sync__chan_free(sync__chan* c) {
-    so_assert(c != NULL, "sync: nil chan");
+void sync__chan_free(sync__chan* c, so_int elem_size, so_int elem_align) {
+    if (c == NULL) {
+        return;
+    }
+    mem_allocator* a = c->a;
+    so_int cap = c->cap;
     sync_cond_free(&c->not_full);
     sync_cond_free(&c->not_empty);
     sync_mutex_free(&c->mu);
-    c->cap = 0;
-    c->len = 0;
-    c->head = 0;
-    c->tail = 0;
-    c->send_waiters = 0;
-    c->recv_waiters = 0;
-    c->closed = false;
+    if (a != NULL) {
+        chan_layout lay = compute_layout(cap, elem_size, elem_align);
+        mem_free(a, c, lay.size, lay.align);
+    } else {
+        *c = (sync__chan){0};
+    }
 }
 
 #endif  // __STDC_HOSTED__
