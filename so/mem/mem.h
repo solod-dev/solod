@@ -9,8 +9,8 @@
 //
 //	raw bytes:     mem_alloc      mem_realloc     mem_free
 //	single value:  mem_new                        mem_delete
-//	slice:         mem_make_slice  mem_grow_slice   mem_delete_slice
-//	string:                                         mem_delete_string
+//	slice:         mem_new_slice  mem_grow_slice  mem_delete_slice
+//	string:                                       mem_delete_string
 //
 // Strings are allocated by the functions that build them, such as
 // strings_clone, and freed with mem_delete_string.
@@ -140,18 +140,18 @@ void mem_free(mem_allocator* a, void* ptr, so_int size, so_int align);
 
 // --- Slices ---
 
-// mem_make_slice allocates a zeroed slice of type T (a slice type, like so_bytes)
+// mem_new_slice allocates a zeroed slice of type T (a slice type, like so_bytes)
 // with the given length and capacity, like Go's make(T, len, cap).
-#define mem_make_slice(a, T, length, capacity) ({ \
-    so_int mem_make_slice__len = (length); \
-    so_int mem_make_slice__cap = (capacity); \
-    so_assert(0 <= mem_make_slice__len && mem_make_slice__len <= mem_make_slice__cap, "mem_make_slice: len out of range"); \
-    T mem_make_slice__s = {0}; \
-    mem_make_slice__s.data = mem_alloc((a), mem__slice_size(mem_make_slice__cap, sizeof(*mem_make_slice__s.data)), \
-                                       __alignof__(*mem_make_slice__s.data)); \
-    mem_make_slice__s.len = mem_make_slice__len; \
-    mem_make_slice__s.cap = mem_make_slice__cap; \
-    mem_make_slice__s; \
+#define mem_new_slice(a, T, length, capacity) ({ \
+    so_int mem_new_slice__len = (length); \
+    so_int mem_new_slice__cap = (capacity); \
+    so_assert(0 <= mem_new_slice__len && mem_new_slice__len <= mem_new_slice__cap, "mem_new_slice: len out of range"); \
+    T mem_new_slice__s = {0}; \
+    mem_new_slice__s.data = mem_alloc((a), mem__slice_size(mem_new_slice__cap, sizeof(*mem_new_slice__s.data)), \
+                                      __alignof__(*mem_new_slice__s.data)); \
+    mem_new_slice__s.len = mem_new_slice__len; \
+    mem_new_slice__s.cap = mem_new_slice__cap; \
+    mem_new_slice__s; \
 })
 
 // mem_grow_slice returns s with capacity for at least n more elements,

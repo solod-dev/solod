@@ -32,7 +32,7 @@ bufio_reader bufio_new_reader(mem_allocator* a, io_reader rd) {
 bufio_reader bufio_new_reader_size(mem_allocator* a, io_reader rd, so_int size) {
     so_assert(a != NULL, "bufio_new_reader_size: null allocator");
     if (size < bufio_min_read_buf_size) size = bufio_min_read_buf_size;
-    return new_reader(a, mem_make_slice(a, so_bytes, size, size), rd);
+    return new_reader(a, mem_new_slice(a, so_bytes, size, size), rd);
 }
 
 bufio_reader bufio_fixed_reader(so_bytes buf, io_reader rd) {
@@ -298,7 +298,7 @@ so_error* bufio_reader_read_bytes(bufio_reader* b, mem_allocator* a, so_byte del
         // Fast path: copy the only fragment, which points into the buffer.
         so_bytes v = {0};
         if (frag.len > 0) {
-            v = mem_make_slice(a, so_bytes, frag.len, frag.len);
+            v = mem_new_slice(a, so_bytes, frag.len, frag.len);
             memcpy(v.data, frag.data, (size_t)frag.len);
         }
         *line = v;

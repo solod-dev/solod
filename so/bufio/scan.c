@@ -98,7 +98,7 @@ static bool grow(bufio_scanner* s) {
                                                                               : len * 2;
     if (new_size > s->max_token_size) new_size = s->max_token_size;
     so_assert(s->a != NULL, "bufio_scanner_scan: no allocator to grow the buffer");
-    so_bytes new_buf = mem_make_slice(s->a, so_bytes, new_size, new_size);
+    so_bytes new_buf = mem_new_slice(s->a, so_bytes, new_size, new_size);
     so_copy(new_buf, so_slice(s->buf, s->start, s->end));
     mem_delete_slice(s->a, s->buf);
     s->buf = new_buf;

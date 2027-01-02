@@ -107,8 +107,8 @@ static void test_basic(testing_t* t) {
 
 static void test_large_writes(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_bytes want = mem_make_slice(a, so_bytes, 5 * n_data, 5 * n_data);
-    so_bytes tmp = mem_make_slice(a, so_bytes, n_data, n_data);
+    so_bytes want = mem_new_slice(a, so_bytes, 5 * n_data, 5 * n_data);
+    so_bytes tmp = mem_new_slice(a, so_bytes, n_data, n_data);
     bytes_buffer b = bytes_new_buffer(a);
     for (so_int i = 3; i < 30; i += 3) {
         testing_row(t, i);
@@ -123,8 +123,8 @@ static void test_large_writes(testing_t* t) {
 
 static void test_large_reads(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_bytes want = mem_make_slice(a, so_bytes, 5 * n_data, 5 * n_data);
-    so_bytes tmp = mem_make_slice(a, so_bytes, n_data, n_data);
+    so_bytes want = mem_new_slice(a, so_bytes, 5 * n_data, 5 * n_data);
+    so_bytes tmp = mem_new_slice(a, so_bytes, n_data, n_data);
     bytes_buffer b = bytes_new_buffer(a);
     for (so_int i = 3; i < 30; i += 3) {
         testing_row(t, i);
@@ -142,8 +142,8 @@ static void test_mixed(testing_t* t) {
     // Deterministic lengths instead of Go's random ones.
     so_int lens[] = {0, 1, 63, 64, 65, 9999, 100, 5000, 2, 4097, 777, 0, 3000, 10000, 1};
     enum { n = so_countof(lens) };
-    so_bytes want = mem_make_slice(a, so_bytes, n * n_data, n * n_data);
-    so_bytes tmp = mem_make_slice(a, so_bytes, n_data, n_data);
+    so_bytes want = mem_new_slice(a, so_bytes, n * n_data, n * n_data);
+    so_bytes tmp = mem_new_slice(a, so_bytes, n_data, n_data);
     bytes_buffer b = bytes_new_buffer(a);
     so_int lo = 0, hi = 0;
     for (so_int i = 0; i < n; i++) {

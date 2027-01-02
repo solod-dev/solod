@@ -43,7 +43,7 @@ bool json__buf_fill(json__buf* b) {
     so_int keep = b->holding ? b->mark : b->cur;
 
     if (b->buf.data == NULL) {
-        b->buf = mem_make_slice(b->a, so_bytes, b->min_size, b->min_size);
+        b->buf = mem_new_slice(b->a, so_bytes, b->min_size, b->min_size);
     }
 
     // Compact: slide live bytes to the front.

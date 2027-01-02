@@ -16,7 +16,7 @@ bufio_writer bufio_new_writer(mem_allocator* a, io_writer w) {
 bufio_writer bufio_new_writer_size(mem_allocator* a, io_writer w, so_int size) {
     so_assert(a != NULL, "bufio_new_writer_size: null allocator");
     if (size <= 0) size = bufio_default_buf_size;
-    return new_writer(a, mem_make_slice(a, so_bytes, size, size), w);
+    return new_writer(a, mem_new_slice(a, so_bytes, size, size), w);
 }
 
 bufio_writer bufio_fixed_writer(so_bytes buf, io_writer w) {

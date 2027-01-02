@@ -209,7 +209,7 @@ so_error* os_read_file(mem_allocator* a, so_string name, so_bytes* data) {
     os_file f;
     so_error* err = os_open(name, &f);
     if (err != NULL) return err;
-    so_bytes buf = mem_make_slice(a, so_bytes, 0, 512);
+    so_bytes buf = mem_new_slice(a, so_bytes, 0, 512);
     for (;;) {
         so_int n = 0;
         err = os_file_read(&f, (so_bytes){buf.data + buf.len, buf.cap - buf.len, buf.cap - buf.len}, &n);
@@ -404,7 +404,7 @@ so_error* os_unsetenv(so_string key) {
 // --- Process ---
 
 so_strings os_args(mem_allocator* a, int argc, char** argv) {
-    so_strings args = mem_make_slice(a, so_strings, argc, argc);
+    so_strings args = mem_new_slice(a, so_strings, argc, argc);
     for (int i = 0; i < argc; i++) args.data[i] = (so_string){(const so_byte*)argv[i], (so_int)strlen(argv[i])};
     return args;
 }

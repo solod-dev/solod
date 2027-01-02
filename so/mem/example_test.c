@@ -26,7 +26,7 @@ static void example_slices(testing_t* t) {
     mem_allocator* a = &mem_system;
 
     // Allocate a zeroed slice with len 0 and cap 4.
-    so_bytes s = mem_make_slice(a, so_bytes, 0, 4);
+    so_bytes s = mem_new_slice(a, so_bytes, 0, 4);
     s = so_append(s, 'a', 'b', 'c', 'd');
     testing_want_equal(t, so_bytes_string(s), so_str("abcd"));
 
@@ -105,12 +105,12 @@ static void example_arena(testing_t* t) {
     // Allocate as usual; there is no need to free each value.
     point* p = mem_new(&a, point);
     p->x = 1;
-    so_bytes s = mem_make_slice(&a, so_bytes, 0, 16);
+    so_bytes s = mem_new_slice(&a, so_bytes, 0, 16);
     s = so_append(s, 'h', 'i');
 
     // Use a mark to free temporary allocations, keeping earlier ones.
     so_int mark = mem_arena_mark(&arena);
-    so_bytes tmp = mem_make_slice(&a, so_bytes, 100, 100);
+    so_bytes tmp = mem_new_slice(&a, so_bytes, 100, 100);
     tmp.data[0] = 1;
     mem_arena_rewind(&arena, mark);
     testing_want_equal(t, p->x, 1);
@@ -128,7 +128,7 @@ static void example_stack_allocator(testing_t* t) {
     point* p = mem_new(&a, point);
     p->x = 1;
     p->y = 2;
-    so_bytes s = mem_make_slice(&a, so_bytes, 0, 16);
+    so_bytes s = mem_new_slice(&a, so_bytes, 0, 16);
     s = so_extend(s, so_str("hello"));
 
     testing_want_equal(t, p->x + p->y, 3);
@@ -140,7 +140,7 @@ static void example_tracker(testing_t* t) {
     mem_tracker tr = mem_new_tracker(&mem_system);
     mem_allocator a = mem_tracker_as_allocator(&tr);
 
-    so_bytes s = mem_make_slice(&a, so_bytes, 0, 8);
+    so_bytes s = mem_new_slice(&a, so_bytes, 0, 8);
     s = mem_grow_slice(&a, s, 100);
     mem_stats st = mem_tracker_stats(&tr);
     testing_want_equal(t, st.mallocs, 2);  // a realloc counts as a malloc and a free

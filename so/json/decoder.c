@@ -246,7 +246,7 @@ static so_bytes decoder_scratch(json_decoder* d, so_int n) {
         mem_delete_slice(d->b.a, d->scr);
         d->scr = (so_bytes){0};
     }
-    d->scr = mem_make_slice(d->b.a, so_bytes, n, n);
+    d->scr = mem_new_slice(d->b.a, so_bytes, n, n);
     return d->scr;
 }
 

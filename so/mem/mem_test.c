@@ -52,9 +52,9 @@ static void test_new_delete(testing_t* t) {
     mem_delete(a, p);
 }
 
-static void test_make_slice(testing_t* t) {
+static void test_new_slice(testing_t* t) {
     mem_allocator* a = testing_allocator(t);
-    so_bytes b = mem_make_slice(a, so_bytes, 3, 10);
+    so_bytes b = mem_new_slice(a, so_bytes, 3, 10);
     testing_want_equal(t, b.len, 3);
     testing_want_equal(t, b.cap, 10);
     testing_want_equal(t, so_bytes_string(b), so_str("\0\0\0"));
@@ -62,7 +62,7 @@ static void test_make_slice(testing_t* t) {
     testing_want_equal(t, b.len, 4);
     mem_delete_slice(a, b);
 
-    so_strings ss = mem_make_slice(a, so_strings, 0, 0);
+    so_strings ss = mem_new_slice(a, so_strings, 0, 0);
     ss = mem_grow_slice(a, ss, 2);
     ss = so_append(ss, so_str("a"), so_str("b"));
     testing_want_equal(t, ss.data[1], so_str("b"));
@@ -274,7 +274,7 @@ static void test_arena_grow_slice(testing_t* t) {
 
 static void test_stack_allocator(testing_t* t) {
     mem_allocator a = mem_stack_allocator(64);
-    so_bytes s = mem_make_slice(&a, so_bytes, 0, 8);
+    so_bytes s = mem_new_slice(&a, so_bytes, 0, 8);
     s = so_extend(s, so_str("hello"));
     s = mem_grow_slice(&a, s, 16);
     s = so_extend(s, so_str(" world"));
@@ -299,8 +299,8 @@ static void test_invalid(testing_t* t) {
     testing_want_panic(t, mem_alloc(a, -1, 1));
     testing_want_panic(t, mem_alloc(a, 1, 3));
     testing_want_panic(t, mem_alloc(NULL, 1, 1));
-    testing_want_panic(t, mem_make_slice(a, so_bytes, 2, 1));
-    testing_want_panic(t, mem_make_slice(a, so_strings, 0, PTRDIFF_MAX / 2));
+    testing_want_panic(t, mem_new_slice(a, so_bytes, 2, 1));
+    testing_want_panic(t, mem_new_slice(a, so_strings, 0, PTRDIFF_MAX / 2));
 }
 
 // The test vectors come from Go's runtime.nextslicecap (see gen/mem),
@@ -503,7 +503,7 @@ static const testing_test tests[] = {
     {"realloc", test_realloc},
     {"zero_size", test_zero_size},
     {"new_delete", test_new_delete},
-    {"make_slice", test_make_slice},
+    {"new_slice", test_new_slice},
     {"grow_slice", test_grow_slice},
     {"system", test_system},
     {"invalid", test_invalid},

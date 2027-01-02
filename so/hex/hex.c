@@ -88,7 +88,7 @@ so_error* hex_decode_string(mem_allocator* a, so_string s, so_bytes* out) {
         return err;
     }
     so_int n = hex_decoded_len(s.len);
-    so_bytes buf = mem_make_slice(a, so_bytes, n, n);
+    so_bytes buf = mem_new_slice(a, so_bytes, n, n);
     hex_decode(buf, so_string_bytes(s), NULL);
     *out = buf;
     return NULL;

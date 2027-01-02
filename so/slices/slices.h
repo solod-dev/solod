@@ -27,7 +27,7 @@
     __auto_type slices_clone__cs = (s); \
     __typeof__(slices_clone__cs) slices_clone__c = {0}; \
     if (slices_clone__cs.data != NULL) { \
-        slices_clone__c = mem_make_slice(slices_clone__a, __typeof__(slices_clone__cs), slices_clone__cs.len, slices_clone__cs.len); \
+        slices_clone__c = mem_new_slice(slices_clone__a, __typeof__(slices_clone__cs), slices_clone__cs.len, slices_clone__cs.len); \
         if (slices_clone__cs.len > 0) { \
             memcpy(slices_clone__c.data, slices_clone__cs.data, (size_t)slices_clone__cs.len * sizeof(*slices_clone__c.data)); \
         } \
