@@ -193,8 +193,8 @@ typedef struct sync__chan {
 //
 //	sync_define_chan(int_chan, so_int);
 //
-// Create a channel with sync_make_chan (stack-backed, compile-time capacity) or
-// sync_new_chan (allocator-backed, runtime capacity), and call sync_chan_free
+// Create a channel with sync_new_chan (allocator-backed, runtime capacity) or
+// sync_stack_chan (stack-backed, compile-time capacity), and call sync_chan_free
 // when done. A channel value is a lightweight handle; copying it shares the
 // underlying channel. The zero value has length and capacity 0, ignores
 // sync_chan_free, and panics on send, recv, or close. Its fields are private.
@@ -203,17 +203,6 @@ typedef struct sync__chan {
         sync__chan* raw; \
         T* buf; \
     } Name
-
-// sync_make_chan returns a channel of type T with capacity n backed by stack
-// storage. n must be a positive compile-time constant. The channel does not
-// allocate heap memory and is valid until the end of the enclosing block; do
-// not return it. Call sync_chan_free when done to release its mutex and
-// condition variables.
-#define sync_make_chan(T, n) \
-    ((T){ \
-        .raw = sync__chan_make(&(sync__chan){0}, (n)), \
-        .buf = (__typeof__(*(((T*)0)->buf))[(n)]){}, \
-    })
 
 // sync_new_chan returns a channel of type T with capacity cap, allocating
 // its state and buffer with a. It panics if a is NULL or cap <= 0. Call
@@ -226,6 +215,17 @@ typedef struct sync__chan {
     sync_new_chan__c.buf = sync_new_chan__buf; \
     sync_new_chan__c; \
 })
+
+// sync_stack_chan returns a channel of type T with capacity n backed by stack
+// storage. n must be a positive compile-time constant. The channel does not
+// allocate heap memory and is valid until the end of the enclosing block; do
+// not return it. Call sync_chan_free when done to release its mutex and
+// condition variables.
+#define sync_stack_chan(T, n) \
+    ((T){ \
+        .raw = sync__chan_init(&(sync__chan){0}, (n)), \
+        .buf = (__typeof__(*(((T*)0)->buf))[(n)]){}, \
+    })
 
 // sync_chan_send sends val to ch, blocking if the buffer is full.
 // It panics if ch is closed (including if closed while blocked) or zero.
@@ -287,8 +287,8 @@ typedef struct sync__chan {
 
 // --- Internals used by the channel macros ---
 
-sync__chan* sync__chan_make(sync__chan* c, so_int cap);
 sync__chan* sync__chan_new(mem_allocator* a, so_int cap, so_int elem_size, so_int elem_align, void** buf_out);
+sync__chan* sync__chan_init(sync__chan* c, so_int cap);
 void sync__chan_send(sync__chan* c, void* buf, so_int elem_size, const void* val);
 bool sync__chan_recv(sync__chan* c, void* buf, so_int elem_size, void* out);
 void sync__chan_close(sync__chan* c);

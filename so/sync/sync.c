@@ -221,7 +221,7 @@ static chan_layout compute_layout(so_int cap, so_int elem_size, so_int elem_alig
     };
 }
 
-sync__chan* sync__chan_make(sync__chan* c, so_int cap) {
+sync__chan* sync__chan_init(sync__chan* c, so_int cap) {
     so_assert(c != NULL, "sync: nil chan");
     so_assert(cap > 0, "sync: non-positive chan capacity");
     c->a = NULL;
@@ -244,7 +244,7 @@ sync__chan* sync__chan_new(mem_allocator* a, so_int cap, so_int elem_size, so_in
     chan_layout lay = compute_layout(cap, elem_size, elem_align);
     so_byte* slab = (so_byte*)mem_alloc(a, lay.size, lay.align);
     sync__chan* c = (sync__chan*)(void*)slab;
-    sync__chan_make(c, cap);
+    sync__chan_init(c, cap);
     c->a = a;
     *buf_out = slab + lay.buf_off;
     return c;

@@ -74,7 +74,7 @@ static void bench_thread(testing_b* b) {
 sync_define_chan(bench_int_chan, so_int);
 
 static void bench_chan(testing_b* b) {
-    bench_int_chan ch = sync_make_chan(bench_int_chan, 16);
+    bench_int_chan ch = sync_stack_chan(bench_int_chan, 16);
     so_int v = 0;
     while (testing_b_loop(b)) {
         sync_chan_send(&ch, v);
@@ -99,8 +99,8 @@ static void ping_pong_worker(void* arg) {
 
 static void bench_chan_ping_pong(testing_b* b) {
     ping_pong_state st = {
-        .ping = sync_make_chan(bench_int_chan, 1),
-        .pong = sync_make_chan(bench_int_chan, 1),
+        .ping = sync_stack_chan(bench_int_chan, 1),
+        .pong = sync_stack_chan(bench_int_chan, 1),
     };
     sync_thread th = sync_thread_start(ping_pong_worker, &st);
     so_int v = 0;

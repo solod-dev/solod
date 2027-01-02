@@ -120,7 +120,7 @@ static void example_chan(testing_t* t) {
     // Use a fixed-size buffered channel to bound concurrency across workers.
     enum { n_workers = 4,
            q_len = 8 };
-    pool_server srv = {.in = sync_make_chan(example_int_chan, n_workers + q_len)};
+    pool_server srv = {.in = sync_stack_chan(example_int_chan, n_workers + q_len)};
 
     // Start the workers.
     sync_thread workers[n_workers];

@@ -466,7 +466,7 @@ typedef struct aligned_item {
 sync_define_chan(aligned_chan, aligned_item);
 
 static void test_chan_basic(testing_t* t) {
-    int_chan ch = sync_make_chan(int_chan, 3);
+    int_chan ch = sync_stack_chan(int_chan, 3);
 
     testing_want_equal(t, sync_chan_cap(&ch), 3);
     testing_want_equal(t, sync_chan_len(&ch), 0);
@@ -506,7 +506,7 @@ static void test_chan_basic(testing_t* t) {
     sync_chan_free(&ch);
 
     // Capacity 1 and struct elements.
-    item_chan ich = sync_make_chan(item_chan, 1);
+    item_chan ich = sync_stack_chan(item_chan, 1);
     sync_chan_send(&ich, ((chan_item){.id = 7, .tag = so_str("ok")}));
     chan_item got = {0};
     testing_want_true(t, sync_chan_recv(&ich, &got));
@@ -572,7 +572,7 @@ static void test_chan_zero(testing_t* t) {
 }
 
 static void test_chan_close_drain(testing_t* t) {
-    int_chan ch = sync_make_chan(int_chan, 4);
+    int_chan ch = sync_stack_chan(int_chan, 4);
 
     sync_chan_send(&ch, 1);
     sync_chan_send(&ch, 2);
@@ -613,7 +613,7 @@ static void test_chan_blocking(testing_t* t) {
     enum { cap = 4,
            count = 200 };
     chan_spsc_state st = {
-        .ch = sync_make_chan(int_chan, cap),
+        .ch = sync_stack_chan(int_chan, cap),
         .count = count,
     };
 
@@ -705,7 +705,7 @@ static void chan_waiter(void* arg) {
 static void test_chan_close_wakes_waiters(testing_t* t) {
     enum { n_waiters = 4 };
     chan_waiters_state st = {
-        .ch = sync_make_chan(int_chan, 2),
+        .ch = sync_stack_chan(int_chan, 2),
     };
 
     sync_thread waiters[n_waiters];
@@ -745,14 +745,14 @@ static void test_chan_panics(testing_t* t) {
     testing_want_panic(t, sync_chan_recv(&zero, &v));
     testing_want_panic(t, sync_chan_close(&zero));
 
-    int_chan ch = sync_make_chan(int_chan, 2);
+    int_chan ch = sync_stack_chan(int_chan, 2);
     sync_chan_close(&ch);
     testing_want_panic(t, sync_chan_send(&ch, 1));
     testing_want_panic(t, sync_chan_close(&ch));
     sync_chan_free(&ch);
 
     // A sender blocked on a full channel panics when another thread closes it.
-    int_chan one = sync_make_chan(int_chan, 1);
+    int_chan one = sync_stack_chan(int_chan, 1);
     sync_chan_send(&one, 1);
     sync_thread closer = sync_thread_start(delayed_closer, &one);
     testing_want_panic(t, sync_chan_send(&one, 2));
